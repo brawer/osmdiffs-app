@@ -36,11 +36,13 @@ interface SidePanelProps {
   // Wide screens: whether the panel is tucked away, and how to toggle it.
   collapsed: boolean;
   onToggleCollapsed: () => void;
+  // Pinned to the panel's bottom, under the scrolling body.
+  footer?: ReactNode;
   children: ReactNode;
 }
 
 const SidePanel = forwardRef<HTMLElement, SidePanelProps>(function SidePanel(
-  { label, onClose, collapsed, onToggleCollapsed, children },
+  { label, onClose, collapsed, onToggleCollapsed, footer, children },
   ref,
 ) {
   const resting = onClose === undefined;
@@ -143,6 +145,11 @@ const SidePanel = forwardRef<HTMLElement, SidePanelProps>(function SidePanel(
       <div className="side-panel__body" inert={collapsed || undefined}>
         {children}
       </div>
+      {footer && (
+        <div className="side-panel__footer" inert={collapsed || undefined}>
+          {footer}
+        </div>
+      )}
     </aside>
   );
 });

@@ -19,7 +19,13 @@
 // that led to no edit, as small faint dots (matched) and rings (not in
 // OpenStreetMap).
 
-import type { ExpressionSpecification, FilterSpecification, LayerSpecification } from 'maplibre-gl';
+import type { Position } from 'geojson';
+import type {
+  ExpressionSpecification,
+  FilterSpecification,
+  LayerSpecification,
+  SourceSpecification,
+} from 'maplibre-gl';
 import {
   CONTEXT_LAYER,
   CONTEXT_MIN_ZOOM,
@@ -32,6 +38,7 @@ import type { MapColors } from '../../map/mapColors.ts';
 import type { Overlay } from '../../map/overlay.ts';
 
 export const SOURCE_ID = 'edits';
+const SELECTION_SOURCE_ID = 'edit-selection';
 export const SPRITE_ID = 'edits';
 
 // The zoom from which dots carry icons.
@@ -52,6 +59,42 @@ export interface EditsOptions {
   hidden: ReadonlySet<ClassKey>;
   // Whether to draw the places from AllThePlaces that led to no edit.
   showContext: boolean;
+  // The selected edit, drawn on top of the others, which fade.
+  selected?: SelectedEdit | undefined;
+}
+
+export interface SelectedEdit {
+  position: Position;
+  // Where AllThePlaces put the place, if it is 5 m or more away.
+  atpPosition?: Position | undefined;
+  // Known once the edit is; until then, a plain dot.
+  action?: string | undefined;
+  class?: string | undefined;
+  icon?: string | undefined;
+}
+
+function selectionFeatures(selected: SelectedEdit | undefined): GeoJSON.Feature[] {
+  if (!selected) return [];
+  const properties = {
+    action: selected.action ?? 'modify',
+    class: selected.class ?? '',
+    icon: selected.icon ?? '',
+  };
+  const features: GeoJSON.Feature[] = [];
+  if (selected.atpPosition) {
+    features.push({
+      type: 'Feature',
+      properties: { ...properties, part: 'link' },
+      geometry: { type: 'LineString', coordinates: [selected.atpPosition, selected.position] },
+    });
+    features.push({
+      type: 'Feature',
+      properties: { ...properties, part: 'atp' },
+      geometry: { type: 'Point', coordinates: selected.atpPosition },
+    });
+  }
+  features.push({ type: 'Feature', properties, geometry: { type: 'Point', coordinates: selected.position } });
+  return features;
 }
 
 // The dot's colour for its `class`.
@@ -115,13 +158,25 @@ const ICON_SIZE_STOPS = [
 export function editsOverlay(options: EditsOptions): Overlay {
   const show = classFilter(options.hidden);
   const context = options.showContext ? 'visible' : 'none';
+  const sources: Record<string, SourceSpecification> = {
+    [SOURCE_ID]: { type: 'vector', url: options.sourceUrl },
+    [SELECTION_SOURCE_ID]: {
+      type: 'geojson',
+      data: { type: 'FeatureCollection', features: selectionFeatures(options.selected) },
+    },
+  };
   return {
-    sources: { [SOURCE_ID]: { type: 'vector', url: options.sourceUrl } },
+    sources,
     sprites: [{ id: SPRITE_ID, url: options.spriteUrl }],
     interactiveLayerIds: options.showContext ? [...INTERACTIVE_LAYER_IDS, ...CONTEXT_LAYER_IDS] : INTERACTIVE_LAYER_IDS,
     layers: (colors: MapColors): LayerSpecification[] => {
-      const color = classColor(colors.editClass);
+      const full = classColor(colors.editClass);
+      // While an edit is selected, the others fade into the land.
+      const color = options.selected ? classColor(colors.dimmed.editClass) : full;
+      const link = options.selected ? colors.dimmed.link : colors.link;
       const paper = colors.editPaper;
+      const selection = { source: SELECTION_SOURCE_ID } as const;
+      const isSelectedPoint: FilterSpecification = ['all', isPoint, ['!', ['has', 'part']]] as FilterSpecification;
       const base = { source: SOURCE_ID, 'source-layer': EDITS_LAYER } as const;
       const contextRadius: ExpressionSpecification = [
         'interpolate',
@@ -168,7 +223,7 @@ export function editsOverlay(options: EditsOptions): Overlay {
           minzoom: DETAIL_ZOOM,
           filter: ['all', show, isLink] as FilterSpecification,
           layout: { 'line-cap': 'round' },
-          paint: { 'line-color': colors.link, 'line-width': 1.2, 'line-dasharray': [2, 2] },
+          paint: { 'line-color': link, 'line-width': 1.2, 'line-dasharray': [2, 2] },
         },
         {
           ...base,
@@ -208,6 +263,54 @@ export function editsOverlay(options: EditsOptions): Overlay {
             'symbol-sort-key': ['-', 0, importance],
           },
           paint: { 'icon-color': ['case', isCreate, color, paper] },
+        },
+        // The selected edit: a line from where AllThePlaces put it, a
+        // small ring there, and a larger dot with its icon, as in the
+        // panel's title.
+        {
+          ...selection,
+          id: 'edit-selection-link',
+          type: 'line',
+          filter: ['==', ['get', 'part'], 'link'],
+          layout: { 'line-cap': 'round' },
+          paint: { 'line-color': colors.link, 'line-width': 2, 'line-dasharray': [1, 2] },
+        },
+        {
+          ...selection,
+          id: 'edit-selection-atp',
+          type: 'circle',
+          filter: ['==', ['get', 'part'], 'atp'],
+          paint: {
+            'circle-color': 'rgba(0, 0, 0, 0)',
+            'circle-radius': 4,
+            'circle-stroke-color': full,
+            'circle-stroke-width': 2,
+          },
+        },
+        {
+          ...selection,
+          id: 'edit-selection-dot',
+          type: 'circle',
+          filter: isSelectedPoint,
+          paint: {
+            'circle-color': ['case', isCreate, paper, full],
+            'circle-radius': ['interpolate', ['linear'], ['zoom'], 0, 7, ICON_MIN_ZOOM, 12, 16, 14],
+            'circle-stroke-color': ['case', isCreate, full, paper],
+            'circle-stroke-width': ['case', isCreate, 3, 2.5],
+          },
+        },
+        {
+          ...selection,
+          id: 'edit-selection-icon',
+          type: 'symbol',
+          filter: ['all', isSelectedPoint, ['!=', ['get', 'icon'], '']] as FilterSpecification,
+          layout: {
+            'icon-image': ['concat', `${SPRITE_ID}:`, ['get', 'icon']],
+            'icon-size': ['interpolate', ['linear'], ['zoom'], 0, 0.6, ICON_MIN_ZOOM, 1, 16, 1.15],
+            'icon-allow-overlap': true,
+            'icon-ignore-placement': true,
+          },
+          paint: { 'icon-color': ['case', isCreate, full, paper] },
         },
       ];
     },

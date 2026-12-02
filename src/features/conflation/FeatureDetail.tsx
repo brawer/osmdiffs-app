@@ -61,7 +61,7 @@ function breakableKey(key: string): ReactNode {
 
 function title(record: ConflatedRecord | undefined, selection: Selection): string {
   const t = { ...record?.osmTags, ...record?.atpTags };
-  return t.name ?? t.brand ?? t.operator ?? (selection.kind === 'osm' ? `${selection.type} ${selection.id}` : selection.spider);
+  return t.name ?? t.brand ?? t.operator ?? (selection.kind === 'osm' ? `${selection.type} ${selection.id}` : selection.kind === 'atp' ? selection.spider : '');
 }
 
 // For a deletion candidate flagged by its brand, network or operator:

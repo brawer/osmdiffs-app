@@ -16,6 +16,7 @@
 //   ...?sel=atp/denner_ch/47.37011/8.54012
 //   /edits                              the map of suggested edits
 //   /edits/12/47.37/8.54                the same, plus a camera
+//   /edits?sel=edit/80285b256d962caf/47.3700412/8.5401123
 //
 // The app has two maps: the matches between AllThePlaces and
 // OpenStreetMap (conflated.pmtiles), which is the default, and the
@@ -47,9 +48,16 @@ export type OsmType = 'node' | 'way' | 'relation';
 // stable ID (see docs/outputs/CONFLATED_TILES.md in brawer/osmdiffs), so it
 // is selected by its spider and position, and found again as the nearest
 // feature of that spider.
+//
+// On the edits map, an edit is selected by its ID in edits.parquet and
+// its position, which says which detail tile of edits.pmtiles to look
+// it up in. A place from AllThePlaces that led to no edit (the `context`
+// layer) is selected like an AllThePlaces place on the matches map, by
+// its spider and the position of its dot.
 export type Selection =
   | { kind: 'osm'; type: OsmType; id: number }
-  | { kind: 'atp'; spider: string; lat: number; lng: number };
+  | { kind: 'atp'; spider: string; lat: number; lng: number }
+  | { kind: 'edit'; id: string; lat: number; lng: number };
 
 // Which of the two maps is shown. A route without one shows the matches.
 export type MapKind = 'matches' | 'edits';
@@ -94,6 +102,12 @@ function parseCamera(zoom?: string, lat?: string, lng?: string): Camera | undefi
 
 const OSM_SELECTION = /^(node|way|relation)\/([1-9][0-9]*)$/;
 const ATP_SELECTION = new RegExp(`^atp/(${SPIDER})/(${NUM})/(${NUM})$`);
+const EDIT_SELECTION = new RegExp(`^edit/([0-9A-Za-z_-]+)/(${NUM})/(${NUM})$`);
+
+function position(lat: string, lng: string): { lat: number; lng: number } | undefined {
+  const at = { lat: Number(lat), lng: Number(lng) };
+  return Math.abs(at.lat) > 90 || Math.abs(at.lng) > 180 ? undefined : at;
+}
 
 export function parseSelection(value: string | null): Selection | undefined {
   if (!value) return undefined;
@@ -105,18 +119,26 @@ export function parseSelection(value: string | null): Selection | undefined {
   }
   const atp = value.match(ATP_SELECTION);
   if (atp) {
-    const lat = Number(atp[2]);
-    const lng = Number(atp[3]);
-    if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return undefined;
-    return { kind: 'atp', spider: atp[1]!, lat, lng };
+    const at = position(atp[2]!, atp[3]!);
+    return at && { kind: 'atp', spider: atp[1]!, ...at };
+  }
+  const edit = value.match(EDIT_SELECTION);
+  if (edit) {
+    const at = position(edit[2]!, edit[3]!);
+    return at && { kind: 'edit', id: edit[1]!, ...at };
   }
   return undefined;
 }
 
 export function selectionToString(selection: Selection): string {
-  return selection.kind === 'osm'
-    ? `${selection.type}/${selection.id}`
-    : `atp/${selection.spider}/${round(selection.lat, 7)}/${round(selection.lng, 7)}`;
+  switch (selection.kind) {
+    case 'osm':
+      return `${selection.type}/${selection.id}`;
+    case 'atp':
+      return `atp/${selection.spider}/${round(selection.lat, 7)}/${round(selection.lng, 7)}`;
+    case 'edit':
+      return `edit/${selection.id}/${round(selection.lat, 7)}/${round(selection.lng, 7)}`;
+  }
 }
 
 const EDITS_PREFIX = /^\/edits(?=\/|$)/;
@@ -136,15 +158,15 @@ export function parseRoute(pathname: string, search = ''): Route {
     if (camera) route.camera = camera;
     break;
   }
-  if (edits) {
+  if (edits && !isEditsView(route.view)) {
     // A page the edits map doesn't have opens the edits map itself.
-    if (!isEditsView(route.view)) route.view = { kind: 'map' };
-    // Neither kind of selection so far is an item of the edits map.
-    return { map: 'edits', ...route };
+    route.view = { kind: 'map' };
   }
+  // Each map has its own kinds of item. On the edits map, an
+  // AllThePlaces place is one that led to no edit.
   const selection = parseSelection(new URLSearchParams(search).get('sel'));
-  if (selection) route.selection = selection;
-  return route;
+  if (selection && (edits ? selection.kind !== 'osm' : selection.kind !== 'edit')) route.selection = selection;
+  return edits ? { map: 'edits', ...route } : route;
 }
 
 function viewToPath(view: View): string {

@@ -20,7 +20,7 @@
 // and `kind: "unmatched"` at the AllThePlaces position.
 
 import { VectorTile } from '@mapbox/vector-tile';
-import type { Geometry } from 'geojson';
+import type { Geometry, Position } from 'geojson';
 import { PbfReader } from 'pbf';
 import { PMTiles } from 'pmtiles';
 
@@ -88,10 +88,323 @@ export function iconOf(props: Properties): string | undefined {
   return typeof icon === 'string' && icon !== '' ? icon : undefined;
 }
 
+export type OsmType = 'node' | 'way' | 'relation';
+const OSM_TYPES: readonly string[] = ['node', 'way', 'relation'];
+
+// One entry of an edit's `changes`. `old: null` means that OpenStreetMap
+// has no such tag, `new: null` that the edit removes it. For
+// `reason: "needs_review"`, `new` equals `old`, and `atp` is AllThePlaces'
+// value, for a person to judge.
+export interface TagChange {
+  key: string;
+  old: string | null;
+  new: string | null;
+  reason: string;
+  atp?: string;
+}
+
+// One entry of an edit's `sources`: the AllThePlaces feature it rests on.
+export interface EditSource {
+  spider: string;
+  // The date the spider ran, such as "2026-11-20".
+  fetched?: string;
+  relation?: string;
+  atpRef?: string;
+  sourceUrl?: string;
+  rule?: string;
+  distanceM?: number;
+}
+
+export interface OsmRef {
+  type: OsmType;
+  id: number;
+}
+
+// One suggested edit, from its detail feature (z13–14).
+export interface EditRecord {
+  id: string;
+  action: string;
+  topics: string[];
+  class: ClassKey;
+  icon?: string;
+  importance: number;
+  // Where the edit is drawn, as [lng, lat].
+  position: Position;
+  // Where AllThePlaces put the place, if 5 m or more from `position`.
+  atpPosition?: Position;
+  // For a modify: the element, and its version the edit was made for.
+  osm?: OsmRef & { version?: number };
+  changes: TagChange[];
+  warnings: string[];
+  sources: EditSource[];
+  // For a create inside another place: that place.
+  host?: OsmRef & { name?: string };
+}
+
+function str(value: unknown): string | undefined {
+  return typeof value === 'string' && value !== '' ? value : undefined;
+}
+
+function list(value: unknown): string[] {
+  return typeof value === 'string' && value !== '' ? value.split(';') : [];
+}
+
+function parseJsonArray(value: unknown): Record<string, unknown>[] {
+  if (typeof value !== 'string') return [];
+  try {
+    const parsed: unknown = JSON.parse(value);
+    return Array.isArray(parsed) ? parsed.filter((e): e is Record<string, unknown> => typeof e === 'object' && e !== null) : [];
+  } catch {
+    return [];
+  }
+}
+
+function nullableString(value: unknown): string | null {
+  return typeof value === 'string' ? value : null;
+}
+
+export function parseChanges(value: unknown): TagChange[] {
+  return parseJsonArray(value).flatMap((c) => {
+    if (typeof c.key !== 'string') return [];
+    const change: TagChange = {
+      key: c.key,
+      old: nullableString(c.old),
+      new: nullableString(c.new),
+      reason: typeof c.reason === 'string' ? c.reason : '',
+    };
+    if (typeof c.atp === 'string') change.atp = c.atp;
+    return [change];
+  });
+}
+
+export function parseSources(value: unknown): EditSource[] {
+  return parseJsonArray(value).flatMap((s) => {
+    if (typeof s.spider !== 'string') return [];
+    const source: EditSource = { spider: s.spider };
+    if (typeof s.fetched === 'string') source.fetched = s.fetched;
+    if (typeof s.relation === 'string') source.relation = s.relation;
+    if (typeof s.atp_ref === 'string') source.atpRef = s.atp_ref;
+    if (typeof s.source_url === 'string') source.sourceUrl = s.source_url;
+    if (typeof s.rule === 'string') source.rule = s.rule;
+    if (typeof s.distance_m === 'number') source.distanceM = s.distance_m;
+    return [source];
+  });
+}
+
+function osmRef(type: unknown, id: unknown): OsmRef | undefined {
+  if (typeof type !== 'string' || !OSM_TYPES.includes(type) || typeof id !== 'number') return undefined;
+  return { type: type as OsmType, id };
+}
+
+// An edit from its detail point's properties and position.
+export function parseEdit(props: Properties, position: Position): EditRecord | undefined {
+  const id = str(props.id);
+  if (!id || props.part !== undefined) return undefined;
+  const record: EditRecord = {
+    id,
+    action: String(props.action ?? ''),
+    topics: list(props.topics),
+    class: classKey(props.class),
+    importance: typeof props.importance === 'number' ? props.importance : 0,
+    position,
+    changes: parseChanges(props.changes),
+    warnings: list(props.warnings),
+    sources: parseSources(props.sources),
+  };
+  const icon = iconOf(props);
+  if (icon) record.icon = icon;
+  const osm = osmRef(props['osm:type'], props['osm:id']);
+  if (osm) {
+    record.osm = osm;
+    if (typeof props['osm:version'] === 'number') record.osm.version = props['osm:version'];
+  }
+  const host = osmRef(props['host:type'], props['host:id']);
+  if (host) {
+    record.host = host;
+    const name = str(props['host:name']);
+    if (name) record.host.name = name;
+  }
+  return record;
+}
+
+// The tile at `zoom` that contains a position.
+export function tileFor(lng: number, lat: number, zoom: number): [number, number] {
+  const n = 2 ** zoom;
+  const x = Math.floor(((lng + 180) / 360) * n);
+  const rad = (lat * Math.PI) / 180;
+  const y = Math.floor(((1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2) * n);
+  const clamp = (v: number) => Math.min(n - 1, Math.max(0, v));
+  return [clamp(x), clamp(y)];
+}
+
+// The 3×3 block of tiles at `zoom` around a position, wrapping around
+// the antimeridian.
+export function tileBlock(lng: number, lat: number, zoom: number): [number, number, number][] {
+  const n = 2 ** zoom;
+  const [cx, cy] = tileFor(lng, lat, zoom);
+  const tiles: [number, number, number][] = [];
+  for (let dy = -1; dy <= 1; dy++) {
+    const y = cy + dy;
+    if (y < 0 || y >= n) continue;
+    for (let dx = -1; dx <= 1; dx++) tiles.push([zoom, (((cx + dx) % n) + n) % n, y]);
+  }
+  return tiles;
+}
+
+// Great-circle distance in meters.
+export function distanceMeters(a: Position, b: Position): number {
+  const R = 6371008.8;
+  const rad = Math.PI / 180;
+  const dLat = (b[1]! - a[1]!) * rad;
+  const dLng = (b[0]! - a[0]!) * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[1]! * rad) * Math.cos(b[1]! * rad) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+// What a clicked overview point says about its edit, to tell it from
+// its neighbours in the detail tiles.
+export interface OverviewHint {
+  action?: string | undefined;
+  class?: string | undefined;
+  icon?: string | undefined;
+}
+
+function matchesHint(props: Properties, hint: OverviewHint | undefined): boolean {
+  if (!hint) return true;
+  return (
+    (hint.action === undefined || props.action === hint.action) &&
+    (hint.class === undefined || props.class === hint.class) &&
+    (hint.icon === undefined || props.icon === hint.icon)
+  );
+}
+
+// Finds an edit among the features of the detail tiles: by `id`, or else
+// the point nearest to `near` that agrees with the hint. Also picks up its
+// link line, whose far end is where AllThePlaces put the place.
+export function findEdit(
+  features: TileFeature[],
+  near: Position,
+  { id, hint }: { id?: string; hint?: OverviewHint } = {},
+): EditRecord | undefined {
+  let best: { feature: TileFeature; position: Position; distance: number } | undefined;
+  for (const f of features) {
+    const p = f.properties;
+    if (f.layer !== EDITS_LAYER || p.part !== undefined || typeof p.id !== 'string') continue;
+    if (id !== undefined ? p.id !== id : !matchesHint(p, hint)) continue;
+    const geometry = f.geometry();
+    if (geometry.type !== 'Point') continue;
+    const distance = distanceMeters(near, geometry.coordinates);
+    if (!best || distance < best.distance) best = { feature: f, position: geometry.coordinates, distance };
+  }
+  if (!best) return undefined;
+  const record = parseEdit(best.feature.properties, best.position);
+  if (!record) return undefined;
+  const link = features.find((f) => f.layer === EDITS_LAYER && f.properties.part === 'link' && f.properties.id === record.id);
+  if (link) {
+    const g = link.geometry();
+    if (g.type === 'LineString' && g.coordinates.length >= 2) {
+      // The line runs from AllThePlaces' position to the point.
+      const [first, last] = [g.coordinates[0]!, g.coordinates.at(-1)!];
+      record.atpPosition = distanceMeters(first, best.position) > distanceMeters(last, best.position) ? first : last;
+    }
+  }
+  return record;
+}
+
+// A place from AllThePlaces that led to no edit, from the detail of the
+// `context` layer.
+export interface ContextRecord {
+  // The row in conflated.parquet, as in conflated.pmtiles.
+  fid?: number;
+  // "matched": OpenStreetMap has it, and nothing changes; "unmatched":
+  // OpenStreetMap lacks it, and it became no create.
+  kind: string;
+  class: ClassKey;
+  icon?: string;
+  // Where the point is: at the OpenStreetMap feature for a matched place,
+  // at AllThePlaces' position otherwise.
+  position: Position;
+  reason: string;
+  spider?: string;
+  fetched?: string;
+  relation?: string;
+  rule?: string;
+  distanceM?: number;
+  osm?: OsmRef & { version?: number };
+  host?: OsmRef & { name?: string };
+  name?: string;
+  brand?: string;
+}
+
+export function parseContext(props: Properties, position: Position): ContextRecord {
+  const record: ContextRecord = {
+    kind: String(props.kind ?? ''),
+    class: classKey(props.class),
+    position,
+    reason: typeof props.reason === 'string' ? props.reason : '',
+  };
+  if (typeof props.fid === 'number') record.fid = props.fid;
+  const icon = iconOf(props);
+  if (icon) record.icon = icon;
+  for (const [key, prop] of [
+    ['spider', 'spider'],
+    ['fetched', 'fetched'],
+    ['relation', 'relation'],
+    ['rule', 'rule'],
+    ['name', 'atp:name'],
+    ['brand', 'atp:brand'],
+  ] as const) {
+    const value = str(props[prop]);
+    if (value) record[key] = value;
+  }
+  if (typeof props.distance_m === 'number') record.distanceM = props.distance_m;
+  const osm = osmRef(props['osm:type'], props['osm:id']);
+  if (osm) {
+    record.osm = osm;
+    if (typeof props['osm:version'] === 'number') record.osm.version = props['osm:version'];
+  }
+  const host = osmRef(props['host:type'], props['host:id']);
+  if (host) {
+    record.host = host;
+    const name = str(props['host:name']);
+    if (name) record.host.name = name;
+  }
+  return record;
+}
+
+// What a clicked context point says about itself, to find it again.
+export interface ContextHint {
+  kind?: string | undefined;
+  class?: string | undefined;
+  spider?: string | undefined;
+}
+
+// The context point nearest to `near` that agrees with the hint.
+export function findContext(features: TileFeature[], near: Position, hint: ContextHint = {}): ContextRecord | undefined {
+  let best: { props: Properties; position: Position; distance: number } | undefined;
+  for (const f of features) {
+    const p = f.properties;
+    if (f.layer !== CONTEXT_LAYER || typeof p.fid !== 'number') continue;
+    if (hint.kind !== undefined && p.kind !== hint.kind) continue;
+    if (hint.class !== undefined && p.class !== hint.class) continue;
+    if (hint.spider !== undefined && p.spider !== hint.spider) continue;
+    const geometry = f.geometry();
+    if (geometry.type !== 'Point') continue;
+    const distance = distanceMeters(near, geometry.coordinates);
+    if (!best || distance < best.distance) best = { props: p, position: geometry.coordinates, distance };
+  }
+  return best && parseContext(best.props, best.position);
+}
+
+// How far, in meters, a click on an overview point may be from its edit:
+// below z13, the overview snaps points to a coarse grid.
+export const NEAREST_LIMIT_METERS = 2000;
+
 // One opened edits.pmtiles archive, shared by the map's `pmtiles://`
-// source and, later, the lookups of a clicked edit.
+// source and the lookups of a clicked edit.
 export class EditsTiles {
   readonly archive: PMTiles;
+  private readonly decoded = new Map<string, Promise<TileFeature[]>>();
 
   constructor(url: string) {
     this.archive = new PMTiles(url);
@@ -99,5 +412,61 @@ export class EditsTiles {
 
   get sourceUrl(): string {
     return `pmtiles://${this.archive.source.getKey()}`;
+  }
+
+  private tile(z: number, x: number, y: number): Promise<TileFeature[]> {
+    const key = `${z}/${x}/${y}`;
+    let tile = this.decoded.get(key);
+    if (!tile) {
+      tile = this.archive
+        .getZxy(z, x, y)
+        .then((res) => (res ? decodeTile(res.data, x, y, z) : []))
+        .catch((err: unknown) => {
+          this.decoded.delete(key);
+          throw err;
+        });
+      this.decoded.set(key, tile);
+      if (this.decoded.size > 36) this.decoded.delete(this.decoded.keys().next().value!);
+    }
+    return tile;
+  }
+
+  // The features of the deepest tiles around `near`, the one under it
+  // first, until `find` finds something.
+  private async search<T>(near: Position, find: (features: TileFeature[]) => T | undefined): Promise<T | undefined> {
+    const [lng, lat] = near as [number, number];
+    const { maxZoom } = await this.archive.getHeader();
+    const center = [maxZoom, ...tileFor(lng, lat, maxZoom)].join('/');
+    const block = tileBlock(lng, lat, maxZoom);
+    const stages = [block.filter((t) => t.join('/') === center), block.filter((t) => t.join('/') !== center)];
+    const searched: TileFeature[] = [];
+    for (const stage of stages) {
+      for (const features of await Promise.all(stage.map(([z, x, y]) => this.tile(z, x, y)))) searched.push(...features);
+      const found = find(searched);
+      if (found !== undefined) return found;
+    }
+    return undefined;
+  }
+
+  // Looks up the place from AllThePlaces nearest to `near` that led to
+  // no edit, and that agrees with the hint.
+  lookupContext(near: Position, hint: ContextHint = {}): Promise<ContextRecord | undefined> {
+    return this.search(near, (features) => {
+      const found = findContext(features, near, hint);
+      return found && distanceMeters(near, found.position) <= NEAREST_LIMIT_METERS ? found : undefined;
+    });
+  }
+
+  // Looks an edit up in the deepest tiles around `near`: first the one
+  // tile under it, then the 3×3 block, for a point near a tile's edge or
+  // a click on a coarse overview dot. Returns undefined if no edit is
+  // found, as for a link from an older week.
+  lookup(near: Position, options: { id?: string; hint?: OverviewHint } = {}): Promise<EditRecord | undefined> {
+    return this.search(near, (features) => {
+      const found = findEdit(features, near, options);
+      return found && (options.id !== undefined || distanceMeters(near, found.position) <= NEAREST_LIMIT_METERS)
+        ? found
+        : undefined;
+    });
   }
 }

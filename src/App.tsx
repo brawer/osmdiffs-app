@@ -15,9 +15,14 @@ import { openConflatedTiles, useConflatedDetail } from './features/conflation/us
 import { countRendered, useInViewCounts } from './features/conflation/useInViewCounts.ts';
 import EditsLegend from './features/edits/EditsLegend.tsx';
 import { countEdits } from './features/edits/countEdits.ts';
-import { editsOverlay } from './features/edits/editsOverlay.ts';
+import { editsOverlay, SOURCE_ID as EDITS_SOURCE_ID } from './features/edits/editsOverlay.ts';
 import MapSwitch from './components/MapSwitch.tsx';
-import { useOsmElement } from './features/conflation/useOsmElement.ts';
+import { useOsmElement, useOsmObject } from './features/conflation/useOsmElement.ts';
+import EditActions from './features/edits/EditActions.tsx';
+import ContextDetail from './features/edits/ContextDetail.tsx';
+import EditDetail from './features/edits/EditDetail.tsx';
+import { useContextDetail } from './features/edits/useContextDetail.ts';
+import { rememberEdit, useEditDetail } from './features/edits/useEditDetail.ts';
 import DataAge from './features/sources/DataAge.tsx';
 import SourcesPage from './features/sources/SourcesPage.tsx';
 import { useBom } from './features/sources/useBom.ts';
@@ -35,7 +40,7 @@ import {
 } from './lib/data/conflatedTiles.ts';
 import { bboxBounds, type Bbox } from './lib/data/bbox.ts';
 import { getResource, watchDatapackage, type DataPackage } from './lib/data/datapackage.ts';
-import { EditsTiles, type ClassKey } from './lib/data/editsTiles.ts';
+import { CONTEXT_LAYER, EditsTiles, type ClassKey } from './lib/data/editsTiles.ts';
 import { selectionToString, type Camera, type Route, type Selection } from './lib/route.ts';
 import { getRoute, navigate, useRoute } from './lib/useRoute.ts';
 import { useWideScreen } from './lib/useWideScreen.ts';
@@ -68,7 +73,10 @@ function isSafeToReload(route: Route): boolean {
   return route.view.kind === 'map' && route.selection === undefined;
 }
 
-function select(selection: Selection | undefined, { replace = false } = {}) {
+// Selecting an item while another is open replaces it in the history, so
+// that Back closes the panel rather than stepping through every item
+// clicked (osmdiffs-app#54).
+function select(selection: Selection | undefined, { replace = getRoute().selection !== undefined && selection !== undefined } = {}) {
   const { selection: _previous, ...rest } = getRoute();
   navigate(selection ? { ...rest, selection } : rest, { replace });
 }
@@ -98,6 +106,59 @@ function clickedPosition(
     if (atp?.geometry.type === 'Point') return atp.geometry.coordinates;
   }
   return feature.geometry.type === 'Point' ? feature.geometry.coordinates : lngLat.toArray();
+}
+
+// A click on an edit's dot or icon. In the detail tiles, from z13 on, the
+// dot carries the edit's id. An overview dot doesn't, so the edit is
+// looked up as the nearest of its kind in the detail tiles; if there is
+// none, the map zooms in instead.
+function clickEdit(map: maplibregl.Map, feature: maplibregl.MapGeoJSONFeature, tiles: EditsTiles | null) {
+  const props = feature.properties;
+  const at = feature.geometry.type === 'Point' ? (feature.geometry.coordinates as [number, number]) : undefined;
+  if (!at) return;
+  const str = (v: unknown) => (typeof v === 'string' ? v : undefined);
+  // A place that led to no edit: in the detail, its dot has its spider;
+  // in the overview, it is looked up like an edit.
+  if (feature.sourceLayer === CONTEXT_LAYER) {
+    if (typeof props.spider === 'string') {
+      select({ kind: 'atp', spider: props.spider, lng: at[0], lat: at[1] });
+      return;
+    }
+    tiles?.lookupContext(at, { kind: str(props.kind), class: str(props.class) }).then(
+      (record) => {
+        if (!record?.spider) {
+          map.easeTo({ center: at, zoom: Math.max(map.getZoom() + 3, 13) });
+          return;
+        }
+        const [lng, lat] = record.position as [number, number];
+        select({ kind: 'atp', spider: record.spider, lng, lat });
+      },
+      (err: unknown) => console.error('Failed to look up the place:', err),
+    );
+    return;
+  }
+  if (typeof props.id === 'string') {
+    select({ kind: 'edit', id: props.id, lng: at[0], lat: at[1] });
+    return;
+  }
+  if (!tiles) return;
+  const hint = {
+    action: typeof props.action === 'string' ? props.action : undefined,
+    class: typeof props.class === 'string' ? props.class : undefined,
+    icon: typeof props.icon === 'string' ? props.icon : undefined,
+  };
+  tiles.lookup(at, { hint }).then(
+    (record) => {
+      if (!record) {
+        map.easeTo({ center: at, zoom: Math.max(map.getZoom() + 3, 13) });
+        return;
+      }
+      rememberEdit(tiles, record);
+      const [lng, lat] = record.position as [number, number];
+      select({ kind: 'edit', id: record.id, lng, lat });
+    },
+    (err: unknown) => console.error('Failed to look up the edit:', err),
+  );
 }
 
 // Where the page was opened: a shared link to a spider page with a camera
@@ -157,13 +218,23 @@ export default function App() {
     },
     [selectionKey],
   );
-  const detail = useConflatedDetail(tiles, map, selection, click?.position, onExact);
-  const osmElement = useOsmElement(selection);
+  // Each map looks up its own kind of item.
+  const matchSelection = onEdits ? undefined : selection;
+  const detail = useConflatedDetail(tiles, map, matchSelection, click?.position, onExact);
+  const osmElement = useOsmElement(matchSelection);
+  const editDetail = useEditDetail(editsTiles, onEdits ? selection : undefined);
+  const editRecord = editDetail.status === 'ready' ? editDetail.record : undefined;
+  // On the edits map, an AllThePlaces place is one that led to no edit.
+  const contextDetail = useContextDetail(editsTiles, tiles, onEdits ? selection : undefined);
+  const contextRecord = contextDetail.status === 'ready' ? contextDetail.record : undefined;
+  const contextRow = contextDetail.status === 'ready' ? contextDetail.row : undefined;
+  const editOsm = useOsmObject(editRecord?.osm ?? contextRecord?.osm);
   const counts = useInViewCounts(map, onEdits ? countEdits : countRendered);
 
   const firstRecord = detail.status === 'ready' ? detail.records[0] : undefined;
 
   const selectedPosition: Position | undefined =
+    (selection && onEdits && selection.kind !== 'osm' ? [selection.lng, selection.lat] : undefined) ??
     firstRecord?.atpPosition ??
     click?.position ??
     (selection?.kind === 'atp' ? [selection.lng, selection.lat] : undefined);
@@ -302,9 +373,28 @@ export default function App() {
             spriteUrl: `${window.location.origin}/sprites/edits`,
             hidden: hiddenClasses,
             showContext,
+            selected:
+              onEdits && selLng !== undefined && selLat !== undefined
+                ? contextRecord
+                  ? {
+                      position: [selLng, selLat],
+                      // A matched place's dot is at OpenStreetMap's feature.
+                      atpPosition: contextRecord.kind === 'matched' ? contextRow?.atpPosition : undefined,
+                      action: contextRecord.kind === 'matched' ? 'modify' : 'create',
+                      class: contextRecord.class,
+                      icon: contextRecord.icon,
+                    }
+                  : {
+                      position: [selLng, selLat],
+                      atpPosition: editRecord?.atpPosition,
+                      action: editRecord?.action,
+                      class: editRecord?.class,
+                      icon: editRecord?.icon,
+                    }
+                : undefined,
           })
         : null,
-    [editsTiles, hiddenClasses, showContext],
+    [editsTiles, hiddenClasses, showContext, onEdits, selLng, selLat, editRecord, contextRecord, contextRow],
   );
   const overlay = onEdits ? edits : conflation;
 
@@ -318,8 +408,10 @@ export default function App() {
         select(undefined);
         return;
       }
-      // The edits map's detail panel comes with osmdiffs-app#52's next step.
-      if (getRoute().map === 'edits') return;
+      if (feature.source === EDITS_SOURCE_ID) {
+        clickEdit(map, feature, editsTiles);
+        return;
+      }
       // A spider's cell stands for many places: zoom in until its places
       // part, which at three zooms deeper fill about the screen.
       if (feature.sourceLayer === SPIDER_CELLS_LAYER) {
@@ -345,7 +437,7 @@ export default function App() {
       setClicked({ key: selectionToString(next), facts, position });
       select(next);
     },
-    [map],
+    [map, editsTiles],
   );
 
   const toggleRelation = useCallback((relation: KnownRelation) => setHidden((h) => toggled(h, relation)), []);
@@ -377,8 +469,12 @@ export default function App() {
 
       <SidePanel
         label={
-          selection
-            ? 'Place details'
+          selection?.kind === 'edit'
+            ? 'Edit details'
+            : selection && onEdits
+              ? 'Place details'
+            : selection
+              ? 'Place details'
             : view.kind === 'map'
               ? 'Legend'
               : view.kind === 'sources'
@@ -388,8 +484,13 @@ export default function App() {
         onClose={selection ? () => select(undefined) : view.kind === 'map' ? undefined : closeView}
         collapsed={collapsed}
         onToggleCollapsed={() => setCollapsed((c) => !c)}
+        footer={selection?.kind === 'edit' && editRecord ? <EditActions record={editRecord} osm={editOsm} /> : undefined}
       >
-        {selection ? (
+        {selection?.kind === 'edit' ? (
+          <EditDetail key={selection.id} detail={editDetail} osm={editOsm} wide={wide} />
+        ) : selection && onEdits ? (
+          <ContextDetail detail={contextDetail} osm={editOsm} />
+        ) : selection ? (
           <FeatureDetail
             selection={selection}
             facts={click?.facts}
