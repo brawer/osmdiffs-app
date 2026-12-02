@@ -4,6 +4,7 @@
 // One brand, operator or network (/wikidata/<Q-id>): which spiders cover
 // it in which countries, next to what OpenStreetMap has.
 
+import type { ReactNode } from 'react';
 import Link from '../../components/Link.tsx';
 import { toSpider, toView } from '../../components/linkTo.ts';
 import { fmt } from '../../components/charts/format.ts';
@@ -13,7 +14,14 @@ import { coverageOf } from './spiderTable.ts';
 
 const plural = (n: number, one: string, many = `${one}s`) => `${fmt(n)} ${n === 1 ? one : many}`;
 
-export default function WikidataPage({ file, qid }: { file: SpiderStatsFile; qid: string }) {
+interface WikidataPageProps {
+  file: SpiderStatsFile;
+  qid: string;
+  // A link to its suggested edits, if it has any.
+  editsLink?: ReactNode;
+}
+
+export default function WikidataPage({ file, qid, editsLink }: WikidataPageProps) {
   const rows = coverageOf(file, qid);
   const name = rows.find((r) => r.brand.name)?.brand.name ?? qid;
   const total = (pick: (b: BrandCount) => number | null) => rows.reduce((n, r) => n + (pick(r.brand) ?? 0), 0);
@@ -33,6 +41,7 @@ export default function WikidataPage({ file, qid }: { file: SpiderStatsFile; qid
           ? 'No spider has features with this ID.'
           : `${fmt(total((b) => b.atpFeatures))} AllThePlaces features from ${plural(new Set(rows.map((r) => r.spider)).size, 'spider')} in ${plural(new Set(rows.map((r) => r.brand.country)).size, 'country', 'countries')}.`}
       </p>
+      {editsLink}
       {rows.length > 0 && (
         <table className="stats-table">
           <thead>

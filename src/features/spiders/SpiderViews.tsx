@@ -7,7 +7,9 @@
 import { compare, previousOf, type Comparison } from '../../lib/changes.ts';
 import type { Bbox } from '../../lib/data/bbox.ts';
 import type { SpiderStatsFile } from '../../lib/data/spiderStats.ts';
+import type { KeyIndex } from '../../lib/data/editsByKey.ts';
 import type { View } from '../../lib/route.ts';
+import KeyEditsLink from '../edits/KeyEditsLink.tsx';
 import SpiderList from './SpiderList.tsx';
 import SpiderPage from './SpiderPage.tsx';
 import StatsStatus from './StatsStatus.tsx';
@@ -19,6 +21,8 @@ interface SpiderViewsProps {
   state: SpiderStatsState;
   conflatedUrl: string | undefined;
   onZoomTo: (bbox: Bbox) => void;
+  // For links to the edits map, once loaded.
+  keyIndex?: KeyIndex | undefined;
 }
 
 // One comparison per pair of files, kept while both are.
@@ -32,7 +36,7 @@ function comparisonOf(file: SpiderStatsFile, previous: PreviousState): Compariso
   return byPrevious.get(previous.file) ?? null;
 }
 
-export default function SpiderViews({ view, state, conflatedUrl, onZoomTo }: SpiderViewsProps) {
+export default function SpiderViews({ view, state, conflatedUrl, onZoomTo, keyIndex }: SpiderViewsProps) {
   if (state.status !== 'ready') {
     return (
       <div className="stats">
@@ -66,10 +70,17 @@ export default function SpiderViews({ view, state, conflatedUrl, onZoomTo }: Spi
           previous={previousOf(comparison, stats.spider)}
           conflatedUrl={conflatedUrl}
           onZoomTo={onZoomTo}
+          editsLink={<KeyEditsLink kind="spider" keyId={stats.spider} index={keyIndex} className="stats__edits" />}
         />
       );
     }
     case 'wikidata':
-      return <WikidataPage file={file} qid={view.qid} />;
+      return (
+        <WikidataPage
+          file={file}
+          qid={view.qid}
+          editsLink={<KeyEditsLink kind="wikidata" keyId={view.qid} index={keyIndex} className="stats__edits" />}
+        />
+      );
   }
 }

@@ -12,7 +12,7 @@ interface LinkProps {
   // The route to go to, built from the current one; keeps the camera
   // unless the builder drops it.
   to: (current: Route) => Route;
-  className?: string;
+  className?: string | undefined;
   onNavigate?: () => void;
   // Marks the link as the page that is open now.
   ariaCurrent?: boolean;

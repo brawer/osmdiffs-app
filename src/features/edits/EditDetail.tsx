@@ -10,15 +10,17 @@
 // comes from. The footer with the editor links is rendered by the side
 // panel, pinned to its bottom (EditActions).
 
-import { useState, type CSSProperties, type ReactNode } from 'react';
+import { Fragment, useState, type CSSProperties, type ReactNode } from 'react';
 import Link from '../../components/Link.tsx';
 import { toSpider } from '../../components/linkTo.ts';
+import type { KeyIndex } from '../../lib/data/editsByKey.ts';
 import type { EditRecord, EditSource } from '../../lib/data/editsTiles.ts';
 import type { OsmElementState } from '../conflation/useOsmElement.ts';
 import { relationLabel } from '../conflation/relations.ts';
 import { CLASS_LABELS, classToken } from './classes.ts';
 import { formatMeters, splitUrl } from './format.ts';
 import IconDisc from './IconDisc.tsx';
+import KeyEditsLink from './KeyEditsLink.tsx';
 import BreakableKey from '../../components/BreakableKey.tsx';
 import TagDiff, { TagValue, type LabelOf } from './TagDiff.tsx';
 import { countRows, qidsIn, tagRows, tagsAfter, unchangedTags, type TagRow } from './tagDiff.ts';
@@ -64,10 +66,48 @@ function Evidence({ sources }: { sources: EditSource[] }) {
   );
 }
 
-function Facts({ record, osm }: { record: EditRecord; osm: OsmElementState }) {
+// The brand, operator and network of the place after the edit, each a
+// link to all of its edits when it has any (osmdiffs-app#54).
+const KEY_ROLES = [
+  ['brand', 'Brand'],
+  ['operator', 'Operator'],
+  ['network', 'Network'],
+] as const;
+
+function KeyRows({ after, keyIndex, labelOf }: { after: Record<string, string>; keyIndex: KeyIndex | undefined; labelOf: LabelOf }) {
+  if (!keyIndex) return null;
+  return (
+    <>
+      {KEY_ROLES.flatMap(([role, title]) =>
+        qidsIn(after[`${role}:wikidata`])
+          .filter((qid) => keyIndex.wikidata[qid])
+          .map((qid) => (
+            <Fragment key={`${role}/${qid}`}>
+              <dt>{title}</dt>
+              <dd>
+                {keyIndex.wikidata[qid]!.name ?? labelOf(qid) ?? after[role] ?? qid} ·{' '}
+                <KeyEditsLink kind="wikidata" keyId={qid} index={keyIndex} short />
+              </dd>
+            </Fragment>
+          )),
+      )}
+    </>
+  );
+}
+
+interface FactsProps {
+  record: EditRecord;
+  osm: OsmElementState;
+  after: Record<string, string>;
+  keyIndex: KeyIndex | undefined;
+  labelOf: LabelOf;
+}
+
+function Facts({ record, osm, after, keyIndex, labelOf }: FactsProps) {
   const current = record.osm && osm.status === 'found' && osm.version === record.osm.version;
   return (
     <dl className="edit__facts">
+      <KeyRows after={after} keyIndex={keyIndex} labelOf={labelOf} />
       {record.osm && (
         <>
           <dt>OpenStreetMap</dt>
@@ -221,7 +261,7 @@ function Unchanged({ tags, labelOf, wide }: { tags: [string, string][]; labelOf:
   );
 }
 
-function Sources({ sources }: { sources: EditSource[] }) {
+function Sources({ sources, keyIndex }: { sources: EditSource[]; keyIndex: KeyIndex | undefined }) {
   if (sources.length === 0) return null;
   return (
     <section className="edit__section">
@@ -234,6 +274,12 @@ function Sources({ sources }: { sources: EditSource[] }) {
           <dd>
             <Link to={toSpider(s.spider)}>{s.spider}</Link>
             {s.fetched && <>, fetched {s.fetched}</>}
+            {keyIndex?.spider[s.spider] && (
+              <>
+                {' · '}
+                <KeyEditsLink kind="spider" keyId={s.spider} index={keyIndex} short />
+              </>
+            )}
           </dd>
           {(s.relation || s.distanceM !== undefined) && (
             <>
@@ -276,16 +322,19 @@ interface EditDetailProps {
   // The element as it is now, for a modify.
   osm: OsmElementState;
   wide: boolean;
+  // The index of edits-by-key.zip, for links to more edits of the same
+  // brand or spider.
+  keyIndex?: KeyIndex | undefined;
 }
 
-export default function EditDetail({ detail, osm, wide }: EditDetailProps) {
+export default function EditDetail({ detail, osm, wide, keyIndex }: EditDetailProps) {
   const record = detail.status === 'ready' ? detail.record : undefined;
   const live = liveTags(osm);
   const rows = record ? tagRows(record.changes, record.action === 'create' ? undefined : live) : [];
   const qids = record
     ? [...record.changes.flatMap((c) => [...qidsIn(c.old), ...qidsIn(c.new), ...qidsIn(c.atp)]), ...Object.values(live ?? {}).flatMap((v) => qidsIn(v))]
     : [];
-  const labelOf = useWikidataLabels(qids);
+  const labelOf = useWikidataLabels(qids, keyIndex);
 
   if (!record) {
     return (
@@ -325,7 +374,7 @@ export default function EditDetail({ detail, osm, wide }: EditDetailProps) {
         ))}
       </div>
       <Evidence sources={record.sources} />
-      <Facts record={record} osm={osm} />
+      <Facts record={record} osm={osm} after={after} keyIndex={keyIndex} labelOf={labelOf} />
       <Warnings record={record} />
       <LiveCheck record={record} osm={osm} />
       {osm.status !== 'deleted' && (
@@ -342,7 +391,7 @@ export default function EditDetail({ detail, osm, wide }: EditDetailProps) {
         </section>
       )}
       {!create && live && <Unchanged tags={unchangedTags(record.changes, live)} labelOf={labelOf} wide={wide} />}
-      <Sources sources={record.sources} />
+      <Sources sources={record.sources} keyIndex={keyIndex} />
     </article>
   );
 }
