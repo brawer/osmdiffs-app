@@ -37,7 +37,10 @@ export default function ContextDetail({ detail, osm, keyIndex }: ContextDetailPr
   const record = detail.status === 'ready' ? detail.record : undefined;
   const row = detail.status === 'ready' ? detail.row : undefined;
   const atpTags = Object.entries(row?.atpTags ?? {}).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-  const labelOf = useWikidataLabels(atpTags.flatMap(([, v]) => qidsIn(v)));
+  const labelOf = useWikidataLabels(
+    atpTags.flatMap(([, v]) => qidsIn(v)),
+    keyIndex,
+  );
 
   if (!record) {
     return (

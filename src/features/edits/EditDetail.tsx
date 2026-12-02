@@ -334,7 +334,7 @@ export default function EditDetail({ detail, osm, wide, keyIndex }: EditDetailPr
   const qids = record
     ? [...record.changes.flatMap((c) => [...qidsIn(c.old), ...qidsIn(c.new), ...qidsIn(c.atp)]), ...Object.values(live ?? {}).flatMap((v) => qidsIn(v))]
     : [];
-  const labelOf = useWikidataLabels(qids);
+  const labelOf = useWikidataLabels(qids, keyIndex);
 
   if (!record) {
     return (

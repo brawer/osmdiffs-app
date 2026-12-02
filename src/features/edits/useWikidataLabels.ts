@@ -2,11 +2,18 @@
 // SPDX-License-Identifier: MIT
 
 import { useEffect, useState } from 'react';
+import type { KeyIndex } from '../../lib/data/editsByKey.ts';
 import { fetchLabels, knownLabel } from '../../lib/data/wikidata.ts';
 
 // The labels of some Wikidata IDs, as far as they are known: each one
-// appears once the Wikidata API has answered.
-export function useWikidataLabels(qids: readonly string[]): (qid: string) => string | undefined {
+// appears once the Wikidata API has answered, in the browser's language.
+// Until then, or if Wikidata doesn't answer, a brand, operator or network
+// with edits has its name from the index of edits-by-key.zip, which the
+// edits map has loaded anyway.
+export function useWikidataLabels(
+  qids: readonly string[],
+  keyIndex?: KeyIndex | undefined,
+): (qid: string) => string | undefined {
   const key = [...new Set(qids)].sort().join('|');
   const [, setAnswered] = useState(0);
   useEffect(() => {
@@ -22,5 +29,5 @@ export function useWikidataLabels(qids: readonly string[]): (qid: string) => str
       stale = true;
     };
   }, [key]);
-  return knownLabel;
+  return keyIndex ? (qid) => knownLabel(qid) ?? keyIndex.wikidata[qid]?.name : knownLabel;
 }
