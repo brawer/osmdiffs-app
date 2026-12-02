@@ -7,8 +7,9 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { fmt } from '../../components/charts/format.ts';
 import Link from '../../components/Link.tsx';
-import { toSpider } from '../../components/linkTo.ts';
+import { toKeyEdits, toSpider } from '../../components/linkTo.ts';
 import { featureCount, type Comparison } from '../../lib/changes.ts';
+import type { KeyIndex } from '../../lib/data/editsByKey.ts';
 import type { SpiderStatsFile } from '../../lib/data/spiderStats.ts';
 import { FLAGS } from '../../lib/flags.ts';
 import { Change, NewChip } from './Change.tsx';
@@ -42,6 +43,9 @@ interface SpiderListProps {
   previous: PreviousState;
   // The previous file's spiders, once loaded.
   comparison: Comparison | null;
+  // The index of edits-by-key.zip, for the edits column; undefined while
+  // it loads, or if this release has none.
+  keyIndex?: KeyIndex | undefined;
 }
 
 // What the list compares against, or why it doesn't.
@@ -77,7 +81,7 @@ function ChangesNote({ file, previous, comparison }: SpiderListProps) {
   );
 }
 
-export default function SpiderList({ file, previous, comparison }: SpiderListProps) {
+export default function SpiderList({ file, previous, comparison, keyIndex }: SpiderListProps) {
   const [filter, setFilter] = useState(remembered.filter);
   const [sort, setSort] = useState(remembered.sort);
   const [reverse, setReverse] = useState(remembered.reverse);
@@ -87,8 +91,8 @@ export default function SpiderList({ file, previous, comparison }: SpiderListPro
   }, [filter, sort, reverse]);
 
   const rows = useMemo(
-    () => file.spiders.map((s) => spiderRow(s, file.distanceBinsM, comparison)),
-    [file, comparison],
+    () => file.spiders.map((s) => spiderRow(s, file.distanceBinsM, comparison, keyIndex)),
+    [file, comparison, keyIndex],
   );
   const since = comparison?.ref.date ?? null;
   // Without a previous file, the "largest drop" order means nothing.
@@ -179,6 +183,7 @@ export default function SpiderList({ file, previous, comparison }: SpiderListPro
             {header('spider', 'Spider')}
             {header('features', 'Features', 'num')}
             {header('matchRate', 'Matched', 'num')}
+            {header('edits', 'Edits', 'num')}
             {header('flags', 'Flags')}
           </tr>
         </thead>
@@ -196,6 +201,17 @@ export default function SpiderList({ file, previous, comparison }: SpiderListPro
               <td className="num">
                 {percent(r.matchRate)}
                 <Change delta={r.matchRateChange} unit="pts" hideZero alarm={r.matchRateDropped} title="Percentage points" />
+              </td>
+              <td className="num">
+                {r.edits === null ? (
+                  <span className="spider-table__faint">…</span>
+                ) : r.edits === 0 ? (
+                  <span className="spider-table__faint" title="No suggested edits this week">
+                    –
+                  </span>
+                ) : (
+                  <Link to={toKeyEdits('spider', r.stats.spider)}>{fmt(r.edits)}</Link>
+                )}
               </td>
               <td>
                 <FlagChips flags={r.flags} />

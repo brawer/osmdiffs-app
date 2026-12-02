@@ -1067,6 +1067,10 @@ button.legend-card__row:hover {
   color: var(--ink);
 }
 
+.spider-table__faint {
+  color: var(--ink-faint);
+}
+
 .spider-table__name {
   overflow-wrap: break-word;
 }
