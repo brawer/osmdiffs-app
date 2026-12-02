@@ -20,6 +20,10 @@
   --border: rgba(36, 32, 25, 0.12);
   --shadow: rgba(36, 32, 25, 0.18);
 
+  /* Warnings in text, such as data that is weeks old: amber, dark enough
+     for small text on --paper-raised. */
+  --warn: #a85a12;
+
   /* What each conflated.parquet row's match.relation looks like on the
      map. Taken from osmviews-app's ramp, so the two apps share one palette:
      blue for places OpenStreetMap already has (the quiet, "fine" state),
@@ -58,6 +62,7 @@
     --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
     --border: rgba(242, 233, 216, 0.12);
     --shadow: rgba(0, 0, 0, 0.4);
+    --warn: #f0a85a;
 
     --rel-same: #6aa0c9;
     --rel-missing: #e2a0bc;

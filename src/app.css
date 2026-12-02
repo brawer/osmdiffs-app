@@ -328,6 +328,13 @@
     padding-top: 12px;
   }
 
+  /* The sheet at rest is only tall enough for the legend and one more
+     line: there, that line says how old the data is (#50), and tapping a
+     place is left for people to find. */
+  .side-panel--resting .legend-card__hint {
+    display: none;
+  }
+
   .side-panel__collapse {
     display: none;
   }
@@ -626,6 +633,209 @@ button.legend-card__row:hover {
   margin: 16px 8px 0;
   font-size: 0.85rem;
   color: var(--ink-soft);
+}
+
+/* ---- Data line under the legend (#50) ---- */
+
+.data-age {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin: 12px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  font-size: 0.8rem;
+  line-height: 1.4;
+  color: var(--ink-faint);
+}
+
+.data-age__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.data-age b {
+  font-weight: 600;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+
+.data-age__link {
+  flex: none;
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.data-age__link:hover {
+  text-decoration: underline;
+}
+
+.data-age--stale,
+.data-age--stale b {
+  color: var(--warn);
+}
+
+.data-age__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: var(--warn);
+  color: var(--paper-raised);
+  font-size: 0.7rem;
+  font-weight: 800;
+  vertical-align: 1px;
+}
+
+/* ---- Sources page (#50) ---- */
+
+.sources__lead {
+  margin: 0 0 12px;
+  color: var(--ink-soft);
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+
+.sources a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.sources a:hover {
+  text-decoration: underline;
+}
+
+.freshness {
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--paper-raised) 92%, var(--accent) 8%);
+}
+
+.freshness__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 0;
+}
+
+.freshness dt,
+.freshness dd {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+.freshness dd {
+  align-items: flex-end;
+  text-align: right;
+}
+
+.freshness__title {
+  font-weight: 700;
+}
+
+.freshness__date {
+  font-variant-numeric: tabular-nums;
+}
+
+.freshness__what,
+.freshness__age {
+  font-size: 0.78rem;
+  color: var(--ink-faint);
+}
+
+.sources__heading {
+  margin: 20px 0 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-faint);
+}
+
+.sources__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.source {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.source__top {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.source__title {
+  font-weight: 700;
+}
+
+.source__version {
+  margin-left: auto;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.source__use {
+  margin: 2px 0 4px;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  color: var(--ink-soft);
+}
+
+.source__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: 0.78rem;
+  color: var(--ink-faint);
+}
+
+.source__meta a {
+  font-weight: 600;
+}
+
+.sources .source__license {
+  padding: 0 7px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--paper-dim);
+  color: var(--ink-soft);
+  font-weight: 400;
+  font-size: 0.74rem;
+  line-height: 1.5;
+}
+
+.sources__output {
+  margin: 12px 0 0;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+
+.sources__output a {
+  font-weight: 600;
+}
+
+.drawer__nav-note {
+  display: block;
+  margin-top: 1px;
+  font-size: 0.82rem;
+  font-weight: 400;
+  color: var(--ink-faint);
 }
 
 /* ---- Drawer navigation ---- */

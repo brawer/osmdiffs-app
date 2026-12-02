@@ -111,8 +111,26 @@ function fixMaplibreWorkerMjsExtensions(): Plugin {
   };
 }
 
+// The versions the Sources page lists (src/features/sources/sources.ts),
+// taken from package.json at build time so they follow dependency updates
+// without putting all of package.json into the bundle.
+const pkg = JSON.parse(readFileSync(fileURLToPath(new URL('./package.json', import.meta.url)), 'utf-8')) as {
+  version: string;
+  dependencies: Record<string, string>;
+  devDependencies: Record<string, string>;
+};
+const CREDITED = ['maplibre-gl', '@mapbox/maki', '@rapideditor/temaki', 'react', 'pmtiles', 'hyparquet', 'fzstd', 'pbf', '@mapbox/vector-tile'];
+const versions: Record<string, string> = { 'osmdiffs-app': pkg.version };
+for (const name of CREDITED) {
+  const version = pkg.dependencies[name] ?? pkg.devDependencies[name];
+  if (version) versions[name] = version;
+}
+
 export default defineConfig({
   base: '/',
+  define: {
+    __VERSIONS__: JSON.stringify(versions),
+  },
   plugins: [react(), serveLocalData(), fixMaplibreWorkerMjsExtensions()],
   build: {
     outDir: 'dist',

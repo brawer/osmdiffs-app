@@ -15,7 +15,7 @@ import type { PreviousState, SpiderStatsState } from './useSpiderStats.ts';
 import WikidataPage from './WikidataPage.tsx';
 
 interface SpiderViewsProps {
-  view: Exclude<View, { kind: 'map' }>;
+  view: Exclude<View, { kind: 'map' } | { kind: 'sources' }>;
   state: SpiderStatsState;
   conflatedUrl: string | undefined;
   onZoomTo: (bbox: Bbox) => void;
