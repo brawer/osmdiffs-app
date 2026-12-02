@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.8.0](https://github.com/brawer/osmdiffs-app/compare/v1.7.0...v1.8.0) (2026-12-02)
+
+
+### 🆕 Features
+
+* draw the edits map with class colours and icons ([#62](https://github.com/brawer/osmdiffs-app/issues/62)) ([ea431c3](https://github.com/brawer/osmdiffs-app/commit/ea431c3f6d3d354bdd74fda5b02728cff63bcc57))
+* filter the edits map to one spider or Wikidata ID ([#65](https://github.com/brawer/osmdiffs-app/issues/65)) ([ba42784](https://github.com/brawer/osmdiffs-app/commit/ba4278436b7ab7d42f2fdf0f177a37a195ea25e9))
+* flag spiders with likely data bugs from the new-places checks ([#70](https://github.com/brawer/osmdiffs-app/issues/70)) ([236218d](https://github.com/brawer/osmdiffs-app/commit/236218d4cd75dc5289f90cb8915a9a8785b913ec))
+* show a detail panel for a suggested edit ([#64](https://github.com/brawer/osmdiffs-app/issues/64)) ([f1aeec7](https://github.com/brawer/osmdiffs-app/commit/f1aeec74276a6c9e917d3db815a2c35f3d839aae))
+* show each spider's suggested edits in the spider list ([#68](https://github.com/brawer/osmdiffs-app/issues/68)) ([62a7046](https://github.com/brawer/osmdiffs-app/commit/62a7046406aa8b151db1c38490f0f6ccfbb27a86))
+
 ## [1.7.0](https://github.com/brawer/osmdiffs-app/compare/v1.6.0...v1.7.0) (2026-12-02)
 
 
