@@ -65,12 +65,17 @@ describe('FeatureDetail', () => {
       relation: 'deletion_candidate',
       spider: '',
       atpTags: {},
-      osmTags: { name: 'Denner', brand: 'Denner', 'brand:wikidata': 'Q379911', shop: 'supermarket' },
+      osmTags: { name: 'Denner', shop: 'supermarket' },
       osm: { type: 'node', id: 13426824598 },
+      osmVersion: 2,
       rule: 'wikidata',
       localShare: 0.5,
     };
-    const html = render(candidate);
+    const html = render(candidate, undefined, {
+      status: 'found',
+      version: 2,
+      tags: { name: 'Denner', brand: 'Denner', 'brand:wikidata': 'Q379911', shop: 'supermarket' },
+    });
     expect(html).toContain('May be gone');
     expect(html).toContain('AllThePlaces has the brand <a href="/wikidata/Q379911">Denner</a> (by Wikidata ID)');
     expect(html).toContain('AllThePlaces matched 50% of the OpenStreetMap places of this brand.');
@@ -100,7 +105,8 @@ describe('FeatureDetail', () => {
     const shop: ConflatedRecord = {
       ...record,
       atpTags: { name: 'C&A', shop: 'clothes', website: 'https://c-and-a.com' },
-      osmTags: { name: 'C&A', brand: 'C&A', shop: 'clothes' },
+      // The archive keeps only the name and what kind of place it is.
+      osmTags: { name: 'C&A', shop: 'clothes' },
       osmVersion: 4,
     };
 
@@ -121,60 +127,23 @@ describe('FeatureDetail', () => {
       expect(html).toContain('some differences may already be fixed');
     });
 
-    it('can’t tell an edit without the version in the archive', () => {
-      const { osmVersion: _v, ...old } = shop;
-      expect(render(old, undefined, { status: 'found', version: 6, tags: {} })).not.toContain('after this run');
-    });
-
-    it('says when the object was deleted, and keeps the archive’s tags', () => {
-      const html = render(shop, undefined, { status: 'deleted' });
-      expect(html).toContain('Someone deleted this from OpenStreetMap after this run.');
-      expect(html).toContain('<th scope="col">OpenStreetMap</th>');
-    });
-
-    it('falls back to the archive’s tags while loading, or if the request fails', () => {
+    it('shows only the AllThePlaces side until the tags are in', () => {
       const loading = render(shop, undefined, { status: 'loading' });
       expect(loading).toContain('Loading the tags from OpenStreetMap');
-      expect(loading).toContain('<th scope="col">OpenStreetMap</th>');
-      const failed = render(shop, undefined, { status: 'error' });
-      expect(failed).toContain('so these are from this run');
-      expect(failed).toContain('<th scope="col">OpenStreetMap</th>');
+      expect(loading).toContain('<td>https://c-and-a.com</td>');
+      expect(loading).not.toContain('<th scope="col">OpenStreetMap</th>');
     });
 
-    it('doesn’t compare with the few tags of a slimmer archive', () => {
-      const slim: ConflatedRecord = { ...shop, osmTags: { name: 'C&A', shop: 'clothes' }, osmVersion: 4 };
-      for (const osm of [{ status: 'loading' }, { status: 'error' }, { status: 'deleted' }] as OsmElementState[]) {
-        expect(render(slim, undefined, osm)).not.toContain('<th scope="col">OpenStreetMap</th>');
-      }
-      // An older archive, without versions, has them all.
-      const { osmVersion: _v, ...old } = slim;
-      expect(render(old, undefined, { status: 'error' })).toContain('<th scope="col">OpenStreetMap</th>');
-    });
-
-    it('shows only the AllThePlaces side when there are no OpenStreetMap tags to compare with', () => {
-      const html = render({ ...shop, osmTags: {} }, undefined, { status: 'error' });
-      expect(html).toContain('Couldn’t load the tags from OpenStreetMap. Try again later.');
+    it('says when the object was deleted', () => {
+      const html = render(shop, undefined, { status: 'deleted' });
+      expect(html).toContain('Someone deleted this from OpenStreetMap after this run.');
       expect(html).not.toContain('<th scope="col">OpenStreetMap</th>');
     });
 
-    it('takes a deletion candidate’s brand from the fetched tags', () => {
-      const candidate: ConflatedRecord = {
-        relation: 'deletion_candidate',
-        spider: '',
-        atpTags: {},
-        // A slimmer archive keeps only the name and what kind of place it is.
-        osmTags: { name: 'Denner', shop: 'supermarket' },
-        osm: { type: 'node', id: 13426824598 },
-        osmVersion: 2,
-        rule: 'wikidata',
-      };
-      const html = render(candidate, undefined, {
-        status: 'found',
-        version: 2,
-        tags: { name: 'Denner', brand: 'Denner', 'brand:wikidata': 'Q379911', shop: 'supermarket' },
-      });
-      expect(html).toContain('AllThePlaces has the brand <a href="/wikidata/Q379911">Denner</a> (by Wikidata ID)');
-      expect(html).toContain('<td>Q379911</td>');
+    it('says when the request failed', () => {
+      const html = render(shop, undefined, { status: 'error' });
+      expect(html).toContain('Couldn’t load the tags from OpenStreetMap. Try again later.');
+      expect(html).not.toContain('<th scope="col">OpenStreetMap</th>');
     });
 
     it('doesn’t say nobody checked a deletion candidate that is gone', () => {
