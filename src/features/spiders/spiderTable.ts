@@ -58,7 +58,11 @@ export function spiderRow(
   keyIndex?: KeyIndex | undefined,
 ): SpiderRow {
   const previous = previousOf(comparison, stats.spider);
-  const flags = flagsFor(stats, bins, { previous, since: comparison?.ref.date ?? null });
+  const flags = flagsFor(stats, bins, {
+    previous,
+    since: comparison?.ref.date ?? null,
+    previousHasCreates: comparison?.previousHasCreates ?? false,
+  });
   const problems = flags.filter((f) => !f.flag.info).length;
   const features = featureCount(stats);
   const countries = [...new Set(stats.brands.map((b) => b.country).filter((c): c is string => c !== null))].sort();

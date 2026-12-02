@@ -103,8 +103,8 @@ describe('changes since the previous file', () => {
   const now = [stats('steady', 1000), stats('halved', 500), stats('worse', 100, 50), stats('fresh', 10)];
   const then = [stats('steady', 990), stats('halved', 1000), stats('worse', 100, 90), stats('gone', 20)];
   const comparison = compare(
-    { spiders: now, previous: { name: 'p', url: 'p', date: '2026-11-09' }, distanceBinsM: BINS },
-    { spiders: then, previous: null, distanceBinsM: BINS },
+    { spiders: now, previous: { name: 'p', url: 'p', date: '2026-11-09' }, distanceBinsM: BINS, hasCreates: false },
+    { spiders: then, previous: null, distanceBinsM: BINS, hasCreates: false },
   );
   const changed = now.map((s) => spiderRow(s, BINS, comparison));
 

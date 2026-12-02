@@ -27,6 +27,7 @@ import {
 } from '../../lib/flags.ts';
 import { Change } from './Change.tsx';
 import { FlagList } from './FlagChips.tsx';
+import NewPlaces from './NewPlaces.tsx';
 import type { PreviousState } from './useSpiderStats.ts';
 
 interface SpiderPageProps {
@@ -40,6 +41,8 @@ interface SpiderPageProps {
   previousState: PreviousState;
   // This spider in it; see Previous.
   previous: Previous;
+  // Whether that file has the `creates` column.
+  previousHasCreates?: boolean;
   // conflated.parquet's URL, for the DuckDB snippet.
   conflatedUrl: string | undefined;
   // Moves the map to a brand's features in one country.
@@ -334,11 +337,12 @@ export default function SpiderPage({
   since,
   previousState,
   previous,
+  previousHasCreates = false,
   conflatedUrl,
   onZoomTo,
   editsLink,
 }: SpiderPageProps) {
-  const flags = flagsFor(s, bins, { previous, since: since?.date ?? null });
+  const flags = flagsFor(s, bins, { previous, since: since?.date ?? null, previousHasCreates });
   const shifted = new Set(shiftedBrands(s));
   const withOffset = s.brands.filter((b) => b.offsetEastM !== null && b.offsetNorthM !== null);
   const brands = [...s.brands].sort((a, b) => b.atpFeatures - a.atpFeatures);
@@ -377,6 +381,12 @@ export default function SpiderPage({
           {s.inChina ? ` ${fmt(s.inChina)} are in mainland China, in the ${s.datum?.toUpperCase() ?? 'unknown'} datum.` : ''}
         </p>
       </Section>
+
+      {s.creates && (
+        <Section title="New places">
+          <NewPlaces creates={s.creates} />
+        </Section>
+      )}
 
       <Section title="Distances">
         <div className="stats__pair">

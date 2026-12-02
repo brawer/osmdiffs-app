@@ -19,6 +19,30 @@ function fixture(name = 'spider-stats.parquet'): ArrayBuffer {
 const PREVIOUS_FIXTURE = 'spider-stats-20251229-a1b2c3d4.parquet';
 
 describe('readSpiderStats', () => {
+  it('reads the new places counts, if the file has them', async () => {
+    const file = await readSpiderStats(fixture('spider-stats-with-creates.parquet'));
+    expect(file.hasCreates).toBe(true);
+    const byName = new Map(file.spiders.map((s) => [s.spider, s]));
+    expect(byName.get('misenso_ch')?.creates).toEqual({
+      candidates: 3,
+      creates: 1,
+      merged: 0,
+      similarName30m: 1,
+      ownNames: true,
+      skipped: [
+        { reason: 'similar_nearby', rows: 1 },
+        { reason: 'twin', rows: 1 },
+      ],
+    });
+    expect(byName.get('winterthur_ch')?.creates?.skipped).toEqual([{ reason: 'kind', rows: 2 }]);
+    // A spider without candidates.
+    expect(byName.get('denner_ch')?.creates).toBeNull();
+    // Files from before brawer/osmdiffs#1041 have no column.
+    const old = await readSpiderStats(fixture());
+    expect(old.hasCreates).toBe(false);
+    expect(old.spiders.every((s) => s.creates === null)).toBe(true);
+  });
+
   it('reads every spider, with the bins from the metadata', async () => {
     const file = await readSpiderStats(fixture());
     expect(file.distanceBinsM).toEqual([1, 10, 25, 50, 100, 250, 1000]);

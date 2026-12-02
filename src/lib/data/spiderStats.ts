@@ -73,6 +73,32 @@ export interface BrandCount {
   bbox: Bbox | null;
 }
 
+export interface SkipCount {
+  reason: string;
+  rows: number;
+}
+
+// What the edits step did with a spider's candidates for new places
+// (brawer/osmdiffs#1041): its missing_in_osm rows, and its located_in
+// rows of a kind that can be a place of its own.
+export interface Creates {
+  // Features that could have become a new place.
+  candidates: number;
+  // New places with a feature of the spider among their sources.
+  creates: number;
+  // Of these, those with features of other spiders too.
+  merged: number;
+  // Candidates with an OSM feature within 30 m whose name shares a
+  // distinctive word, of any kind; most are missed matches.
+  similarName30m: number;
+  // Whether the spider's names rarely agree with OSM's, so that its new
+  // places are named after the brand instead.
+  ownNames: boolean | null;
+  // Candidates left out, by the first reason that applies, such as
+  // `similar_nearby` or `spider_position`; see SKIP_REASONS.
+  skipped: SkipCount[];
+}
+
 export interface SpiderStats {
   spider: string;
   atpFeatures: number | null;
@@ -143,6 +169,9 @@ export interface SpiderStats {
   // Empty in files from before brawer/osmdiffs#1000.
   values: ValueCount[];
   brands: BrandCount[];
+  // Null for a spider without candidates for new places, and in files
+  // from before brawer/osmdiffs#1041.
+  creates: Creates | null;
 }
 
 // The file published before this one, named in the metadata from
@@ -164,6 +193,9 @@ export interface SpiderStatsFile {
   // counts distances below the first bound, the last one those at or
   // above the last bound.
   distanceBinsM: number[];
+  // Whether the file has the `creates` column, as files from
+  // brawer/osmdiffs#1041 on do; without it, every spider's is null.
+  hasCreates: boolean;
 }
 
 // What the pipeline wrote when this was built; used if the file doesn't
@@ -208,6 +240,23 @@ function stringMap(value: unknown): Record<string, string> | null {
     for (const [k, v] of Object.entries(value as Raw)) out[k] = String(v ?? '');
   }
   return out;
+}
+
+function bool(value: unknown): boolean | null {
+  return typeof value === 'boolean' ? value : null;
+}
+
+function creates(value: unknown): Creates | null {
+  if (!value || typeof value !== 'object') return null;
+  const c = value as Raw;
+  return {
+    candidates: count(c.candidates),
+    creates: count(c.creates),
+    merged: count(c.merged),
+    similarName30m: count(c.similar_name_30m),
+    ownNames: bool(c.own_names),
+    skipped: list(c.skipped).map((x) => ({ reason: String(x.reason), rows: count(x.rows) })),
+  };
 }
 
 function bbox(value: unknown): Bbox | null {
@@ -287,6 +336,7 @@ export function toSpiderStats(r: Raw): SpiderStats {
       offsetNorthM: num(x.offset_north_m),
       bbox: bbox(x.bbox),
     })),
+    creates: creates(r.creates),
   };
 }
 
@@ -307,6 +357,25 @@ export function distanceBins(metadata: FileMetaData): number[] {
   }
   const values = entry.value.split(/[\s,[\]]+/).filter(Boolean).map(Number);
   return values.length > 0 && values.every(Number.isFinite) ? values : DEFAULT_DISTANCE_BINS_M;
+}
+
+// Whether the file has a top-level column of this name. The schema is
+// flattened depth first, so the top-level columns are the root's children
+// with their own subtrees skipped.
+export function hasColumn(metadata: FileMetaData, name: string): boolean {
+  const schema = metadata.schema;
+  let i = 1;
+  for (let child = 0; child < (schema[0]?.num_children ?? 0) && i < schema.length; child++) {
+    if (schema[i]!.name === name) return true;
+    // Skip the subtree.
+    let pending = schema[i]!.num_children ?? 0;
+    i++;
+    while (pending > 0 && i < schema.length) {
+      pending += (schema[i]!.num_children ?? 0) - 1;
+      i++;
+    }
+  }
+  return false;
 }
 
 // The date in a dated file name such as spider-stats-20261109-a1b2c3d4.parquet.
@@ -339,6 +408,7 @@ export async function readSpiderStats(file: ArrayBuffer | Awaited<ReturnType<typ
     spiders: raw.map((r) => toSpiderStats(r)),
     previous: previousFile(metadata, url),
     distanceBinsM: distanceBins(metadata),
+    hasCreates: hasColumn(metadata, 'creates'),
   };
   return result;
 }

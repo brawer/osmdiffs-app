@@ -19,6 +19,9 @@ export interface Comparison {
   byName: Map<string, SpiderStats>;
   // Spiders in the previous file but not in the current one, by name.
   removed: SpiderStats[];
+  // Whether the previous file has the `creates` column; flags about new
+  // places compare with it only then.
+  previousHasCreates: boolean;
 }
 
 export function compare(current: SpiderStatsFile, previous: SpiderStatsFile): Comparison | null {
@@ -26,7 +29,7 @@ export function compare(current: SpiderStatsFile, previous: SpiderStatsFile): Co
   const byName = new Map(previous.spiders.map((s) => [s.spider, s]));
   const now = new Set(current.spiders.map((s) => s.spider));
   const removed = previous.spiders.filter((s) => !now.has(s.spider)).sort((a, b) => a.spider.localeCompare(b.spider));
-  return { ref: current.previous, byName, removed };
+  return { ref: current.previous, byName, removed, previousHasCreates: previous.hasCreates };
 }
 
 // The spider of this name in the previous file, if there is one to
