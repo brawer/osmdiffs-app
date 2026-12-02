@@ -16,16 +16,22 @@ interface EditsLegendProps {
   hidden: ReadonlySet<ClassKey>;
   onToggle: (key: ClassKey) => void;
   showContext: boolean;
-  onToggleContext: () => void;
+  // Undefined where there are no such places to show, as on a map
+  // filtered to one key.
+  onToggleContext?: (() => void) | undefined;
+  // Only these classes get a row, as on a map filtered to one key.
+  only?: ReadonlySet<ClassKey> | undefined;
 }
 
 const numberFormat = new Intl.NumberFormat();
 
-export default function EditsLegend({ counts, hidden, onToggle, showContext, onToggleContext }: EditsLegendProps) {
+export default function EditsLegend({ counts, hidden, onToggle, showContext, onToggleContext, only }: EditsLegendProps) {
   // Trees and edits of no known class only get a row once there are some,
   // or once the row has been used to hide them.
-  const rows = CLASS_KEYS.filter(
-    (key) => (key !== 'tree' && key !== 'other') || (counts?.[key] ?? 0) > 0 || hidden.has(key),
+  const rows = CLASS_KEYS.filter((key) =>
+    only
+      ? only.has(key) || hidden.has(key)
+      : (key !== 'tree' && key !== 'other') || (counts?.[key] ?? 0) > 0 || hidden.has(key),
   );
   const total = Object.entries(counts ?? {})
     .filter(([key]) => !hidden.has(key as ClassKey))
@@ -65,7 +71,11 @@ export default function EditsLegend({ counts, hidden, onToggle, showContext, onT
       <ul className="legend-card__rows">
         <li>
           <span className="legend-card__row legend-card__row--static">
-            <span className="legend-card__swatch" style={{ '--swatch': 'var(--ink-soft)' } as CSSProperties} aria-hidden="true" />
+            <span
+              className="legend-card__swatch"
+              style={{ '--swatch': 'var(--ink-soft)' } as CSSProperties}
+              aria-hidden="true"
+            />
             <span className="legend-card__label">Change to OpenStreetMap</span>
           </span>
         </li>
@@ -80,35 +90,39 @@ export default function EditsLegend({ counts, hidden, onToggle, showContext, onT
           </span>
         </li>
       </ul>
-      <h2 className="legend-card__title legend-card__title--section">Also show</h2>
-      <label className="legend-card__row legend-card__check">
-        <input type="checkbox" checked={showContext} onChange={onToggleContext} />
-        <span className="legend-card__label">Places from AllThePlaces with no edit</span>
-      </label>
-      {showContext && (
-        <ul className="legend-card__rows legend-card__context">
-          <li>
-            <span className="legend-card__row legend-card__row--static">
-              <span
-                className="legend-card__swatch legend-card__swatch--small"
-                style={{ '--swatch': 'var(--ink-faint)' } as CSSProperties}
-                aria-hidden="true"
-              />
-              <span className="legend-card__label">In OpenStreetMap, nothing to change</span>
-            </span>
-          </li>
-          <li>
-            <span className="legend-card__row legend-card__row--static">
-              <span
-                className="legend-card__swatch legend-card__swatch--small swatch--ring-thin"
-                style={{ '--swatch': 'var(--ink-faint)' } as CSSProperties}
-                aria-hidden="true"
-              />
-              <span className="legend-card__label">Not in OpenStreetMap, no new place</span>
-            </span>
-          </li>
-          <li className="legend-card__note">Shown from zoom level {CONTEXT_MIN_ZOOM} on.</li>
-        </ul>
+      {onToggleContext && (
+        <>
+          <h2 className="legend-card__title legend-card__title--section">Also show</h2>
+          <label className="legend-card__row legend-card__check">
+            <input type="checkbox" checked={showContext} onChange={onToggleContext} />
+            <span className="legend-card__label">Places from AllThePlaces with no edit</span>
+          </label>
+          {showContext && (
+            <ul className="legend-card__rows legend-card__context">
+              <li>
+                <span className="legend-card__row legend-card__row--static">
+                  <span
+                    className="legend-card__swatch legend-card__swatch--small"
+                    style={{ '--swatch': 'var(--ink-faint)' } as CSSProperties}
+                    aria-hidden="true"
+                  />
+                  <span className="legend-card__label">In OpenStreetMap, nothing to change</span>
+                </span>
+              </li>
+              <li>
+                <span className="legend-card__row legend-card__row--static">
+                  <span
+                    className="legend-card__swatch legend-card__swatch--small swatch--ring-thin"
+                    style={{ '--swatch': 'var(--ink-faint)' } as CSSProperties}
+                    aria-hidden="true"
+                  />
+                  <span className="legend-card__label">Not in OpenStreetMap, no new place</span>
+                </span>
+              </li>
+              <li className="legend-card__note">Shown from zoom level {CONTEXT_MIN_ZOOM} on.</li>
+            </ul>
+          )}
+        </>
       )}
     </section>
   );

@@ -31,6 +31,8 @@ import type { PreviousState } from './useSpiderStats.ts';
 
 interface SpiderPageProps {
   stats: SpiderStats;
+  // A link to its suggested edits, if it has any.
+  editsLink?: ReactNode;
   bins: number[];
   // The file the current one names as its predecessor, if any.
   since: PreviousRef | null;
@@ -326,7 +328,16 @@ function Country({ brand, onZoomTo }: { brand: BrandCount; onZoomTo: (bbox: Bbox
   );
 }
 
-export default function SpiderPage({ stats: s, bins, since, previousState, previous, conflatedUrl, onZoomTo }: SpiderPageProps) {
+export default function SpiderPage({
+  stats: s,
+  bins,
+  since,
+  previousState,
+  previous,
+  conflatedUrl,
+  onZoomTo,
+  editsLink,
+}: SpiderPageProps) {
   const flags = flagsFor(s, bins, { previous, since: since?.date ?? null });
   const shifted = new Set(shiftedBrands(s));
   const withOffset = s.brands.filter((b) => b.offsetEastM !== null && b.offsetNorthM !== null);
@@ -346,6 +357,7 @@ export default function SpiderPage({ stats: s, bins, since, previousState, previ
         {fmt(s.rows)} conflated features: {fmt(s.same)} matched, {fmt(s.locatedIn)} located in another,{' '}
         {fmt(s.missingInOsm)} missing in OpenStreetMap.
       </p>
+      {editsLink}
 
       <Section title="Flags">
         <FlagList flags={flags} />

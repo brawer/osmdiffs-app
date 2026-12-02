@@ -15,7 +15,11 @@ import { openConflatedTiles, useConflatedDetail } from './features/conflation/us
 import { countRendered, useInViewCounts } from './features/conflation/useInViewCounts.ts';
 import EditsLegend from './features/edits/EditsLegend.tsx';
 import { countEdits } from './features/edits/countEdits.ts';
-import { editsOverlay, SOURCE_ID as EDITS_SOURCE_ID } from './features/edits/editsOverlay.ts';
+import { editsOverlay, KEY_SOURCE_ID, SOURCE_ID as EDITS_SOURCE_ID } from './features/edits/editsOverlay.ts';
+import KeySearch from './features/edits/KeySearch.tsx';
+import KeySummary from './features/edits/KeySummary.tsx';
+import { keyLabel } from './features/edits/keyLabel.ts';
+import { useKeyEdits, useKeyIndex } from './features/edits/useEditsByKey.ts';
 import MapSwitch from './components/MapSwitch.tsx';
 import { useOsmElement, useOsmObject } from './features/conflation/useOsmElement.ts';
 import EditActions from './features/edits/EditActions.tsx';
@@ -40,7 +44,8 @@ import {
 } from './lib/data/conflatedTiles.ts';
 import { bboxBounds, type Bbox } from './lib/data/bbox.ts';
 import { getResource, watchDatapackage, type DataPackage } from './lib/data/datapackage.ts';
-import { CONTEXT_LAYER, EditsTiles, type ClassKey } from './lib/data/editsTiles.ts';
+import { collectionBbox, type KeyKind } from './lib/data/editsByKey.ts';
+import { classKey, CONTEXT_LAYER, EditsTiles, type ClassKey } from './lib/data/editsTiles.ts';
 import { selectionToString, type Camera, type Route, type Selection } from './lib/route.ts';
 import { getRoute, navigate, useRoute } from './lib/useRoute.ts';
 import { useWideScreen } from './lib/useWideScreen.ts';
@@ -81,10 +86,12 @@ function select(selection: Selection | undefined, { replace = getRoute().selecti
   navigate(selection ? { ...rest, selection } : rest, { replace });
 }
 
-// Back to the plain map, where the camera is now.
+// Back to the plain map, where the camera is now: on the edits map,
+// from one key's edits to all edits.
 function closeView() {
-  const { camera } = getRoute();
-  navigate(camera ? { view: { kind: 'map' }, camera } : { view: { kind: 'map' } });
+  const { camera, map } = getRoute();
+  const next: Route = map === 'edits' ? { map, view: { kind: 'map' } } : { view: { kind: 'map' } };
+  navigate(camera ? { ...next, camera } : next);
 }
 
 // Where a clicked feature is. Below z13 a dot's geometry is snapped to a
@@ -161,6 +168,17 @@ function clickEdit(map: maplibregl.Map, feature: maplibregl.MapGeoJSONFeature, t
   );
 }
 
+// Inside a filter, the pill above a selected edit that goes back to the
+// key's edits, keeping the filter.
+function BackToKey({ label, edits }: { label: string; edits: number | undefined }) {
+  return (
+    <button type="button" className="key-pill" onClick={() => select(undefined)}>
+      ‹ {label}
+      {edits !== undefined && ` · ${new Intl.NumberFormat().format(edits)} ${edits === 1 ? 'edit' : 'edits'}`}
+    </button>
+  );
+}
+
 // Where the page was opened: a shared link to a spider page with a camera
 // keeps that camera instead of moving to the spider's features.
 const initialRoute = getRoute();
@@ -207,6 +225,33 @@ export default function App() {
   const editsAvailable = datapackage === null || editsUrl !== undefined;
   const onEdits = route.map === 'edits';
 
+  // On the edits map, a spider or a Wikidata ID filters it to its edits,
+  // from edits-by-key.zip (osmdiffs-app#54). Its index is loaded once
+  // something needs it: the search field, a filter, or a link with a
+  // count in a panel.
+  const byKeyUrl = datapackage ? getResource(datapackage, 'edits-by-key')?.url : undefined;
+  const filter: { kind: KeyKind; key: string } | undefined = !onEdits
+    ? undefined
+    : route.view.kind === 'spider'
+      ? { kind: 'spider', key: route.view.spider }
+      : route.view.kind === 'wikidata'
+        ? { kind: 'wikidata', key: route.view.qid }
+        : undefined;
+  const filterId = filter ? `${filter.kind}/${filter.key}` : '';
+  const [searchUsed, setSearchUsed] = useState(false);
+  const keyIndex = useKeyIndex(
+    byKeyUrl,
+    searchUsed || route.view.kind === 'spider' || route.view.kind === 'wikidata' || (onEdits && route.selection !== undefined),
+  );
+  const keyEdits = useKeyEdits(byKeyUrl, keyIndex, filter?.kind, filter?.key);
+  const loadedIndex = keyIndex.status === 'ready' ? keyIndex.index : undefined;
+  const keyCollection = keyEdits.status === 'ready' ? keyEdits.collection : undefined;
+  const keyClasses = useMemo(
+    () => (keyCollection ? new Set(keyCollection.features.map((f) => classKey(f.properties.class))) : undefined),
+    [keyCollection],
+  );
+  const filterLabel = filter ? keyLabel(filter.kind, filter.key, loadedIndex?.[filter.kind][filter.key]) : '';
+
   const selection = route.selection;
   const selectionKey = selection ? selectionToString(selection) : '';
   const click = clicked && clicked.key === selectionKey ? clicked : null;
@@ -245,13 +290,15 @@ export default function App() {
   const selImportance = click?.facts.importance;
 
   const view = route.view;
-  const spider = view.kind === 'spider' ? view.spider : undefined;
+  // A spider page over the matches map; on the edits map, a spider is a
+  // filter.
+  const spider = !onEdits && view.kind === 'spider' ? view.spider : undefined;
   // Also for an unmatched place, which may be of a spider whose positions
   // look copied from Google Maps.
   const stats = useSpiderStats(
     datapackage,
-    (view.kind !== 'map' && view.kind !== 'sources') || selRelation === 'missing_in_osm',
-    view.kind === 'spiders' || view.kind === 'spider',
+    (!onEdits && view.kind !== 'map' && view.kind !== 'sources') || selRelation === 'missing_in_osm',
+    !onEdits && (view.kind === 'spiders' || view.kind === 'spider'),
   );
   const selStats =
     firstRecord && stats.status === 'ready'
@@ -326,6 +373,42 @@ export default function App() {
     zoomTo(spiderBbox);
   }, [map, spider, spiderBbox, zoomTo]);
 
+  // On a map filtered to one key, show its edits: fit the map to them
+  // once they have loaded, unless the route came with a camera, as a
+  // shared link or Back does.
+  const [fitPending, setFitPending] = useState(filterId && !route.camera ? filterId : '');
+  const [lastFilter, setLastFilter] = useState(filterId);
+  if (lastFilter !== filterId) {
+    setLastFilter(filterId);
+    setFitPending(filterId && !route.camera ? filterId : '');
+  }
+  const fittedKey = useRef('');
+  useEffect(() => {
+    if (!filterId) fittedKey.current = '';
+    if (!map || !keyCollection || fitPending !== filterId || fittedKey.current === filterId) return;
+    fittedKey.current = filterId;
+    const bbox = collectionBbox(keyCollection);
+    if (bbox) zoomTo(bbox);
+  }, [map, keyCollection, fitPending, filterId, zoomTo]);
+
+  // Back and Forward return to the camera of their history entry, such as
+  // where the map was before a filter fitted it to a key.
+  useEffect(() => {
+    if (!map) return;
+    const onPopState = () => {
+      const camera = getRoute().camera;
+      if (!camera) return;
+      const center = map.getCenter();
+      const moved =
+        Math.abs(map.getZoom() - camera.zoom) > 0.01 ||
+        Math.abs(center.lat - camera.lat) > 1e-5 ||
+        Math.abs(center.lng - camera.lng) > 1e-5;
+      if (moved) map.jumpTo({ center: [camera.lng, camera.lat], zoom: camera.zoom });
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [map]);
+
   // Keep the selected place in sight. Following a shared link can put it
   // anywhere; on a phone, the opening sheet covers the lower half of the
   // map; and a panel shown again covers the left side. Otherwise the map
@@ -373,6 +456,7 @@ export default function App() {
             spriteUrl: `${window.location.origin}/sprites/edits`,
             hidden: hiddenClasses,
             showContext,
+            filter: filterId ? { collection: keyCollection } : undefined,
             selected:
               onEdits && selLng !== undefined && selLat !== undefined
                 ? contextRecord
@@ -394,7 +478,7 @@ export default function App() {
                 : undefined,
           })
         : null,
-    [editsTiles, hiddenClasses, showContext, onEdits, selLng, selLat, editRecord, contextRecord, contextRow],
+    [editsTiles, hiddenClasses, showContext, onEdits, selLng, selLat, editRecord, contextRecord, contextRow, filterId, keyCollection],
   );
   const overlay = onEdits ? edits : conflation;
 
@@ -408,7 +492,7 @@ export default function App() {
         select(undefined);
         return;
       }
-      if (feature.source === EDITS_SOURCE_ID) {
+      if (feature.source === EDITS_SOURCE_ID || feature.source === KEY_SOURCE_ID) {
         clickEdit(map, feature, editsTiles);
         return;
       }
@@ -475,21 +559,27 @@ export default function App() {
               ? 'Place details'
             : selection
               ? 'Place details'
+            : filter
+              ? `Edits of ${filterLabel}`
             : view.kind === 'map'
               ? 'Legend'
               : view.kind === 'sources'
                 ? 'Sources'
                 : 'Spider statistics'
         }
-        onClose={selection ? () => select(undefined) : view.kind === 'map' ? undefined : closeView}
+        // A filter is cleared from its chip in the search field.
+        onClose={selection ? () => select(undefined) : view.kind === 'map' || filter ? undefined : closeView}
         collapsed={collapsed}
         onToggleCollapsed={() => setCollapsed((c) => !c)}
         footer={selection?.kind === 'edit' && editRecord ? <EditActions record={editRecord} osm={editOsm} /> : undefined}
       >
         {selection?.kind === 'edit' ? (
-          <EditDetail key={selection.id} detail={editDetail} osm={editOsm} wide={wide} />
+          <>
+            {filter && <BackToKey label={filterLabel} edits={keyCollection?.features.length} />}
+            <EditDetail key={selection.id} detail={editDetail} osm={editOsm} wide={wide} keyIndex={loadedIndex} />
+          </>
         ) : selection && onEdits ? (
-          <ContextDetail detail={contextDetail} osm={editOsm} />
+          <ContextDetail detail={contextDetail} osm={editOsm} keyIndex={loadedIndex} />
         ) : selection ? (
           <FeatureDetail
             selection={selection}
@@ -516,14 +606,40 @@ export default function App() {
             )}
             <DataAge bom={bom} buildVersion={datapackage?.version} />
           </>
+        ) : filter ? (
+          <>
+            <MapSwitch current="edits" />
+            <KeySummary kind={filter.kind} keyId={filter.key} index={keyIndex} edits={keyEdits} />
+            {keyEdits.status !== 'missing' && keyEdits.status !== 'error' && (
+              <EditsLegend
+                counts={keyCollection ? counts : undefined}
+                hidden={hiddenClasses}
+                onToggle={toggleClass}
+                showContext={false}
+                only={keyClasses}
+              />
+            )}
+          </>
         ) : view.kind === 'sources' ? (
           <SourcesPage state={bom} buildVersion={datapackage?.version} />
         ) : (
-          <SpiderViews view={view} state={stats} conflatedUrl={conflatedUrl} onZoomTo={zoomTo} />
+          <SpiderViews view={view} state={stats} conflatedUrl={conflatedUrl} onZoomTo={zoomTo} keyIndex={loadedIndex} />
         )}
       </SidePanel>
 
-      <AppBar onMenuClick={() => setDrawerOpen(true)} />
+      <AppBar
+        onMenuClick={() => setDrawerOpen(true)}
+        search={
+          byKeyUrl && (
+            <KeySearch
+              index={keyIndex}
+              onWanted={() => setSearchUsed(true)}
+              map={onEdits ? 'edits' : 'matches'}
+              filter={filter && { ...filter, label: filterLabel }}
+            />
+          )
+        }
+      />
       <Drawer
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}

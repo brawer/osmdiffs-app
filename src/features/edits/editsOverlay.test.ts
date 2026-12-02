@@ -6,7 +6,15 @@ import { describe, expect, it } from 'vitest';
 import { basemapStyle } from '../../map/basemapStyle.ts';
 import { fallbackMapColors } from '../../map/mapColors.ts';
 import { overlaySprite } from '../../map/overlay.ts';
-import { classFilter, editsOverlay, ICON_LAYER_ID, INTERACTIVE_LAYER_IDS, SPRITE_ID } from './editsOverlay.ts';
+import {
+  classFilter,
+  editsOverlay,
+  ICON_LAYER_ID,
+  INTERACTIVE_LAYER_IDS,
+  KEY_SOURCE_ID,
+  SOURCE_ID,
+  SPRITE_ID,
+} from './editsOverlay.ts';
 
 const options = {
   sourceUrl: 'pmtiles://https://example.org/edits.pmtiles',
@@ -52,6 +60,30 @@ describe('editsOverlay', () => {
     expect(validateStyleMin(fullStyle(overlay))).toEqual([]);
     const data = (overlay.sources['edit-selection'] as { data: GeoJSON.FeatureCollection }).data;
     expect(data.features.map((f) => f.geometry.type)).toEqual(['LineString', 'Point', 'Point']);
+  });
+
+  it('draws the edits of one key from its GeoJSON, without the tiles or context', () => {
+    const collection = {
+      type: 'FeatureCollection' as const,
+      features: [
+        {
+          type: 'Feature' as const,
+          geometry: { type: 'Point' as const, coordinates: [8.5, 47.4] as [number, number] },
+          properties: { id: 'a', action: 'modify', topics: 'contact', icon: 'maki-shop', class: 'shopping', importance: 1 },
+        },
+      ],
+    };
+    for (const filter of [{ collection }, { collection: undefined }]) {
+      const overlay = editsOverlay({ ...options, showContext: true, filter });
+      expect(validateStyleMin(fullStyle(overlay))).toEqual([]);
+      expect(Object.keys(overlay.sources)).not.toContain(SOURCE_ID);
+      expect(overlay.interactiveLayerIds).toEqual(INTERACTIVE_LAYER_IDS);
+      const layers = overlay.layers(fallbackMapColors());
+      expect(layers.filter((l) => 'source' in l && l.source === SOURCE_ID)).toEqual([]);
+      expect(layers.filter((l) => 'source' in l && l.source === KEY_SOURCE_ID).map((l) => l.id)).toEqual(
+        INTERACTIVE_LAYER_IDS,
+      );
+    }
   });
 });
 

@@ -133,6 +133,20 @@ describe('the edits map', () => {
     });
   });
 
+  it('reads the edits of one spider or Wikidata ID', () => {
+    expect(parseRoute('/edits/spiders/migros_ch')).toEqual({ map: 'edits', view: { kind: 'spider', spider: 'migros_ch' } });
+    const route = parseRoute('/edits/wikidata/Q680727/15/47.38/8.53', '?sel=edit/abc/47.3/8.5');
+    expect(route).toEqual({
+      map: 'edits',
+      view: { kind: 'wikidata', qid: 'Q680727' },
+      camera: { zoom: 15, lat: 47.38, lng: 8.53 },
+      selection: { kind: 'edit', id: 'abc', lat: 47.3, lng: 8.5 },
+    });
+    expect(routeToUrl(route)).toBe('/edits/wikidata/Q680727/15/47.38/8.53?sel=edit/abc/47.3/8.5');
+    // The edits map has no spider list.
+    expect(parseRoute('/edits/spiders')).toEqual({ map: 'edits', view: { kind: 'map' } });
+  });
+
   it('is not confused with a path that merely starts with "edits"', () => {
     expect(parseRoute('/editsx')).toEqual({ view: { kind: 'map' } });
   });
@@ -174,6 +188,15 @@ describe('the edits map', () => {
     const matches: Route = { view: { kind: 'map' }, camera, selection: { kind: 'osm', type: 'way', id: 1 } };
     expect(switchMap(matches, 'edits')).toEqual({ map: 'edits', view: { kind: 'map' }, camera });
     expect(switchMap({ map: 'edits', view: { kind: 'map' }, camera }, 'matches')).toEqual({ view: { kind: 'map' }, camera });
+    // A spider's edits and its statistics page mirror each other.
+    expect(switchMap({ map: 'edits', view: { kind: 'spider', spider: 'x' }, camera }, 'matches')).toEqual({
+      view: { kind: 'spider', spider: 'x' },
+      camera,
+    });
+    expect(switchMap({ view: { kind: 'wikidata', qid: 'Q1' } }, 'edits')).toEqual({
+      map: 'edits',
+      view: { kind: 'wikidata', qid: 'Q1' },
+    });
     // The edits map has no Sources page.
     expect(switchMap({ view: { kind: 'sources' } }, 'edits')).toEqual({ map: 'edits', view: { kind: 'map' } });
   });

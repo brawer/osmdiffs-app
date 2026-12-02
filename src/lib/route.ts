@@ -17,11 +17,16 @@
 //   /edits                              the map of suggested edits
 //   /edits/12/47.37/8.54                the same, plus a camera
 //   /edits?sel=edit/80285b256d962caf/47.3700412/8.5401123
+//   /edits/spiders/denner_ch            the edits of one spider
+//   /edits/wikidata/Q379911/12/47.37/8.54
+//                                       the edits of one Wikidata ID
 //
 // The app has two maps: the matches between AllThePlaces and
 // OpenStreetMap (conflated.pmtiles), which is the default, and the
 // suggested edits (edits.pmtiles), whose paths start with /edits. Which
-// map is shown is independent of the camera, so switching keeps it.
+// map is shown is independent of the camera, so switching keeps it. On
+// the edits map, a spider or a Wikidata ID filters the map to its edits
+// (osmdiffs-app#54); on the matches map, it opens its statistics page.
 //
 // Path-based like osmviews-app's /<zoom>/<lat>/<lng>, not a #-fragment.
 // Deep links rely on the CDN's 404 -> index.html fallback
@@ -62,9 +67,10 @@ export type Selection =
 // Which of the two maps is shown. A route without one shows the matches.
 export type MapKind = 'matches' | 'edits';
 
-// The views the edits map has. The others are pages over the matches map.
+// The views the edits map has: all edits, or those of one spider or
+// Wikidata ID. The others are pages over the matches map.
 export function isEditsView(view: View): boolean {
-  return view.kind === 'map';
+  return view.kind === 'map' || view.kind === 'spider' || view.kind === 'wikidata';
 }
 
 export interface Route {

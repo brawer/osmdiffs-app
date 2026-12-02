@@ -18,6 +18,11 @@
 // only when asked for, the `context` layer shows the AllThePlaces places
 // that led to no edit, as small faint dots (matched) and rings (not in
 // OpenStreetMap).
+//
+// Filtered to one spider or Wikidata ID (osmdiffs-app#54), the dots come
+// from that key's GeoJSON in edits-by-key.zip instead, which has every
+// one of its edits at every zoom, while edits.pmtiles thins them out
+// below z13. The filtered map has no context places and no links.
 
 import type { Position } from 'geojson';
 import type {
@@ -34,10 +39,12 @@ import {
   EDITS_LAYER,
   type ClassKey,
 } from '../../lib/data/editsTiles.ts';
+import type { KeyCollection } from '../../lib/data/editsByKey.ts';
 import type { MapColors } from '../../map/mapColors.ts';
 import type { Overlay } from '../../map/overlay.ts';
 
 export const SOURCE_ID = 'edits';
+export const KEY_SOURCE_ID = 'edits-key';
 const SELECTION_SOURCE_ID = 'edit-selection';
 export const SPRITE_ID = 'edits';
 
@@ -61,6 +68,9 @@ export interface EditsOptions {
   showContext: boolean;
   // The selected edit, drawn on top of the others, which fade.
   selected?: SelectedEdit | undefined;
+  // Set when the map is filtered to one key: its edits, or undefined
+  // while they load.
+  filter?: { collection: KeyCollection | undefined } | undefined;
 }
 
 export interface SelectedEdit {
@@ -157,9 +167,18 @@ const ICON_SIZE_STOPS = [
 
 export function editsOverlay(options: EditsOptions): Overlay {
   const show = classFilter(options.hidden);
-  const context = options.showContext ? 'visible' : 'none';
+  const filter = options.filter;
+  const showContext = options.showContext && !filter;
+  const context = showContext ? 'visible' : 'none';
   const sources: Record<string, SourceSpecification> = {
-    [SOURCE_ID]: { type: 'vector', url: options.sourceUrl },
+    ...(filter
+      ? {
+          [KEY_SOURCE_ID]: {
+            type: 'geojson',
+            data: filter.collection ?? { type: 'FeatureCollection', features: [] },
+          } as SourceSpecification,
+        }
+      : { [SOURCE_ID]: { type: 'vector', url: options.sourceUrl } }),
     [SELECTION_SOURCE_ID]: {
       type: 'geojson',
       data: { type: 'FeatureCollection', features: selectionFeatures(options.selected) },
@@ -168,7 +187,7 @@ export function editsOverlay(options: EditsOptions): Overlay {
   return {
     sources,
     sprites: [{ id: SPRITE_ID, url: options.spriteUrl }],
-    interactiveLayerIds: options.showContext ? [...INTERACTIVE_LAYER_IDS, ...CONTEXT_LAYER_IDS] : INTERACTIVE_LAYER_IDS,
+    interactiveLayerIds: showContext ? [...INTERACTIVE_LAYER_IDS, ...CONTEXT_LAYER_IDS] : INTERACTIVE_LAYER_IDS,
     layers: (colors: MapColors): LayerSpecification[] => {
       const full = classColor(colors.editClass);
       // While an edit is selected, the others fade into the land.
@@ -177,7 +196,7 @@ export function editsOverlay(options: EditsOptions): Overlay {
       const paper = colors.editPaper;
       const selection = { source: SELECTION_SOURCE_ID } as const;
       const isSelectedPoint: FilterSpecification = ['all', isPoint, ['!', ['has', 'part']]] as FilterSpecification;
-      const base = { source: SOURCE_ID, 'source-layer': EDITS_LAYER } as const;
+      const base = filter ? { source: KEY_SOURCE_ID } : ({ source: SOURCE_ID, 'source-layer': EDITS_LAYER } as const);
       const contextRadius: ExpressionSpecification = [
         'interpolate',
         ['linear'],
@@ -189,7 +208,7 @@ export function editsOverlay(options: EditsOptions): Overlay {
         16,
         3.5,
       ];
-      return [
+      const tiled: LayerSpecification[] = [
         {
           id: CONTEXT_LAYER_IDS[0]!,
           type: 'circle',
@@ -225,6 +244,9 @@ export function editsOverlay(options: EditsOptions): Overlay {
           layout: { 'line-cap': 'round' },
           paint: { 'line-color': link, 'line-width': 1.2, 'line-dasharray': [2, 2] },
         },
+      ];
+      return [
+        ...(filter ? [] : tiled),
         {
           ...base,
           id: DOT_LAYER_ID,

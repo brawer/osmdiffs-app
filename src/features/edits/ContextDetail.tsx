@@ -10,11 +10,13 @@ import type { CSSProperties } from 'react';
 import BreakableKey from '../../components/BreakableKey.tsx';
 import Link from '../../components/Link.tsx';
 import { toSpider } from '../../components/linkTo.ts';
+import type { KeyIndex } from '../../lib/data/editsByKey.ts';
 import type { OsmElementState } from '../conflation/useOsmElement.ts';
 import { relationLabel } from '../conflation/relations.ts';
 import { CLASS_LABELS, classToken } from './classes.ts';
 import { formatMeters } from './format.ts';
 import IconDisc from './IconDisc.tsx';
+import KeyEditsLink from './KeyEditsLink.tsx';
 import { TagValue } from './TagDiff.tsx';
 import { qidsIn } from './tagDiff.ts';
 import type { ContextDetailState } from './useContextDetail.ts';
@@ -28,9 +30,10 @@ function osmUrl(osm: { type: string; id: number }): string {
 interface ContextDetailProps {
   detail: ContextDetailState;
   osm: OsmElementState;
+  keyIndex?: KeyIndex | undefined;
 }
 
-export default function ContextDetail({ detail, osm }: ContextDetailProps) {
+export default function ContextDetail({ detail, osm, keyIndex }: ContextDetailProps) {
   const record = detail.status === 'ready' ? detail.record : undefined;
   const row = detail.status === 'ready' ? detail.row : undefined;
   const atpTags = Object.entries(row?.atpTags ?? {}).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
@@ -139,6 +142,12 @@ export default function ContextDetail({ detail, osm }: ContextDetailProps) {
             <dd>
               <Link to={toSpider(record.spider)}>{record.spider}</Link>
               {record.fetched && <>, fetched {record.fetched}</>}
+              {keyIndex?.spider[record.spider] && (
+                <>
+                  {' · '}
+                  <KeyEditsLink kind="spider" keyId={record.spider} index={keyIndex} short />
+                </>
+              )}
             </dd>
             {(record.relation || record.distanceM !== undefined || record.rule) && (
               <>
