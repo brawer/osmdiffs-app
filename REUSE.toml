@@ -81,3 +81,9 @@ path = [
 precedence = "aggregate"
 SPDX-FileCopyrightText = "OpenStreetMap contributors"
 SPDX-License-Identifier = "ODbL-1.0"
+
+# Design mocks: screenshots and notes, for issue discussions.
+[[annotations]]
+path = "docs/mocks/**"
+SPDX-FileCopyrightText = "2026 Sascha Brawer <sascha@brawer.ch>"
+SPDX-License-Identifier = "MIT"
