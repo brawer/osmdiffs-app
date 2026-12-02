@@ -14,6 +14,9 @@ import { cameraCorrection } from './features/conflation/cameraCorrection.ts';
 import { openConflatedTiles, useConflatedDetail } from './features/conflation/useConflatedDetail.ts';
 import { useInViewCounts } from './features/conflation/useInViewCounts.ts';
 import { useOsmElement } from './features/conflation/useOsmElement.ts';
+import DataAge from './features/sources/DataAge.tsx';
+import SourcesPage from './features/sources/SourcesPage.tsx';
+import { useBom } from './features/sources/useBom.ts';
 import SpiderViews from './features/spiders/SpiderViews.tsx';
 import { useSpiderStats } from './features/spiders/useSpiderStats.ts';
 import {
@@ -146,13 +149,18 @@ export default function App() {
   const spider = view.kind === 'spider' ? view.spider : undefined;
   // Also for an unmatched place, which may be of a spider whose positions
   // look copied from Google Maps.
-  const stats = useSpiderStats(datapackage, view.kind !== 'map' || selRelation === 'missing_in_osm', view.kind === 'spiders' || view.kind === 'spider');
+  const stats = useSpiderStats(
+    datapackage,
+    (view.kind !== 'map' && view.kind !== 'sources') || selRelation === 'missing_in_osm',
+    view.kind === 'spiders' || view.kind === 'spider',
+  );
   const selStats =
     firstRecord && stats.status === 'ready'
       ? stats.file.spiders.find((s) => s.spider === firstRecord.spider)
       : undefined;
   const correction = cameraCorrection(firstRecord, selStats);
   const correctionKey = correction ? JSON.stringify(correction) : '';
+  const bom = useBom(datapackage);
   const conflatedUrl = datapackage ? getResource(datapackage, 'conflated')?.url : undefined;
 
   // At rest, the panel shows the legend; otherwise a place or a view.
@@ -330,7 +338,15 @@ export default function App() {
       </div>
 
       <SidePanel
-        label={selection ? 'Place details' : view.kind === 'map' ? 'Legend' : 'Spider statistics'}
+        label={
+          selection
+            ? 'Place details'
+            : view.kind === 'map'
+              ? 'Legend'
+              : view.kind === 'sources'
+                ? 'Sources'
+                : 'Spider statistics'
+        }
         onClose={selection ? () => select(undefined) : view.kind === 'map' ? undefined : closeView}
         collapsed={collapsed}
         onToggleCollapsed={() => setCollapsed((c) => !c)}
@@ -344,7 +360,12 @@ export default function App() {
             osm={osmElement}
           />
         ) : view.kind === 'map' ? (
-          <LegendCard counts={tiles ? counts : undefined} hidden={hidden} onToggle={toggleRelation} />
+          <>
+            <LegendCard counts={tiles ? counts : undefined} hidden={hidden} onToggle={toggleRelation} />
+            <DataAge bom={bom} buildVersion={datapackage?.version} />
+          </>
+        ) : view.kind === 'sources' ? (
+          <SourcesPage state={bom} buildVersion={datapackage?.version} />
         ) : (
           <SpiderViews view={view} state={stats} conflatedUrl={conflatedUrl} onZoomTo={zoomTo} />
         )}
