@@ -33,6 +33,7 @@ function file(spiders: SpiderStats[], previous: string | null = null): SpiderSta
     spiders,
     previous: previous === null ? null : { name: previous, url: previous, date: '2026-11-09' },
     distanceBinsM: BINS,
+    hasCreates: false,
   };
 }
 

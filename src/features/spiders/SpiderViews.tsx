@@ -68,6 +68,7 @@ export default function SpiderViews({ view, state, conflatedUrl, onZoomTo, keyIn
           since={file.previous}
           previousState={previous}
           previous={previousOf(comparison, stats.spider)}
+          previousHasCreates={comparison?.previousHasCreates ?? false}
           conflatedUrl={conflatedUrl}
           onZoomTo={onZoomTo}
           editsLink={<KeyEditsLink kind="spider" keyId={stats.spider} index={keyIndex} className="stats__edits" />}

@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from 'vitest';
-import { toSpiderStats, type BrandCount, type SpiderStats, type ValueCount } from './data/spiderStats.ts';
-import { describeOffset, flagsFor, isAlwaysOpen } from './flags.ts';
+import { toSpiderStats, type BrandCount, type Creates, type SpiderStats, type ValueCount } from './data/spiderStats.ts';
+import { describeOffset, flagsFor, isAlwaysOpen, listCountries, type FlagContext } from './flags.ts';
 
 const BINS = [1, 10, 25, 50, 100, 250, 1000];
 
@@ -261,6 +261,145 @@ describe('flagsFor', () => {
 
   it('flags a license that excludes OpenStreetMap', () => {
     expect(ids(spider({ notForOsm: 100, rows: 0, same: 0 }))).toEqual(['no-license']);
+  });
+});
+
+function creates(overrides: Partial<Creates> = {}): Creates {
+  return { candidates: 100, creates: 50, merged: 0, similarName30m: 0, ownNames: false, skipped: [], ...overrides };
+}
+
+describe('new places flags', () => {
+  // Brand rows of one Wikidata ID: [country, ATP features, OSM features].
+  const rows = (qid: string, name: string | null, counts: [string | null, number, number][]) =>
+    counts.map(([country, atpFeatures, osmFeatures]) => brand({ country, wikidataId: qid, name, atpFeatures, osmFeatures }));
+
+  it('flags a brand ID that OpenStreetMap uses only elsewhere', () => {
+    // As standard_chartered_bank on the 2026-11-23 planet, shortened:
+    // 328 features in 18 countries without the ID, 53 with it elsewhere.
+    const without: [string, number, number][] = [
+      ['IN', 81, 0],
+      ['HK', 70, 0],
+      ['PK', 40, 0],
+      ['MY', 30, 0],
+      ['KE', 25, 0],
+      ...['AE', 'SG', 'BD', 'NG', 'GH', 'ZM', 'BW', 'UG', 'TZ', 'LK', 'BH', 'JO', 'NP'].map(
+        (c): [string, number, number] => [c, 6, 0],
+      ),
+    ];
+    const s = spider({ brands: rows('Q62267023', '渣打國際商業銀行', [...without, ['TW', 109, 53]]) });
+    const [flag] = flagsFor(s, BINS);
+    expect(flag?.flag.id).toBe('foreign-brand');
+    expect(flag?.reason).toBe(
+      'Brand Q62267023 (渣打國際商業銀行): 324 features in IN, HK, PK, MY, KE and 13 more countries, where OpenStreetMap ' +
+        'has none with this ID, though it has 53 elsewhere. The spider may give these features another company’s ID',
+    );
+    expect(flag?.links).toEqual([{ text: 'Q62267023', target: { kind: 'wikidata', qid: 'Q62267023' } }]);
+  });
+
+  it('leaves out brands that OpenStreetMap lacks in many countries', () => {
+    // As allsaints: 157 features over 22 countries, a few in each.
+    const spread: [string, number, number][] = Array.from({ length: 22 }, (_, i) => [`C${i}`, i < 3 ? 15 : 6, 0]);
+    expect(ids(spider({ brands: rows('Q4728473', 'AllSaints', [...spread, ['GB', 100, 65]]) }))).not.toContain(
+      'foreign-brand',
+    );
+    // But one country with many, as bmo_ca in Canada.
+    const bmo = spider({ brands: rows('Q4835981', 'BMO', [['CA', 2157, 0], ['US', 1, 530]]) });
+    expect(flagsFor(bmo, BINS)[0]?.reason).toMatch(/^Brand Q4835981 \(BMO\): 2,157 features in CA, where/);
+  });
+
+  it('needs enough features on both sides, and most of the brand', () => {
+    const foreign = (counts: [string | null, number, number][]) => ids(spider({ brands: rows('Q1', 'B', counts) }));
+    expect(foreign([['KE', 20, 0], ['TW', 1, 20]])).toContain('foreign-brand');
+    expect(foreign([['KE', 19, 0], ['TW', 1, 20]])).not.toContain('foreign-brand');
+    expect(foreign([['KE', 20, 0], ['TW', 1, 19]])).not.toContain('foreign-brand');
+    // Not more than half of the spider's features with the ID.
+    expect(foreign([['KE', 20, 0], ['TW', 20, 20]])).not.toContain('foreign-brand');
+    // Features without a country don't count as without the ID.
+    expect(foreign([[null, 40, 0], ['TW', 1, 20]])).not.toContain('foreign-brand');
+  });
+
+  it('lists countries', () => {
+    expect(listCountries([])).toBe('');
+    expect(listCountries(['CA'])).toBe('CA');
+    expect(listCountries(['CA', 'US', 'MX'])).toBe('CA, US and MX');
+    expect(listCountries(['A', 'B', 'C', 'D', 'E', 'F'])).toBe('A, B, C, D, E and F');
+    expect(listCountries(['A', 'B', 'C', 'D', 'E', 'F', 'G'])).toBe('A, B, C, D, E and 2 more countries');
+  });
+
+  it('flags a spider that lists places twice', () => {
+    const twins = (rows: number, candidates: number) =>
+      spider({ creates: creates({ candidates, skipped: [{ reason: 'twin', rows }] }) });
+    const [flag] = flagsFor(twins(36, 119), BINS);
+    expect(flag?.flag.id).toBe('twins');
+    expect(flag?.reason).toBe(
+      '36 of 119 features that OpenStreetMap lacks have a twin of the same kind within 10 m: the spider likely lists some places twice',
+    );
+    expect(ids(twins(19, 100))).not.toContain('twins');
+    expect(ids(twins(20, 400))).toContain('twins');
+    expect(ids(twins(20, 401))).not.toContain('twins');
+  });
+
+  it('notes a spider with its own names, as info', () => {
+    const [flag] = flagsFor(spider({ creates: creates({ ownNames: true }) }), BINS);
+    expect(flag?.flag.id).toBe('own-names');
+    expect(flag?.flag.info).toBe(true);
+    expect(ids(spider({ creates: creates({ ownNames: false }) }))).toEqual([]);
+  });
+
+  it('flags likely missed matches, with a link to the edits map', () => {
+    const similar = (similarName30m: number, candidates: number) => spider({ creates: creates({ similarName30m, candidates }) });
+    const [flag] = flagsFor(similar(120, 600), BINS);
+    expect(flag?.flag.id).toBe('similar-name-nearby');
+    expect(flag?.reason).toBe(
+      '120 of 600 features that OpenStreetMap lacks have a similarly named OpenStreetMap feature within 30 m: the kinds may differ, so they don’t match',
+    );
+    expect(flag?.links).toEqual([{ text: 'Show them on the edits map', target: { kind: 'spider-edits', spider: 'test' } }]);
+    expect(ids(similar(49, 100))).not.toContain('similar-name-nearby');
+    expect(ids(similar(50, 501))).not.toContain('similar-name-nearby');
+  });
+
+  describe('since the previous file', () => {
+    const context = (previous: SpiderStats | null, previousHasCreates = true): FlagContext => ({
+      previous,
+      since: '2026-11-23',
+      previousHasCreates,
+    });
+    const now = (n: number) => spider({ creates: creates({ candidates: 1000, creates: n }) });
+    const idsSince = (s: SpiderStats, c: FlagContext) => flagsFor(s, BINS, c).map((f) => f.flag.id);
+
+    it('flags new places that jumped', () => {
+      const [flag] = flagsFor(now(378), BINS, context(spider()));
+      expect(flag?.flag.id).toBe('creates-jumped');
+      expect(flag?.reason).toBe(
+        '378 new places, up from 0 on 2026-11-23: the spider may have gained features or changed its kinds or positions',
+      );
+      expect(idsSince(now(200), context(now(100)))).toContain('creates-jumped');
+      expect(idsSince(now(199), context(now(100)))).not.toContain('creates-jumped');
+      expect(idsSince(now(99), context(spider()))).not.toContain('creates-jumped');
+      // A spider new since then counts from 0.
+      expect(idsSince(now(100), context(null))).toContain('creates-jumped');
+    });
+
+    it('doesn’t compare with a file without the counts', () => {
+      expect(idsSince(now(378), context(spider(), false))).not.toContain('creates-jumped');
+      expect(idsSince(now(378), { previous: undefined, since: null, previousHasCreates: true })).not.toContain(
+        'creates-jumped',
+      );
+      expect(idsSince(now(378), { previous: spider(), since: null })).not.toContain('creates-jumped');
+    });
+
+    it('flags names that changed', () => {
+      const names = (ownNames: boolean | null) => spider({ creates: creates({ ownNames }) });
+      const [flag] = flagsFor(names(false), BINS, context(names(true)));
+      expect(flag?.flag.id).toBe('names-changed');
+      expect(flag?.reason).toBe('Its names changed since 2026-11-23: they now agree with OpenStreetMap’s');
+      expect(flagsFor(names(true), BINS, context(names(false))).find((f) => f.flag.id === 'names-changed')?.reason).toBe(
+        'Its names changed since 2026-11-23: they no longer agree with OpenStreetMap’s',
+      );
+      expect(idsSince(names(false), context(names(false)))).not.toContain('names-changed');
+      expect(idsSince(names(false), context(spider()))).not.toContain('names-changed');
+      expect(idsSince(names(false), context(names(null)))).not.toContain('names-changed');
+    });
   });
 });
 

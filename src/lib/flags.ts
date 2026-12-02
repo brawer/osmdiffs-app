@@ -18,7 +18,7 @@ import {
   matchRateDropped,
   type Previous,
 } from './changes.ts';
-import type { BrandCount, SpiderStats, ValueCount } from './data/spiderStats.ts';
+import type { BrandCount, Creates, SpiderStats, ValueCount } from './data/spiderStats.ts';
 
 export type LikelyCause = 'spider' | 'matcher' | 'source' | 'license';
 
@@ -28,9 +28,25 @@ export interface FlagContext {
   previous: Previous;
   // That file's date, such as 2026-11-09, if known.
   since: string | null;
+  // Whether that file has the `creates` column; flags about new places
+  // compare with it only then, and don't fire without it.
+  previousHasCreates?: boolean;
 }
 
 const NO_PREVIOUS: FlagContext = { previous: undefined, since: null };
+
+// A part of a flag's reason that links to another view of the app.
+export type FlagLinkTarget =
+  // A Wikidata ID's page.
+  | { kind: 'wikidata'; qid: string }
+  // The edits map, filtered to the spider.
+  | { kind: 'spider-edits'; spider: string };
+
+export interface FlagLink {
+  // Linked where it occurs in the reason, or added after it if it doesn't.
+  text: string;
+  target: FlagLinkTarget;
+}
 
 export interface Flag {
   id: string;
@@ -45,8 +61,12 @@ export interface Flag {
   // Worth knowing, but not a problem to fix: not counted as a flag in
   // the spider list's order.
   info?: boolean;
+  // Links for the spider page.
+  links?: (s: SpiderStats, bins: number[], context: FlagContext) => FlagLink[];
 }
 
+const numberFormat = new Intl.NumberFormat('en');
+const count = (n: number) => numberFormat.format(n);
 const percent = (part: number, whole: number) => `${Math.round((100 * part) / whole)}%`;
 const meters = (m: number) => `${Math.round(Math.abs(m))} m`;
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
@@ -287,6 +307,125 @@ function hasManyWithoutGeometry(s: SpiderStats): boolean {
   return lost >= GEOMETRY_MIN_FEATURES && dump > 0 && lost / dump > GEOMETRY_MAX_SHARE;
 }
 
+// New places (brawer/osmdiffs#1041). The pipeline runs the same checks
+// and logs them; the thresholds are its own, from
+// src/pipeline/spider_creates.rs, so that the app and the log agree.
+
+// A brand ID that OpenStreetMap uses, but not in the countries where
+// the spider's features with it are, as when standard_chartered_bank
+// gave its branches in Kenya the ID of Standard Chartered Taiwan
+// (alltheplaces/alltheplaces#20767).
+export interface ForeignBrand {
+  wikidataId: string;
+  name: string | null;
+  // The spider's features with the ID in countries where OpenStreetMap
+  // has none with it, and those countries, most features first.
+  atpFeatures: number;
+  countries: string[];
+  // OpenStreetMap features with the ID in the spider's other countries.
+  osmFeatures: number;
+}
+
+// The pipeline's minimum, both of the spider's features in countries
+// without the ID and of OSM's features with it elsewhere.
+export const FOREIGN_MIN_FEATURES = 20;
+// Not the pipeline's: the fewest features per country without the ID.
+// A wrong ID concentrates in a few countries with many features each;
+// a brand that OpenStreetMap simply lacks in many countries, such as a
+// fashion label, spreads over many with a few each. On the 2026-11-23
+// planet, the four wrong IDs had 18 to 2,157 features per country, the
+// seven others 2 to 11.
+export const FOREIGN_MIN_PER_COUNTRY = 15;
+
+// Brands the spider likely gives another company's ID, the most
+// features first.
+export function foreignBrands(s: SpiderStats): ForeignBrand[] {
+  const byId = new Map<string, BrandCount[]>();
+  for (const b of s.brands) {
+    if (b.wikidataId === null) continue;
+    const rows = byId.get(b.wikidataId);
+    if (rows) rows.push(b);
+    else byId.set(b.wikidataId, [b]);
+  }
+  const found: ForeignBrand[] = [];
+  for (const [wikidataId, rows] of byId) {
+    const all = sum(rows.map((b) => b.atpFeatures));
+    const osm = sum(rows.map((b) => b.osmFeatures ?? 0));
+    const without = rows
+      .filter((b) => b.country !== null && (b.osmFeatures ?? 0) === 0)
+      .sort((a, b) => b.atpFeatures - a.atpFeatures);
+    const atp = sum(without.map((b) => b.atpFeatures));
+    if (
+      osm >= FOREIGN_MIN_FEATURES &&
+      atp >= FOREIGN_MIN_FEATURES &&
+      2 * atp > all &&
+      atp >= FOREIGN_MIN_PER_COUNTRY * without.length
+    ) {
+      found.push({
+        wikidataId,
+        name: rows.find((b) => b.name)?.name ?? null,
+        atpFeatures: atp,
+        countries: without.map((b) => b.country!),
+        osmFeatures: osm,
+      });
+    }
+  }
+  return found.sort((a, b) => b.atpFeatures - a.atpFeatures);
+}
+
+// "IN, HK and PK", or "IN, HK, PK, MY, KE and 13 more countries"; never
+// "1 more country", which takes as much room as its name.
+export function listCountries(countries: string[], max = 5): string {
+  if (countries.length <= 1) return countries.join('');
+  if (countries.length <= max + 1) return `${countries.slice(0, -1).join(', ')} and ${countries.at(-1)}`;
+  return `${countries.slice(0, max).join(', ')} and ${countries.length - max} more countries`;
+}
+
+export function skippedRows(c: Creates, reason: string): number {
+  return sum(c.skipped.filter((k) => k.reason === reason).map((k) => k.rows));
+}
+
+export const TWINS_MIN = 20;
+export const TWINS_MIN_SHARE = 0.05;
+
+function hasTwins(s: SpiderStats): boolean {
+  const c = s.creates;
+  if (!c) return false;
+  const twins = skippedRows(c, 'twin');
+  return twins >= TWINS_MIN && twins >= TWINS_MIN_SHARE * c.candidates;
+}
+
+export const SIMILAR_NAME_MIN = 50;
+export const SIMILAR_NAME_MIN_SHARE = 0.1;
+
+function hasSimilarNamesNearby(s: SpiderStats): boolean {
+  const c = s.creates;
+  return !!c && c.similarName30m >= SIMILAR_NAME_MIN && c.similarName30m >= SIMILAR_NAME_MIN_SHARE * c.candidates;
+}
+
+export const JUMP_MIN_CREATES = 100;
+export const JUMP_FACTOR = 2;
+
+// The new places then and now, if they jumped; only against a previous
+// file with the counts. A spider new since then, or without candidates
+// then, counts from 0.
+function createsJump(s: SpiderStats, { previous, previousHasCreates }: FlagContext): [number, number] | null {
+  if (previous === undefined || !previousHasCreates) return null;
+  const now = s.creates?.creates ?? 0;
+  const then = previous?.creates?.creates ?? 0;
+  return now >= JUMP_MIN_CREATES && now >= JUMP_FACTOR * Math.max(then, 1) ? [then, now] : null;
+}
+
+// Whether the spider's names started or stopped agreeing with
+// OpenStreetMap's: its `own_names` now, if it changed.
+function ownNamesChange(s: SpiderStats, { previous }: FlagContext): boolean | null {
+  const now = s.creates?.ownNames;
+  const then = previous?.creates?.ownNames;
+  return now === undefined || now === null || then === undefined || then === null || now === then ? null : now;
+}
+
+const sinceText = (since: string | null) => (since ? `on ${since}` : 'last time');
+
 // Minimum sizes, below which a share says little.
 const MIN_MATCHES = 20;
 const MIN_ROWS = 20;
@@ -323,6 +462,26 @@ export const FLAGS: Flag[] = [
       }
       return parts.join('; ');
     },
+  },
+  {
+    id: 'creates-jumped',
+    label: 'New places jumped',
+    likelyCause: 'spider',
+    causeLabel: 'Likely a change in the spider',
+    test: (s, _, context) => createsJump(s, context) !== null,
+    explain: (s, _, context) => {
+      const [then, now] = createsJump(s, context)!;
+      return `${count(now)} new places, up from ${count(then)} ${sinceText(context.since)}: the spider may have gained features or changed its kinds or positions`;
+    },
+  },
+  {
+    id: 'names-changed',
+    label: 'Names changed',
+    likelyCause: 'spider',
+    causeLabel: 'Likely a change in the spider',
+    test: (s, _, context) => ownNamesChange(s, context) !== null,
+    explain: (s, _, context) =>
+      `Its names changed since ${context.since ?? 'last time'}: they ${ownNamesChange(s, context) ? 'no longer agree' : 'now agree'} with OpenStreetMap’s`,
   },
   {
     id: 'no-geometry',
@@ -425,6 +584,31 @@ export const FLAGS: Flag[] = [
         .join('; '),
   },
   {
+    id: 'foreign-brand',
+    label: 'Wrong brand ID',
+    likelyCause: 'spider',
+    test: (s) => foreignBrands(s).length > 0,
+    explain: (s) => {
+      const [b, ...more] = foreignBrands(s);
+      const also = more.length > 0 ? `; also ${more.map((m) => m.wikidataId).join(', ')}` : '';
+      return (
+        `Brand ${b!.wikidataId}${b!.name ? ` (${b!.name})` : ''}: ${count(b!.atpFeatures)} features in ${listCountries(b!.countries)}, ` +
+        `where OpenStreetMap has none with this ID, though it has ${count(b!.osmFeatures)} elsewhere. ` +
+        `The spider may give these features another company’s ID${also}`
+      );
+    },
+    links: (s) => foreignBrands(s).map((b) => ({ text: b.wikidataId, target: { kind: 'wikidata', qid: b.wikidataId } })),
+  },
+  {
+    id: 'twins',
+    label: 'Lists places twice',
+    likelyCause: 'spider',
+    test: hasTwins,
+    explain: (s) =>
+      `${count(skippedRows(s.creates!, 'twin'))} of ${count(s.creates!.candidates)} features that OpenStreetMap lacks ` +
+      'have a twin of the same kind within 10 m: the spider likely lists some places twice',
+  },
+  {
     id: 'chance',
     label: 'Chance matches',
     likelyCause: 'matcher',
@@ -444,6 +628,17 @@ export const FLAGS: Flag[] = [
       const near = sum(s.rejectedDistanceM.slice(0, bins.indexOf(10) + 1));
       return `${percent(near, s.missingInOsm)} of missing features have a rejected candidate within 10 m`;
     },
+  },
+  {
+    id: 'similar-name-nearby',
+    label: 'Likely missed matches',
+    likelyCause: 'matcher',
+    causeLabel: 'Likely our matcher, or the spider’s kinds',
+    test: hasSimilarNamesNearby,
+    explain: (s) =>
+      `${count(s.creates!.similarName30m)} of ${count(s.creates!.candidates)} features that OpenStreetMap lacks have a ` +
+      'similarly named OpenStreetMap feature within 30 m: the kinds may differ, so they don’t match',
+    links: (s) => [{ text: 'Show them on the edits map', target: { kind: 'spider-edits', spider: s.spider } }],
   },
   {
     id: 'shared-osm',
@@ -484,6 +679,18 @@ export const FLAGS: Flag[] = [
     },
   },
   {
+    id: 'own-names',
+    label: 'Own names',
+    likelyCause: 'spider',
+    // 778 of 4,601 spiders with candidates on the 2026-11-23 planet, and
+    // hotels with long official names are fine; so worth knowing, but
+    // not a problem.
+    test: (s) => s.creates?.ownNames === true,
+    explain: () =>
+      'Its names rarely agree with OpenStreetMap’s, so they are likely internal labels; new places are named after the brand instead',
+    info: true,
+  },
+  {
     id: 'no-license',
     label: 'No license',
     likelyCause: 'license',
@@ -496,12 +703,17 @@ export const FLAGS: Flag[] = [
 export interface RaisedFlag {
   flag: Flag;
   reason: string;
+  links: FlagLink[];
 }
 
 // `context` is what flags about change compare against; without it they
 // don't fire.
 export function flagsFor(s: SpiderStats, bins: number[], context: FlagContext = NO_PREVIOUS): RaisedFlag[] {
-  return FLAGS.filter((f) => f.test(s, bins, context)).map((flag) => ({ flag, reason: flag.explain(s, bins, context) }));
+  return FLAGS.filter((f) => f.test(s, bins, context)).map((flag) => ({
+    flag,
+    reason: flag.explain(s, bins, context),
+    links: flag.links?.(s, bins, context) ?? [],
+  }));
 }
 
 export const CAUSE_LABELS: Record<LikelyCause, string> = {
