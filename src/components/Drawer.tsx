@@ -118,6 +118,19 @@ export default function Drawer({ open, onClose, buildVersion, view }: DrawerProp
             </a>
           </p>
         </section>
+
+        <section className="drawer__section">
+          <h3>Icons</h3>
+          <p>
+            <a href="https://labs.mapbox.com/maki-icons/" target="_blank" rel="noreferrer">
+              Maki
+            </a>{' '}
+            &middot;{' '}
+            <a href="https://github.com/rapideditor/temaki" target="_blank" rel="noreferrer">
+              Temaki
+            </a>
+          </p>
+        </section>
       </nav>
     </>
   );

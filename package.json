@@ -10,9 +10,10 @@
     "npm": ">=10"
   },
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
+    "dev": "npm run sprite && vite",
+    "build": "npm run sprite && vite build",
     "preview": "vite preview",
+    "sprite": "node scripts/build-sprite.mjs",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.node.json",
     "test": "vitest run"
@@ -29,9 +30,12 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@mapbox/maki": "8.2.0",
     "@mapbox/point-geometry": "1.1.0",
     "@maplibre/maplibre-gl-style-spec": "27.0.0",
     "@maplibre/vt-pbf": "4.3.3",
+    "@rapideditor/temaki": "5.13.0",
+    "@resvg/resvg-wasm": "2.6.2",
     "@types/node": "22.20.7",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
@@ -39,8 +43,10 @@
     "eslint": "10.16.0",
     "eslint-plugin-react-hooks": "7.1.1",
     "eslint-plugin-react-refresh": "0.5.8",
+    "fast-png": "8.0.0",
     "globals": "17.14.0",
     "jsdom": "31.0.1",
+    "potpack": "2.1.0",
     "sirv": "3.0.2",
     "typescript": "6.0.3",
     "typescript-eslint": "8.74.0",

@@ -30,6 +30,10 @@ The dev server serves `/data/*` from a local, gitignored `data/` folder with
 real Range-request support; see [CONTRIBUTING.md](CONTRIBUTING.md) for how to
 fill it.
 
+`npm run dev` and `npm run build` first write the map's icon sprite to
+`public/sprites/` (gitignored), from the Maki and Temaki packages; see
+[scripts/sprite.mjs](scripts/sprite.mjs). `npm run sprite` does just that.
+
 ```sh
 npm run build      # -> dist/
 npm run lint

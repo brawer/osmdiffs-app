@@ -81,3 +81,9 @@ path = [
 precedence = "aggregate"
 SPDX-FileCopyrightText = "OpenStreetMap contributors"
 SPDX-License-Identifier = "ODbL-1.0"
+
+# No annotation needed, but credited here anyway: the edits sprite under
+# public/sprites/ is generated at build time (scripts/build-sprite.mjs) and
+# git-ignored. It is made from Maki (https://github.com/mapbox/maki) and
+# Temaki (https://github.com/rapideditor/temaki), both CC0-1.0, installed
+# from npm as pinned devDependencies.

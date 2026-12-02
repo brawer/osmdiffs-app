@@ -4,6 +4,10 @@
 node_modules/
 dist/
 
+# The icon sprite for the edits layer, written by scripts/build-sprite.mjs
+# from the Maki and Temaki packages on every `npm run dev` and `build`.
+/public/sprites/
+
 # Local copy of the pipeline's published files, used for development
 # against the real range-reading code paths. Fetched manually; never
 # committed (conflated.pmtiles alone is ~4 GB).

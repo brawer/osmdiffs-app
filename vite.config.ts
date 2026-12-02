@@ -140,7 +140,7 @@ export default defineConfig({
     exclude: ['maplibre-gl'],
   },
   test: {
-    include: ['src/**/*.test.{ts,tsx}'],
+    include: ['src/**/*.test.{ts,tsx}', 'scripts/**/*.test.mjs'],
     environment: 'node',
   },
 });
