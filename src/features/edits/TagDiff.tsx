@@ -22,7 +22,7 @@ function qidLink(qid: string, labelOf: LabelOf): ReactNode {
       <a href={`https://www.wikidata.org/wiki/${qid}`} target="_blank" rel="noreferrer">
         {qid}
       </a>
-      {label && <span className="tag-card__label"> · {label}</span>}
+      {label && <span className="tag-card__label"> {label}</span>}
     </>
   );
 }
