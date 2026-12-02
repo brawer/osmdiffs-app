@@ -178,8 +178,17 @@ describe('readKey', () => {
 });
 
 describe('collectionBbox', () => {
-  it('takes the latitudes from the features, not the stretched bbox', () => {
-    expect(collectionBbox(migros)).toEqual({
+  it('takes the bbox from the file', () => {
+    const bbox: [number, number, number, number] = [5.9, 45.8, 10.5, 47.8];
+    expect(collectionBbox({ ...migros, bbox })).toEqual({ xmin: 5.9, ymin: 45.8, xmax: 10.5, ymax: 47.8 });
+  });
+
+  it('takes the latitudes from the features for a bbox stretched to the equator', () => {
+    expect(collectionBbox(migros)).toEqual({ xmin: 5.9, ymin: 46.2, xmax: 10.5, ymax: 47.4 });
+  });
+
+  it('takes the box from the features without a bbox', () => {
+    expect(collectionBbox({ type: 'FeatureCollection', features: migros.features })).toEqual({
       xmin: 6.1,
       ymin: 46.2,
       xmax: 8.5,
