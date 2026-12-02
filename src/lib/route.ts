@@ -51,7 +51,9 @@ export type OsmType = 'node' | 'way' | 'relation';
 //
 // On the edits map, an edit is selected by its ID in edits.parquet and
 // its position, which says which detail tile of edits.pmtiles to look
-// it up in.
+// it up in. A place from AllThePlaces that led to no edit (the `context`
+// layer) is selected like an AllThePlaces place on the matches map, by
+// its spider and the position of its dot.
 export type Selection =
   | { kind: 'osm'; type: OsmType; id: number }
   | { kind: 'atp'; spider: string; lat: number; lng: number }
@@ -160,9 +162,10 @@ export function parseRoute(pathname: string, search = ''): Route {
     // A page the edits map doesn't have opens the edits map itself.
     route.view = { kind: 'map' };
   }
-  // Each map has its own kind of item.
+  // Each map has its own kinds of item. On the edits map, an
+  // AllThePlaces place is one that led to no edit.
   const selection = parseSelection(new URLSearchParams(search).get('sel'));
-  if (selection && (selection.kind === 'edit') === edits) route.selection = selection;
+  if (selection && (edits ? selection.kind !== 'osm' : selection.kind !== 'edit')) route.selection = selection;
   return edits ? { map: 'edits', ...route } : route;
 }
 

@@ -39,8 +39,11 @@ describe('editsOverlay', () => {
     expect(icons?.type === 'symbol' && icons.layout?.['icon-image']).toEqual(['concat', 'edits:', ['get', 'icon']]);
   });
 
-  it('lets the edits be clicked', () => {
-    expect(editsOverlay({ ...options, showContext: true }).interactiveLayerIds).toEqual(INTERACTIVE_LAYER_IDS);
+  it('only lets the context be clicked while it is shown', () => {
+    expect(editsOverlay(options).interactiveLayerIds).toEqual(INTERACTIVE_LAYER_IDS);
+    expect(editsOverlay({ ...options, showContext: true }).interactiveLayerIds.length).toBeGreaterThan(
+      INTERACTIVE_LAYER_IDS.length,
+    );
   });
 
   it('draws a selected edit, with a line from where AllThePlaces put it', () => {

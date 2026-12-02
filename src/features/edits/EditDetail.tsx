@@ -14,11 +14,11 @@ import { useState, type CSSProperties, type ReactNode } from 'react';
 import Link from '../../components/Link.tsx';
 import { toSpider } from '../../components/linkTo.ts';
 import type { EditRecord, EditSource } from '../../lib/data/editsTiles.ts';
-import { cssVar } from '../../lib/theme.ts';
 import type { OsmElementState } from '../conflation/useOsmElement.ts';
 import { relationLabel } from '../conflation/relations.ts';
 import { CLASS_LABELS, classToken } from './classes.ts';
-import SpriteIcon from './SpriteIcon.tsx';
+import { formatMeters, splitUrl } from './format.ts';
+import IconDisc from './IconDisc.tsx';
 import BreakableKey from '../../components/BreakableKey.tsx';
 import TagDiff, { TagValue, type LabelOf } from './TagDiff.tsx';
 import { countRows, qidsIn, tagRows, tagsAfter, unchangedTags, type TagRow } from './tagDiff.ts';
@@ -30,20 +30,6 @@ function osmUrl(osm: { type: string; id: number }): string {
   return `https://www.openstreetmap.org/${osm.type}/${osm.id}`;
 }
 
-function formatMeters(m: number): string {
-  return m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(m < 10000 ? 1 : 0)} km`;
-}
-
-// "amavita.ch" and "/de/apotheke/zuerich-bahnhofstrasse" from a URL.
-function splitUrl(url: string): { domain: string; rest: string } {
-  try {
-    const u = new URL(url);
-    return { domain: u.hostname.replace(/^www\./, ''), rest: `${u.hostname.replace(/^www\./, '')}${u.pathname}${u.search}` };
-  } catch {
-    return { domain: url, rest: url };
-  }
-}
-
 // The live tags, if the element has been fetched.
 function liveTags(osm: OsmElementState): Record<string, string> | undefined {
   return osm.status === 'found' ? osm.tags : undefined;
@@ -53,21 +39,6 @@ function liveTags(osm: OsmElementState): Record<string, string> | undefined {
 // kind of place it is.
 function title(record: EditRecord, after: Record<string, string>): string {
   return after.name ?? after.brand ?? after.operator ?? CLASS_LABELS[record.class];
-}
-
-function IconDisc({ record }: { record: EditRecord }) {
-  const create = record.action === 'create';
-  // Canvas needs real colours, not CSS variables.
-  const ink = create ? cssVar(`--class-${record.class}`) || '#9aa0a6' : cssVar('--edit-paper') || '#ffffff';
-  return (
-    <span
-      className={`edit-disc ${create ? 'edit-disc--ring' : ''}`}
-      style={{ '--disc': classToken(record.class) } as CSSProperties}
-      aria-hidden="true"
-    >
-      {record.icon && <SpriteIcon icon={record.icon} color={ink} size={30} />}
-    </span>
-  );
 }
 
 function Evidence({ sources }: { sources: EditSource[] }) {

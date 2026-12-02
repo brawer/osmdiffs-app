@@ -152,6 +152,13 @@ describe('the edits map', () => {
     // An edit isn't an item of the matches map, nor out of range.
     expect(parseRoute('/', '?sel=edit/x/47/8').selection).toBeUndefined();
     expect(parseRoute('/edits', '?sel=edit/x/95/8').selection).toBeUndefined();
+    // A place that led to no edit is an AllThePlaces place.
+    expect(parseRoute('/edits', '?sel=atp/denner_ch/47.1/8.2').selection).toEqual({
+      kind: 'atp',
+      spider: 'denner_ch',
+      lat: 47.1,
+      lng: 8.2,
+    });
   });
 
   it('writes /edits', () => {

@@ -154,3 +154,53 @@ export function warningText(code: string, hostName: string | undefined): Warning
 
 // Short hints under a card that a warning concerns.
 export const WARNING_HINT = 'See the warning above.';
+
+// Why a place from AllThePlaces led to no edit (the `context` layer's
+// `reason`), as one sentence.
+export function noEditReason(reason: string): string {
+  switch (reason) {
+    case 'no_change':
+      return 'OpenStreetMap already agrees, or the differences are ones we don’t suggest edits for.';
+    case 'unhealthy_spider':
+      return 'The spider looked broken this week, so none of its places led to edits.';
+    case 'charging_station':
+      return 'Charging stations get no edits yet.';
+    case 'no_kind':
+      return 'It is of no kind of place that we know.';
+    case 'no_position':
+      return 'AllThePlaces has no position for it.';
+    case 'kind':
+      return 'We don’t add this kind of place, such as post boxes.';
+    case 'similar_nearby':
+      return 'OpenStreetMap has a similar place nearby, which may be this one.';
+    case 'spider_position':
+      return 'Its spider’s positions aren’t good enough to place a new node.';
+    case 'spider_country_position':
+      return 'Its spider’s positions aren’t good enough in this country to place a new node.';
+    case 'shared_position':
+      return 'Several of its spider’s places share this position.';
+    case 'twin':
+      return 'The spider lists this place twice; the other one counts.';
+    case 'moved':
+      return 'A place of its brand nearby may be gone, so this one most likely moved there.';
+    case 'matched_site':
+      return 'It lies next to a matched place of its spider of another kind, such as a fuel station’s shop.';
+    case 'host_far':
+      return 'It is far from the place it is said to be in.';
+    case 'coarse_position':
+      return 'Its position is rounded to about 100 m or worse.';
+    case 'incomplete':
+      return 'It has no main kind, or kinds that disagree.';
+    case 'unnamed':
+      return 'It has no name, brand or operator.';
+    case '':
+      return '';
+    default:
+      return `${plain(reason).replace(/^./, (c) => c.toUpperCase())}.`;
+  }
+}
+
+export const CONTEXT_KIND_LABELS: Record<string, string> = {
+  matched: 'In OpenStreetMap, nothing to change',
+  unmatched: 'Not in OpenStreetMap, no new place',
+};

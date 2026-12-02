@@ -19,7 +19,9 @@ import { editsOverlay, SOURCE_ID as EDITS_SOURCE_ID } from './features/edits/edi
 import MapSwitch from './components/MapSwitch.tsx';
 import { useOsmElement, useOsmObject } from './features/conflation/useOsmElement.ts';
 import EditActions from './features/edits/EditActions.tsx';
+import ContextDetail from './features/edits/ContextDetail.tsx';
 import EditDetail from './features/edits/EditDetail.tsx';
+import { useContextDetail } from './features/edits/useContextDetail.ts';
 import { rememberEdit, useEditDetail } from './features/edits/useEditDetail.ts';
 import DataAge from './features/sources/DataAge.tsx';
 import SourcesPage from './features/sources/SourcesPage.tsx';
@@ -38,7 +40,7 @@ import {
 } from './lib/data/conflatedTiles.ts';
 import { bboxBounds, type Bbox } from './lib/data/bbox.ts';
 import { getResource, watchDatapackage, type DataPackage } from './lib/data/datapackage.ts';
-import { EditsTiles, type ClassKey } from './lib/data/editsTiles.ts';
+import { CONTEXT_LAYER, EditsTiles, type ClassKey } from './lib/data/editsTiles.ts';
 import { selectionToString, type Camera, type Route, type Selection } from './lib/route.ts';
 import { getRoute, navigate, useRoute } from './lib/useRoute.ts';
 import { useWideScreen } from './lib/useWideScreen.ts';
@@ -114,6 +116,27 @@ function clickEdit(map: maplibregl.Map, feature: maplibregl.MapGeoJSONFeature, t
   const props = feature.properties;
   const at = feature.geometry.type === 'Point' ? (feature.geometry.coordinates as [number, number]) : undefined;
   if (!at) return;
+  const str = (v: unknown) => (typeof v === 'string' ? v : undefined);
+  // A place that led to no edit: in the detail, its dot has its spider;
+  // in the overview, it is looked up like an edit.
+  if (feature.sourceLayer === CONTEXT_LAYER) {
+    if (typeof props.spider === 'string') {
+      select({ kind: 'atp', spider: props.spider, lng: at[0], lat: at[1] });
+      return;
+    }
+    tiles?.lookupContext(at, { kind: str(props.kind), class: str(props.class) }).then(
+      (record) => {
+        if (!record?.spider) {
+          map.easeTo({ center: at, zoom: Math.max(map.getZoom() + 3, 13) });
+          return;
+        }
+        const [lng, lat] = record.position as [number, number];
+        select({ kind: 'atp', spider: record.spider, lng, lat });
+      },
+      (err: unknown) => console.error('Failed to look up the place:', err),
+    );
+    return;
+  }
   if (typeof props.id === 'string') {
     select({ kind: 'edit', id: props.id, lng: at[0], lat: at[1] });
     return;
@@ -196,18 +219,22 @@ export default function App() {
     [selectionKey],
   );
   // Each map looks up its own kind of item.
-  const matchSelection = selection?.kind === 'edit' ? undefined : selection;
+  const matchSelection = onEdits ? undefined : selection;
   const detail = useConflatedDetail(tiles, map, matchSelection, click?.position, onExact);
   const osmElement = useOsmElement(matchSelection);
   const editDetail = useEditDetail(editsTiles, onEdits ? selection : undefined);
   const editRecord = editDetail.status === 'ready' ? editDetail.record : undefined;
-  const editOsm = useOsmObject(editRecord?.osm);
+  // On the edits map, an AllThePlaces place is one that led to no edit.
+  const contextDetail = useContextDetail(editsTiles, tiles, onEdits ? selection : undefined);
+  const contextRecord = contextDetail.status === 'ready' ? contextDetail.record : undefined;
+  const contextRow = contextDetail.status === 'ready' ? contextDetail.row : undefined;
+  const editOsm = useOsmObject(editRecord?.osm ?? contextRecord?.osm);
   const counts = useInViewCounts(map, onEdits ? countEdits : countRendered);
 
   const firstRecord = detail.status === 'ready' ? detail.records[0] : undefined;
 
   const selectedPosition: Position | undefined =
-    (selection?.kind === 'edit' ? [selection.lng, selection.lat] : undefined) ??
+    (selection && onEdits && selection.kind !== 'osm' ? [selection.lng, selection.lat] : undefined) ??
     firstRecord?.atpPosition ??
     click?.position ??
     (selection?.kind === 'atp' ? [selection.lng, selection.lat] : undefined);
@@ -348,17 +375,26 @@ export default function App() {
             showContext,
             selected:
               onEdits && selLng !== undefined && selLat !== undefined
-                ? {
-                    position: [selLng, selLat],
-                    atpPosition: editRecord?.atpPosition,
-                    action: editRecord?.action,
-                    class: editRecord?.class,
-                    icon: editRecord?.icon,
-                  }
+                ? contextRecord
+                  ? {
+                      position: [selLng, selLat],
+                      // A matched place's dot is at OpenStreetMap's feature.
+                      atpPosition: contextRecord.kind === 'matched' ? contextRow?.atpPosition : undefined,
+                      action: contextRecord.kind === 'matched' ? 'modify' : 'create',
+                      class: contextRecord.class,
+                      icon: contextRecord.icon,
+                    }
+                  : {
+                      position: [selLng, selLat],
+                      atpPosition: editRecord?.atpPosition,
+                      action: editRecord?.action,
+                      class: editRecord?.class,
+                      icon: editRecord?.icon,
+                    }
                 : undefined,
           })
         : null,
-    [editsTiles, hiddenClasses, showContext, onEdits, selLng, selLat, editRecord],
+    [editsTiles, hiddenClasses, showContext, onEdits, selLng, selLat, editRecord, contextRecord, contextRow],
   );
   const overlay = onEdits ? edits : conflation;
 
@@ -435,6 +471,8 @@ export default function App() {
         label={
           selection?.kind === 'edit'
             ? 'Edit details'
+            : selection && onEdits
+              ? 'Place details'
             : selection
               ? 'Place details'
             : view.kind === 'map'
@@ -450,6 +488,8 @@ export default function App() {
       >
         {selection?.kind === 'edit' ? (
           <EditDetail key={selection.id} detail={editDetail} osm={editOsm} wide={wide} />
+        ) : selection && onEdits ? (
+          <ContextDetail detail={contextDetail} osm={editOsm} />
         ) : selection ? (
           <FeatureDetail
             selection={selection}

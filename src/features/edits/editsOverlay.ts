@@ -168,9 +168,7 @@ export function editsOverlay(options: EditsOptions): Overlay {
   return {
     sources,
     sprites: [{ id: SPRITE_ID, url: options.spriteUrl }],
-    // The context's own panel is still to come, so its dots can't be
-    // clicked yet.
-    interactiveLayerIds: INTERACTIVE_LAYER_IDS,
+    interactiveLayerIds: options.showContext ? [...INTERACTIVE_LAYER_IDS, ...CONTEXT_LAYER_IDS] : INTERACTIVE_LAYER_IDS,
     layers: (colors: MapColors): LayerSpecification[] => {
       const full = classColor(colors.editClass);
       // While an edit is selected, the others fade into the land.

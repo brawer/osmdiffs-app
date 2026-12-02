@@ -412,6 +412,26 @@ export class ConflatedTiles {
     return tile;
   }
 
+  // The record of one row, by its fid, from the deepest tiles around
+  // `near`: the one under it, then the 3×3 block. The edits map uses it
+  // for a place from AllThePlaces that led to no edit (edits.pmtiles'
+  // `context` layer), whose tags and position are only here.
+  async lookupFid(fid: number, near: Position): Promise<ConflatedRecord | undefined> {
+    const [lng, lat] = near as [number, number];
+    const { maxZoom } = await this.archive.getHeader();
+    const center = tileFor(lng, lat, maxZoom).join('/');
+    const block = detailBlock(lng, lat, maxZoom);
+    const stages = [block.filter(([, x, y]) => `${x}/${y}` === center), block.filter(([, x, y]) => `${x}/${y}` !== center)];
+    const searched: TileFeature[] = [];
+    let record: ConflatedRecord | undefined;
+    for (const stage of stages) {
+      for (const features of await Promise.all(stage.map(([z, x, y]) => this.tile(z, x, y)))) searched.push(...features);
+      [record] = groupByFid(searched, new Set([fid])).map(assemble);
+      if (record?.atpPosition) return record;
+    }
+    return record;
+  }
+
   // Looks a selection up in the detail tiles around `near`: first the one
   // tile under it, which in a dense city can be a few hundred kilobytes,
   // and only if that doesn't hold the whole record, the 3×3 block.

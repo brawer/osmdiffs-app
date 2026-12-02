@@ -311,6 +311,91 @@ export function findEdit(
   return record;
 }
 
+// A place from AllThePlaces that led to no edit, from the detail of the
+// `context` layer.
+export interface ContextRecord {
+  // The row in conflated.parquet, as in conflated.pmtiles.
+  fid?: number;
+  // "matched": OpenStreetMap has it, and nothing changes; "unmatched":
+  // OpenStreetMap lacks it, and it became no create.
+  kind: string;
+  class: ClassKey;
+  icon?: string;
+  // Where the point is: at the OpenStreetMap feature for a matched place,
+  // at AllThePlaces' position otherwise.
+  position: Position;
+  reason: string;
+  spider?: string;
+  fetched?: string;
+  relation?: string;
+  rule?: string;
+  distanceM?: number;
+  osm?: OsmRef & { version?: number };
+  host?: OsmRef & { name?: string };
+  name?: string;
+  brand?: string;
+}
+
+export function parseContext(props: Properties, position: Position): ContextRecord {
+  const record: ContextRecord = {
+    kind: String(props.kind ?? ''),
+    class: classKey(props.class),
+    position,
+    reason: typeof props.reason === 'string' ? props.reason : '',
+  };
+  if (typeof props.fid === 'number') record.fid = props.fid;
+  const icon = iconOf(props);
+  if (icon) record.icon = icon;
+  for (const [key, prop] of [
+    ['spider', 'spider'],
+    ['fetched', 'fetched'],
+    ['relation', 'relation'],
+    ['rule', 'rule'],
+    ['name', 'atp:name'],
+    ['brand', 'atp:brand'],
+  ] as const) {
+    const value = str(props[prop]);
+    if (value) record[key] = value;
+  }
+  if (typeof props.distance_m === 'number') record.distanceM = props.distance_m;
+  const osm = osmRef(props['osm:type'], props['osm:id']);
+  if (osm) {
+    record.osm = osm;
+    if (typeof props['osm:version'] === 'number') record.osm.version = props['osm:version'];
+  }
+  const host = osmRef(props['host:type'], props['host:id']);
+  if (host) {
+    record.host = host;
+    const name = str(props['host:name']);
+    if (name) record.host.name = name;
+  }
+  return record;
+}
+
+// What a clicked context point says about itself, to find it again.
+export interface ContextHint {
+  kind?: string | undefined;
+  class?: string | undefined;
+  spider?: string | undefined;
+}
+
+// The context point nearest to `near` that agrees with the hint.
+export function findContext(features: TileFeature[], near: Position, hint: ContextHint = {}): ContextRecord | undefined {
+  let best: { props: Properties; position: Position; distance: number } | undefined;
+  for (const f of features) {
+    const p = f.properties;
+    if (f.layer !== CONTEXT_LAYER || typeof p.fid !== 'number') continue;
+    if (hint.kind !== undefined && p.kind !== hint.kind) continue;
+    if (hint.class !== undefined && p.class !== hint.class) continue;
+    if (hint.spider !== undefined && p.spider !== hint.spider) continue;
+    const geometry = f.geometry();
+    if (geometry.type !== 'Point') continue;
+    const distance = distanceMeters(near, geometry.coordinates);
+    if (!best || distance < best.distance) best = { props: p, position: geometry.coordinates, distance };
+  }
+  return best && parseContext(best.props, best.position);
+}
+
 // How far, in meters, a click on an overview point may be from its edit:
 // below z13, the overview snaps points to a coarse grid.
 export const NEAREST_LIMIT_METERS = 2000;
@@ -346,11 +431,9 @@ export class EditsTiles {
     return tile;
   }
 
-  // Looks an edit up in the deepest tiles around `near`: first the one
-  // tile under it, then the 3×3 block, for a point near a tile's edge or
-  // a click on a coarse overview dot. Returns undefined if no edit is
-  // found, as for a link from an older week.
-  async lookup(near: Position, options: { id?: string; hint?: OverviewHint } = {}): Promise<EditRecord | undefined> {
+  // The features of the deepest tiles around `near`, the one under it
+  // first, until `find` finds something.
+  private async search<T>(near: Position, find: (features: TileFeature[]) => T | undefined): Promise<T | undefined> {
     const [lng, lat] = near as [number, number];
     const { maxZoom } = await this.archive.getHeader();
     const center = [maxZoom, ...tileFor(lng, lat, maxZoom)].join('/');
@@ -359,9 +442,31 @@ export class EditsTiles {
     const searched: TileFeature[] = [];
     for (const stage of stages) {
       for (const features of await Promise.all(stage.map(([z, x, y]) => this.tile(z, x, y)))) searched.push(...features);
-      const found = findEdit(searched, near, options);
-      if (found && (options.id !== undefined || distanceMeters(near, found.position) <= NEAREST_LIMIT_METERS)) return found;
+      const found = find(searched);
+      if (found !== undefined) return found;
     }
     return undefined;
+  }
+
+  // Looks up the place from AllThePlaces nearest to `near` that led to
+  // no edit, and that agrees with the hint.
+  lookupContext(near: Position, hint: ContextHint = {}): Promise<ContextRecord | undefined> {
+    return this.search(near, (features) => {
+      const found = findContext(features, near, hint);
+      return found && distanceMeters(near, found.position) <= NEAREST_LIMIT_METERS ? found : undefined;
+    });
+  }
+
+  // Looks an edit up in the deepest tiles around `near`: first the one
+  // tile under it, then the 3×3 block, for a point near a tile's edge or
+  // a click on a coarse overview dot. Returns undefined if no edit is
+  // found, as for a link from an older week.
+  lookup(near: Position, options: { id?: string; hint?: OverviewHint } = {}): Promise<EditRecord | undefined> {
+    return this.search(near, (features) => {
+      const found = findEdit(features, near, options);
+      return found && (options.id !== undefined || distanceMeters(near, found.position) <= NEAREST_LIMIT_METERS)
+        ? found
+        : undefined;
+    });
   }
 }
