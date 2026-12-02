@@ -124,13 +124,17 @@ export async function readKey(url: string, entry: KeyEntry, fetchFn: Fetch = fet
   };
 }
 
-// The box to fit the map to. Pipeline runs before brawer/osmdiffs#1117
-// stretched each key's `bbox` to the equator, so its latitudes are taken
-// from the features themselves; its longitudes are kept, since they say
-// whether the box crosses the antimeridian.
+// The box to fit the map to: the key's `bbox` from the pipeline, which
+// handles the antimeridian. Runs before brawer/osmdiffs#1117 stretched it
+// to the equator, leaving a south or north of exactly 0; for such a box,
+// the latitudes are taken from the features and its longitudes kept.
+// Once no published release has the bug, the fallback can go
+// (osmdiffs-app#69).
 export function collectionBbox(collection: KeyCollection): Bbox | undefined {
   const features = collection.features;
   if (features.length === 0) return undefined;
+  const b = collection.bbox;
+  if (b && b[1] !== 0 && b[3] !== 0) return { xmin: b[0], ymin: b[1], xmax: b[2], ymax: b[3] };
   let ymin = Infinity;
   let ymax = -Infinity;
   let xmin = Infinity;
@@ -142,9 +146,7 @@ export function collectionBbox(collection: KeyCollection): Bbox | undefined {
     xmin = Math.min(xmin, x);
     xmax = Math.max(xmax, x);
   }
-  const b = collection.bbox;
-  if (b && b[0] > b[2]) return { xmin: b[0], ymin, xmax: b[2], ymax };
-  return { xmin, ymin, xmax, ymax };
+  return b ? { xmin: b[0], ymin, xmax: b[2], ymax } : { xmin, ymin, xmax, ymax };
 }
 
 // How many of a key's edits there are of each value of a property, such

@@ -241,7 +241,11 @@ export default function App() {
   const [searchUsed, setSearchUsed] = useState(false);
   const keyIndex = useKeyIndex(
     byKeyUrl,
-    searchUsed || route.view.kind === 'spider' || route.view.kind === 'wikidata' || (onEdits && route.selection !== undefined),
+    searchUsed ||
+      route.view.kind === 'spiders' ||
+      route.view.kind === 'spider' ||
+      route.view.kind === 'wikidata' ||
+      (onEdits && route.selection !== undefined),
   );
   const keyEdits = useKeyEdits(byKeyUrl, keyIndex, filter?.kind, filter?.key);
   const loadedIndex = keyIndex.status === 'ready' ? keyIndex.index : undefined;

@@ -15,6 +15,7 @@ import {
   type Comparison,
   type Previous,
 } from '../../lib/changes.ts';
+import type { KeyIndex } from '../../lib/data/editsByKey.ts';
 import type { BrandCount, SpiderStats, SpiderStatsFile } from '../../lib/data/spiderStats.ts';
 import { flagsFor, type RaisedFlag } from '../../lib/flags.ts';
 
@@ -43,10 +44,19 @@ export interface SpiderRow {
   problems: number;
   // For the default order: flagged spiders first, larger ones higher.
   weight: number;
+  // Suggested edits from edits-by-key.zip (osmdiffs-app#66): 0 for none
+  // this week, null until its index has loaded.
+  edits: number | null;
 }
 
-// `comparison` is the previous file, if there is one to compare with.
-export function spiderRow(stats: SpiderStats, bins: number[], comparison: Comparison | null = null): SpiderRow {
+// `comparison` is the previous file, if there is one to compare with;
+// `keyIndex` the index of edits-by-key.zip, once loaded.
+export function spiderRow(
+  stats: SpiderStats,
+  bins: number[],
+  comparison: Comparison | null = null,
+  keyIndex?: KeyIndex | undefined,
+): SpiderRow {
   const previous = previousOf(comparison, stats.spider);
   const flags = flagsFor(stats, bins, { previous, since: comparison?.ref.date ?? null });
   const problems = flags.filter((f) => !f.flag.info).length;
@@ -68,10 +78,11 @@ export function spiderRow(stats: SpiderStats, bins: number[], comparison: Compar
     // log2(2 + n) keeps a broken spider without features above zero; a
     // spider that lost its features weighs what it had last time.
     weight: problems * Math.log2(2 + Math.max(features, stats.atpFeatures ?? 0, previous ? featureCount(previous) : 0)),
+    edits: keyIndex ? (keyIndex.spider[stats.spider]?.edits ?? 0) : null,
   };
 }
 
-export type SortKey = 'default' | 'spider' | 'features' | 'matchRate' | 'flags' | 'drop';
+export type SortKey = 'default' | 'spider' | 'features' | 'matchRate' | 'flags' | 'drop' | 'edits';
 
 export interface Filter {
   search: string;
@@ -98,6 +109,8 @@ const COMPARE: Record<SortKey, (a: SpiderRow, b: SpiderRow) => number> = {
   // Spiders without rows last.
   matchRate: (a, b) => (a.matchRate ?? 2) - (b.matchRate ?? 2) || b.features - a.features,
   flags: (a, b) => b.problems - a.problems || b.flags.length - a.flags.length || b.features - a.features,
+  // Most suggested edits first; while they load, by size.
+  edits: (a, b) => (b.edits ?? -1) - (a.edits ?? -1) || b.features - a.features || byName(a, b),
   // Steepest fall first, then the largest loss of features.
   drop: (a, b) => b.drop - a.drop || (a.featuresChange ?? 0) - (b.featuresChange ?? 0) || byName(a, b),
 };

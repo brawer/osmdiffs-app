@@ -73,6 +73,16 @@ describe('sortRows', () => {
     expect(names(sortRows(rows, 'matchRate'))).toEqual(['small_stacked', 'big_ok', 'large_stacked', 'unlicensed', 'broken']);
     expect(names(sortRows(rows, 'spider', true))).toEqual(['unlicensed', 'small_stacked', 'large_stacked', 'broken', 'big_ok']);
   });
+
+  it('sorts by suggested edits, by size while they load', () => {
+    const entry = (edits: number) => ({ offset: 0, length: 1, edits });
+    const keyIndex = { spider: { small_stacked: entry(40), big_ok: entry(7) }, wikidata: {} };
+    const withEdits = rows.map((r) => spiderRow(r.stats, BINS, null, keyIndex));
+    expect(withEdits.map((r) => r.edits)).toEqual([7, 40, 0, 0, 0]);
+    expect(names(sortRows(withEdits, 'edits'))).toEqual(['small_stacked', 'big_ok', 'unlicensed', 'large_stacked', 'broken']);
+    expect(rows[0]!.edits).toBeNull();
+    expect(names(sortRows(rows, 'edits'))).toEqual(names(sortRows(rows, 'features')));
+  });
 });
 
 describe('filterRows', () => {

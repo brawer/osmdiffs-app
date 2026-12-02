@@ -49,7 +49,7 @@ export default function SpiderViews({ view, state, conflatedUrl, onZoomTo, keyIn
   const comparison = comparisonOf(file, previous);
   switch (view.kind) {
     case 'spiders':
-      return <SpiderList file={file} previous={previous} comparison={comparison} />;
+      return <SpiderList file={file} previous={previous} comparison={comparison} keyIndex={keyIndex} />;
     case 'spider': {
       const stats = file.spiders.find((s) => s.spider === view.spider);
       if (!stats) {
