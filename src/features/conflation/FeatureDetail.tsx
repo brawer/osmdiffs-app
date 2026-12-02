@@ -7,12 +7,7 @@
 import { Fragment, type CSSProperties, type ReactNode } from 'react';
 import Link from '../../components/Link.tsx';
 import { toView } from '../../components/linkTo.ts';
-import {
-  distanceMeters,
-  hasAllOsmTags,
-  type ConflatedRecord,
-  type OverviewFacts,
-} from '../../lib/data/conflatedTiles.ts';
+import { distanceMeters, type ConflatedRecord, type OverviewFacts } from '../../lib/data/conflatedTiles.ts';
 import type { Selection } from '../../lib/route.ts';
 import type { CameraCorrection } from './cameraCorrection.ts';
 import { compareTags, type TagAgreement } from './compareTags.ts';
@@ -239,11 +234,10 @@ function Facts({ record, osmTags, facts, selection, correction }: FactsProps) {
   );
 }
 
-// Where the OpenStreetMap side of the panel comes from: the object as it
-// is now, from the OpenStreetMap API, or else, while that is pending or
-// if it fails, the tags an older archive has, as of the pipeline run. An
-// archive from brawer/osmdiffs#1026 on may keep only a name and what kind
-// of place it is, too few to compare: then only the AllThePlaces side is
+// The OpenStreetMap side of the panel: the object as it is now, from the
+// OpenStreetMap API. The archive keeps only its name and what kind of
+// place it is (brawer/osmdiffs#1026), too few to compare, so while the
+// request is pending, or if it fails, only the AllThePlaces side is
 // shown, rather than nearly every key as missing in OpenStreetMap.
 interface OsmSide {
   // Undefined if there are none to show.
@@ -252,7 +246,6 @@ interface OsmSide {
 }
 
 function osmSide(record: ConflatedRecord, osm: OsmElementState): OsmSide {
-  const archived = Object.keys(record.osmTags).length > 0 && hasAllOsmTags(record) ? record.osmTags : undefined;
   const candidate = record.relation === 'deletion_candidate';
   switch (osm.status) {
     case 'found': {
@@ -267,18 +260,13 @@ function osmSide(record: ConflatedRecord, osm: OsmElementState): OsmSide {
       return { tags: osm.tags };
     }
     case 'deleted':
-      return { tags: archived, note: 'Someone deleted this from OpenStreetMap after this run.' };
+      return { tags: undefined, note: 'Someone deleted this from OpenStreetMap after this run.' };
     case 'loading':
-      return { tags: archived, note: 'Loading the tags from OpenStreetMap…' };
+      return { tags: undefined, note: 'Loading the tags from OpenStreetMap…' };
     case 'error':
-      return {
-        tags: archived,
-        note: archived
-          ? 'Couldn’t load the current tags from OpenStreetMap, so these are from this run.'
-          : 'Couldn’t load the tags from OpenStreetMap. Try again later.',
-      };
+      return { tags: undefined, note: 'Couldn’t load the tags from OpenStreetMap. Try again later.' };
     case 'idle':
-      return { tags: archived };
+      return { tags: undefined };
   }
 }
 

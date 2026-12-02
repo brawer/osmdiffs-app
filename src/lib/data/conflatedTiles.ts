@@ -13,17 +13,15 @@
 // OpenStreetMap side, `osm:type`/`osm:id`. At z13 and deeper ("detail")
 // a row splits into up to three features that share a per-run `fid`: the
 // AllThePlaces point (`part: "atp"`), the OSM shape (`part: "osm"`, or
-// `"host"` for located_in rows) and a connector line (`part: "link"`),
-// carrying the full `atp:*` and `osm:*` tags. The detail goes up to the
-// archive's max zoom, which is read from its header: z14 from
-// brawer/osmdiffs#956 on, z16 before.
-//
-// Detail features with `osm:type`/`osm:id` also carry `osm:version`
-// (brawer/osmdiffs#1026). Archives from then on may drop the other
-// `osm:*` tags but `osm:name` and the one saying what kind of place it is,
-// and connector lines may carry no tags at all; the app then fetches an
-// object's tags from the OpenStreetMap API (osmdiffs-app#45). Older
-// archives have neither the version nor the slimmer tags.
+// `"host"` for located_in rows) and a connector line (`part: "link"`).
+// The AllThePlaces point carries the full `atp:*` tags. The OSM shape
+// carries `osm:type`/`osm:id`/`osm:version` and of its tags only
+// `osm:name` and the keys saying what kind of place it is, such as
+// `osm:shop` (brawer/osmdiffs#1026);
+// the app fetches an object's other tags from the OpenStreetMap API
+// (osmdiffs-app#45). The connector line carries no tags, only `fid`,
+// `spider`, `relation` and `part`. The detail goes up to the archive's
+// max zoom, z14, which is read from its header.
 //
 // A deletion_candidate row (brawer/osmdiffs#952) is an OpenStreetMap
 // feature that nothing in AllThePlaces matched, but that may be gone. It
@@ -114,8 +112,8 @@ export interface ConflatedRecord {
   // subtract this to get the one AllThePlaces gave.
   positionShiftDeg?: number;
   osm?: { type: OsmType; id: number };
-  // The OpenStreetMap object's version when the pipeline ran
-  // (brawer/osmdiffs#1026); undefined in archives from before.
+  // The OpenStreetMap object's version when the pipeline ran. Present
+  // whenever `osm` is, once the OSM shape is among the features found.
   osmVersion?: number;
   // The connector line's length; undefined when there is no line, which
   // the pipeline omits for offsets under 5 m.
@@ -275,15 +273,6 @@ function assemble(parts: TileFeature[]): ConflatedRecord {
       case 'link': {
         const length = lineLength(part.geometry());
         if (length !== undefined) record.offsetMeters = length;
-        // The link carries both sides' tags; use them if the end features
-        // fell outside the searched tiles.
-        if (Object.keys(record.atpTags).length === 0) record.atpTags = prefixed(props, 'atp:');
-        if (Object.keys(record.osmTags).length === 0) record.osmTags = prefixed(props, 'osm:');
-        const osm = osmRef(props);
-        if (osm && !record.osm) record.osm = osm;
-        if (record.osmVersion === undefined && typeof props['osm:version'] === 'number') {
-          record.osmVersion = props['osm:version'];
-        }
         break;
       }
     }
@@ -316,19 +305,6 @@ export function isComplete(record: ConflatedRecord): boolean {
   if (record.relation === 'deletion_candidate') return record.osm !== undefined;
   const needsOsm = record.relation === 'same' || record.relation === 'located_in';
   return record.atpPosition !== undefined && (!needsOsm || record.osm !== undefined);
-}
-
-// Whether a record's `osmTags` are its OpenStreetMap object's whole tag
-// set as of the pipeline run, as in archives from before
-// brawer/osmdiffs#1026, rather than only its name and the key that says
-// what kind of place it is. The archive doesn't say which it is, but only
-// archives from that change on carry `osm:version`, and a slimmed tag set
-// has at most one key besides `name`. An object with no more tags than
-// that is taken as slimmed too, which costs nothing: either way, the
-// archive has little to show for it.
-export function hasAllOsmTags(record: ConflatedRecord): boolean {
-  if (record.osmVersion === undefined) return true;
-  return Object.keys(record.osmTags).filter((key) => key !== 'name').length > 1;
 }
 
 // How close, in meters, a record's AllThePlaces point must be to an
