@@ -16,7 +16,7 @@ import { DEFAULT_CAMERA, type Camera } from '../lib/route.ts';
 import { onColorSchemeChange } from '../lib/theme.ts';
 import { basemapStyle } from './basemapStyle.ts';
 import { currentMapColors } from './mapColors.ts';
-import type { Overlay } from './overlay.ts';
+import { overlaySprite, type Overlay } from './overlay.ts';
 
 let workerUrlSet = false;
 function ensureWorkerUrl() {
@@ -37,12 +37,17 @@ function fullStyle(overlay: Overlay | null): maplibregl.StyleSpecification {
   const colors = currentMapColors();
   const style = basemapStyle(colors.basemap, window.location.origin);
   if (!overlay) return style;
+  const sprite = overlaySprite(overlay);
   return {
     ...style,
+    ...(sprite ? { sprite } : {}),
     sources: { ...style.sources, ...overlay.sources },
     layers: [...style.layers, ...overlay.layers(colors)],
   };
 }
+
+// An empty image, for icons that a sprite lacks.
+const NO_IMAGE = { width: 1, height: 1, data: new Uint8Array(4) };
 
 // Of the features around a click, the one the user most likely meant:
 // the topmost of the points nearest the click, or else the topmost shape.
@@ -122,6 +127,12 @@ export default function MapView({ initialCamera, onCameraChange, overlay, onClic
     };
     map.on('click', (e) => {
       callbacks.current.onClick?.(nearestFeature(map, hits(e.point), e.point), e.lngLat);
+    });
+    // An icon name that the sprite doesn't have, as from a pipeline run
+    // that is newer than the app, leaves just the dot: MapLibre would
+    // otherwise log a warning for every such feature.
+    map.on('styleimagemissing', (e) => {
+      if (!map.hasImage(e.id)) map.addImage(e.id, NO_IMAGE);
     });
     map.on('mousemove', (e) => {
       map.getCanvas().style.cursor = hits(e.point).length > 0 ? 'pointer' : '';

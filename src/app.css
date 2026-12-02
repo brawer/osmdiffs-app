@@ -1405,3 +1405,90 @@ button.legend-card__row:hover {
   margin: 6px 0 0;
   padding-left: 18px;
 }
+
+/* ---- The edits map (#52) ---- */
+
+/* The switch between the two maps, at the top of the legend. */
+.map-switch {
+  display: flex;
+  gap: 2px;
+  margin-bottom: 14px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--paper-dim);
+}
+
+.map-switch__side {
+  flex: 1;
+  padding: 6px 8px;
+  border-radius: 7px;
+  color: var(--ink-soft);
+  font-size: 0.88rem;
+  text-align: center;
+  text-decoration: none;
+}
+
+.map-switch__side:hover {
+  color: var(--ink);
+}
+
+.map-switch__side--current {
+  background: var(--paper-raised);
+  box-shadow: 0 1px 3px var(--shadow);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.map-switch__side:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.legend-card__title--split {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.legend-card__total {
+  font-variant-numeric: tabular-nums;
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 400;
+}
+
+.legend-card__title--section {
+  margin-top: 12px;
+}
+
+.legend-card__check {
+  cursor: pointer;
+}
+
+.legend-card__check input {
+  margin: 0 2px 0 0;
+  accent-color: var(--accent);
+}
+
+.legend-card__swatch--small {
+  width: 7px;
+  height: 7px;
+  margin: 0 1.5px;
+  opacity: 0.8;
+}
+
+.swatch--ring-thin {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.2px var(--swatch);
+}
+
+.legend-card__context {
+  margin-left: 22px;
+}
+
+.legend-card__note {
+  margin: 2px 8px 0;
+  font-size: 0.8rem;
+  color: var(--ink-faint);
+}

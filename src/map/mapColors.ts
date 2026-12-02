@@ -7,11 +7,17 @@
 
 import { cssVar } from '../lib/theme.ts';
 import type { KnownRelation } from '../lib/data/conflatedTiles.ts';
+import { CLASS_KEYS, type ClassKey } from '../lib/data/editsTiles.ts';
 import { BASEMAP_FALLBACK, currentBasemapColors, type BasemapColors } from './basemapStyle.ts';
 
 export interface MapColors {
   basemap: BasemapColors;
   relation: Record<KnownRelation | 'other', string>;
+  // The edits map's dots, by edits.pmtiles' `class`.
+  editClass: Record<ClassKey, string>;
+  // The centre of a create's ring, the halo around the edits' dots, and
+  // an icon on a filled dot: white, or the land in the dark.
+  editPaper: string;
   // The connector between an AllThePlaces point and its OSM shape.
   link: string;
   // Thin ring around dots, so overlapping ones stay apart.
@@ -21,6 +27,7 @@ export interface MapColors {
   // stands out but the map still reads.
   dimmed: {
     relation: Record<KnownRelation | 'other', string>;
+    editClass: Record<ClassKey, string>;
     link: string;
   };
 }
@@ -46,12 +53,40 @@ export function fade(color: string, background: string, strength = DIMMED_STRENG
   return '#' + mixed.map((v) => v.toString(16).padStart(2, '0')).join('');
 }
 
+function fadeAll<K extends string>(colors: Record<K, string>, land: string): Record<K, string> {
+  return Object.fromEntries(Object.entries<string>(colors).map(([k, v]) => [k, fade(v, land)])) as Record<K, string>;
+}
+
 function withDimmed(colors: Omit<MapColors, 'dimmed'>): MapColors {
   const land = colors.basemap.land;
-  const relation = Object.fromEntries(
-    Object.entries(colors.relation).map(([k, v]) => [k, fade(v, land)]),
-  ) as MapColors['relation'];
-  return { ...colors, dimmed: { relation, link: fade(colors.link, land) } };
+  return {
+    ...colors,
+    dimmed: {
+      relation: fadeAll(colors.relation, land),
+      editClass: fadeAll(colors.editClass, land),
+      link: fade(colors.link, land),
+    },
+  };
+}
+
+// Light-theme fallbacks of the edits' class colours, for tests.
+const CLASS_FALLBACK: Record<ClassKey, string> = {
+  food: '#e8710a',
+  shopping: '#1a73e8',
+  lodging: '#d01884',
+  health: '#d93025',
+  leisure: '#12a4af',
+  services: '#7b61c9',
+  infrastructure: '#78868f',
+  tree: '#188038',
+  other: '#9aa0a6',
+};
+
+function editClassColors(get: (name: `--${string}`, fallback: string) => string): Record<ClassKey, string> {
+  return Object.fromEntries(CLASS_KEYS.map((k) => [k, get(`--class-${k}`, CLASS_FALLBACK[k])])) as Record<
+    ClassKey,
+    string
+  >;
 }
 
 // Light-theme fallbacks, for when theme.css hasn't been applied (tests).
@@ -75,6 +110,8 @@ export function currentMapColors(): MapColors {
       deletion_candidate: get('--rel-deletion', FALLBACK.deletion),
       other: get('--rel-other', FALLBACK.other),
     },
+    editClass: editClassColors(get),
+    editPaper: get('--edit-paper', '#ffffff'),
     link: get('--ink-faint', FALLBACK.other),
     halo: basemap.land,
   });
@@ -90,6 +127,8 @@ export function fallbackMapColors(): MapColors {
       deletion_candidate: FALLBACK.deletion,
       other: FALLBACK.other,
     },
+    editClass: editClassColors((_name, fallback) => fallback),
+    editPaper: '#ffffff',
     link: FALLBACK.other,
     halo: BASEMAP_FALLBACK.land,
   });

@@ -18,7 +18,13 @@ const FIRST_LOAD_RETRY_MS = 60 * 1000;
 
 // Resource names the app knows about. Others are kept, too, so that a
 // later version can use them without touching this module.
-export type ResourceName = 'conflated' | 'conflated-tiles' | 'edits-tiles' | 'spider-stats' | 'bom';
+export type ResourceName =
+  | 'conflated'
+  | 'conflated-tiles'
+  | 'edits-tiles'
+  | 'edits-by-key'
+  | 'spider-stats'
+  | 'bom';
 
 export interface Resource {
   name: string;

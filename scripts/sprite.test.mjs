@@ -1,7 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Sascha Brawer <sascha@brawer.ch>
 // SPDX-License-Identifier: MIT
 
+import { readFileSync } from 'node:fs';
+import { VectorTile } from '@mapbox/vector-tile';
 import { decode } from 'fast-png';
+import { PbfReader } from 'pbf';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { buildSprite, ICON_SIZE, initRenderer, readIcons, SDF_BUFFER, toSdf } from './sprite.mjs';
 
@@ -80,4 +83,22 @@ describe('buildSprite', () => {
       expect(max).toBeGreaterThan(0.8 * 255);
     });
   }
+});
+
+describe('the sprite and edits.pmtiles', () => {
+  // One edit of every icon in the z2 tiles of the 2026-11-23 planet's
+  // edits.pmtiles, drawn into one tile (src/lib/data/testdata/).
+  const tile = new VectorTile(
+    new PbfReader(readFileSync(new URL('../src/lib/data/testdata/edits-icons.mvt', import.meta.url))),
+  );
+  const layer = tile.layers.edits;
+  const used = new Set();
+  for (let i = 0; i < layer.length; i++) used.add(layer.feature(i).properties.icon);
+  used.delete('');
+
+  it('has an image for every icon in use', () => {
+    expect(used.size).toBeGreaterThan(100);
+    const ids = new Set(readIcons().map((icon) => icon.id));
+    expect([...used].filter((icon) => !ids.has(icon))).toEqual([]);
+  });
 });

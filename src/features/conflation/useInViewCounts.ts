@@ -42,17 +42,23 @@ export function countRendered(map: maplibregl.Map): Record<string, number> {
   return counts;
 }
 
-export function useInViewCounts(map: maplibregl.Map | null): Record<string, number> {
+// Counts with `count` (by default, the matches map's places by relation)
+// whenever the map has finished drawing. `count` should be a function
+// defined once, outside a component.
+export function useInViewCounts(
+  map: maplibregl.Map | null,
+  count: (map: maplibregl.Map) => Record<string, number> = countRendered,
+): Record<string, number> {
   const [counts, setCounts] = useState<Record<string, number>>({});
   useEffect(() => {
     if (!map) return;
     // 'idle' fires once the map has finished drawing after a move or a
     // style change, which is when the count can change.
-    const update = () => setCounts(countRendered(map));
+    const update = () => setCounts(count(map));
     map.on('idle', update);
     return () => {
       map.off('idle', update);
     };
-  }, [map]);
+  }, [map, count]);
   return counts;
 }

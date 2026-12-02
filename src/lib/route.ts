@@ -14,6 +14,13 @@
 //   /spiders/denner_ch/14/47.37/8.54    any view, plus a camera
 //   ...?sel=way/608979139               any of the above, plus a selection
 //   ...?sel=atp/denner_ch/47.37011/8.54012
+//   /edits                              the map of suggested edits
+//   /edits/12/47.37/8.54                the same, plus a camera
+//
+// The app has two maps: the matches between AllThePlaces and
+// OpenStreetMap (conflated.pmtiles), which is the default, and the
+// suggested edits (edits.pmtiles), whose paths start with /edits. Which
+// map is shown is independent of the camera, so switching keeps it.
 //
 // Path-based like osmviews-app's /<zoom>/<lat>/<lng>, not a #-fragment.
 // Deep links rely on the CDN's 404 -> index.html fallback
@@ -44,7 +51,17 @@ export type Selection =
   | { kind: 'osm'; type: OsmType; id: number }
   | { kind: 'atp'; spider: string; lat: number; lng: number };
 
+// Which of the two maps is shown. A route without one shows the matches.
+export type MapKind = 'matches' | 'edits';
+
+// The views the edits map has. The others are pages over the matches map.
+export function isEditsView(view: View): boolean {
+  return view.kind === 'map';
+}
+
 export interface Route {
+  // Undefined for the matches map, so that its routes stay as they were.
+  map?: MapKind;
   view: View;
   camera?: Camera;
   selection?: Selection;
@@ -102,18 +119,28 @@ export function selectionToString(selection: Selection): string {
     : `atp/${selection.spider}/${round(selection.lat, 7)}/${round(selection.lng, 7)}`;
 }
 
+const EDITS_PREFIX = /^\/edits(?=\/|$)/;
+
 // Parses a URL's path and query into a Route. A path the app doesn't know
 // opens the plain map, rather than an error page.
 export function parseRoute(pathname: string, search = ''): Route {
+  const edits = EDITS_PREFIX.test(pathname);
+  const path = edits ? pathname.replace(EDITS_PREFIX, '') : pathname;
   let route: Route = { view: { kind: 'map' } };
   for (const [pattern, toView] of VIEW_PATTERNS) {
-    const m = pathname.match(pattern);
+    const m = path.match(pattern);
     if (!m) continue;
     // The camera's three groups are always the last three.
     const camera = parseCamera(m.at(-3), m.at(-2), m.at(-1));
     route = { view: toView(m) };
     if (camera) route.camera = camera;
     break;
+  }
+  if (edits) {
+    // A page the edits map doesn't have opens the edits map itself.
+    if (!isEditsView(route.view)) route.view = { kind: 'map' };
+    // Neither kind of selection so far is an item of the edits map.
+    return { map: 'edits', ...route };
   }
   const selection = parseSelection(new URLSearchParams(search).get('sel'));
   if (selection) route.selection = selection;
@@ -136,7 +163,7 @@ function viewToPath(view: View): string {
 }
 
 export function routeToUrl(route: Route): string {
-  let path = viewToPath(route.view);
+  let path = (route.map === 'edits' ? '/edits' : '') + viewToPath(route.view);
   if (route.camera) {
     const { zoom, lat, lng } = route.camera;
     path += `/${round(zoom, 2)}/${round(lat, 5)}/${round(lng, 5)}`;
@@ -144,6 +171,16 @@ export function routeToUrl(route: Route): string {
   if (path === '') path = '/';
   // Not URLSearchParams.toString(), which would escape the slashes.
   return route.selection ? `${path}?sel=${selectionToString(route.selection)}` : path;
+}
+
+// The route that shows `map` instead of the current one: the same view,
+// if that map has it, and the same camera. The selection is dropped,
+// since an edit and a matched place are different items.
+export function switchMap(route: Route, map: MapKind): Route {
+  const view: View = map === 'edits' && !isEditsView(route.view) ? { kind: 'map' } : route.view;
+  const next: Route = map === 'edits' ? { map, view } : { view };
+  if (route.camera) next.camera = route.camera;
+  return next;
 }
 
 function round(n: number, digits: number): number {

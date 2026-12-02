@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from 'vitest';
-import { parseRoute, parseSelection, routeToUrl, type Route } from './route.ts';
+import { parseRoute, parseSelection, routeToUrl, switchMap, type Route } from './route.ts';
 
 describe('parseRoute', () => {
   it('opens the plain map at /', () => {
@@ -119,5 +119,46 @@ describe('routeToUrl', () => {
       const url = new URL(routeToUrl(route), 'https://osmdiffs.brawer.ch');
       expect(parseRoute(url.pathname, url.search)).toEqual(route);
     }
+  });
+});
+
+describe('the edits map', () => {
+  it('reads /edits, with and without a camera', () => {
+    expect(parseRoute('/edits')).toEqual({ map: 'edits', view: { kind: 'map' } });
+    expect(parseRoute('/edits/')).toEqual({ map: 'edits', view: { kind: 'map' } });
+    expect(parseRoute('/edits/12/47.37/8.54')).toEqual({
+      map: 'edits',
+      view: { kind: 'map' },
+      camera: { zoom: 12, lat: 47.37, lng: 8.54 },
+    });
+  });
+
+  it('is not confused with a path that merely starts with "edits"', () => {
+    expect(parseRoute('/editsx')).toEqual({ view: { kind: 'map' } });
+  });
+
+  it('opens the edits map for a page that only the matches map has', () => {
+    expect(parseRoute('/edits/sources')).toEqual({ map: 'edits', view: { kind: 'map' } });
+  });
+
+  it('ignores a selection of the matches map', () => {
+    expect(parseRoute('/edits', '?sel=way/608979139')).toEqual({ map: 'edits', view: { kind: 'map' } });
+  });
+
+  it('writes /edits', () => {
+    expect(routeToUrl({ map: 'edits', view: { kind: 'map' } })).toBe('/edits');
+    expect(routeToUrl({ map: 'edits', view: { kind: 'map' }, camera: { zoom: 12, lat: 47.37, lng: 8.54 } })).toBe(
+      '/edits/12/47.37/8.54',
+    );
+    expect(routeToUrl({ map: 'matches', view: { kind: 'map' } })).toBe('/');
+  });
+
+  it('switches maps, keeping the camera and dropping the selection', () => {
+    const camera = { zoom: 12, lat: 47.37, lng: 8.54 };
+    const matches: Route = { view: { kind: 'map' }, camera, selection: { kind: 'osm', type: 'way', id: 1 } };
+    expect(switchMap(matches, 'edits')).toEqual({ map: 'edits', view: { kind: 'map' }, camera });
+    expect(switchMap({ map: 'edits', view: { kind: 'map' }, camera }, 'matches')).toEqual({ view: { kind: 'map' }, camera });
+    // The edits map has no Sources page.
+    expect(switchMap({ view: { kind: 'sources' } }, 'edits')).toEqual({ map: 'edits', view: { kind: 'map' } });
   });
 });
