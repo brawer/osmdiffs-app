@@ -14,10 +14,12 @@ interface LinkProps {
   to: (current: Route) => Route;
   className?: string;
   onNavigate?: () => void;
+  // Marks the link as the page that is open now.
+  ariaCurrent?: boolean;
   children: ReactNode;
 }
 
-export default function Link({ to, className, onNavigate, children }: LinkProps) {
+export default function Link({ to, className, onNavigate, ariaCurrent, children }: LinkProps) {
   const onClick = (e: MouseEvent<HTMLAnchorElement>) => {
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
@@ -25,7 +27,12 @@ export default function Link({ to, className, onNavigate, children }: LinkProps)
     onNavigate?.();
   };
   return (
-    <a href={routeToUrl(to(getRoute()))} className={className} onClick={onClick}>
+    <a
+      href={routeToUrl(to(getRoute()))}
+      className={className}
+      onClick={onClick}
+      aria-current={ariaCurrent ? 'page' : undefined}
+    >
       {children}
     </a>
   );

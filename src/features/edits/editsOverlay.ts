@@ -1,0 +1,215 @@
+// SPDX-FileCopyrightText: 2026 Sascha Brawer <sascha@brawer.ch>
+// SPDX-License-Identifier: MIT
+
+// Draws edits.pmtiles (osmdiffs-app#52, #53): one dot per suggested edit,
+// coloured by the kind of place (`class`). A modify is a filled dot with
+// a halo, a create a ring around a paper-coloured centre. Dots grow with
+// zoom, and the more important edits a little more; street furniture
+// (`infrastructure`) is a little smaller, so that it recedes.
+//
+// From ICON_MIN_ZOOM on, the dots are large enough to carry the edit's
+// icon from the Maki/Temaki sprite (scripts/sprite.mjs): paper-coloured on
+// a filled dot, in the class colour inside a ring. Icons don't overlap:
+// where two collide, MapLibre keeps the more important edit's, and the
+// other dot stays, without an icon.
+//
+// From z13 on, a dashed line runs from where AllThePlaces put a place to
+// its edit, where the two are 5 m or more apart. Beneath the edits, and
+// only when asked for, the `context` layer shows the AllThePlaces places
+// that led to no edit, as small faint dots (matched) and rings (not in
+// OpenStreetMap).
+
+import type { ExpressionSpecification, FilterSpecification, LayerSpecification } from 'maplibre-gl';
+import {
+  CONTEXT_LAYER,
+  CONTEXT_MIN_ZOOM,
+  DETAIL_ZOOM,
+  EDIT_CLASSES,
+  EDITS_LAYER,
+  type ClassKey,
+} from '../../lib/data/editsTiles.ts';
+import type { MapColors } from '../../map/mapColors.ts';
+import type { Overlay } from '../../map/overlay.ts';
+
+export const SOURCE_ID = 'edits';
+export const SPRITE_ID = 'edits';
+
+// The zoom from which dots carry icons.
+export const ICON_MIN_ZOOM = 13;
+
+export const DOT_LAYER_ID = 'edits-dot';
+export const ICON_LAYER_ID = 'edits-icon';
+export const LINK_LAYER_ID = 'edits-link';
+export const CONTEXT_LAYER_IDS = ['context-matched', 'context-unmatched'];
+export const INTERACTIVE_LAYER_IDS = [DOT_LAYER_ID, ICON_LAYER_ID];
+
+export interface EditsOptions {
+  // The `pmtiles://` URL of the archive.
+  sourceUrl: string;
+  // Where the app serves the sprite, without .json or .png.
+  spriteUrl: string;
+  // Classes the legend has switched off.
+  hidden: ReadonlySet<ClassKey>;
+  // Whether to draw the places from AllThePlaces that led to no edit.
+  showContext: boolean;
+}
+
+// The dot's colour for its `class`.
+export function classColor(colors: Record<ClassKey, string>): ExpressionSpecification {
+  return [
+    'match',
+    ['get', 'class'],
+    ...EDIT_CLASSES.flatMap((c) => [c, colors[c]]),
+    colors.other,
+  ] as unknown as ExpressionSpecification;
+}
+
+const isCreate: ExpressionSpecification = ['==', ['get', 'action'], 'create'];
+const isPoint: ExpressionSpecification = ['==', ['geometry-type'], 'Point'];
+const isLink: ExpressionSpecification = ['==', ['get', 'part'], 'link'];
+const importance: ExpressionSpecification = ['to-number', ['get', 'importance'], 0];
+
+// Leaves out the classes the legend has switched off; "other" is any
+// class the app has no colour for.
+export function classFilter(hidden: ReadonlySet<ClassKey>): ExpressionSpecification {
+  const known = EDIT_CLASSES.filter((c) => hidden.has(c));
+  const conditions: ExpressionSpecification[] = [];
+  if (known.length > 0) conditions.push(['!', ['in', ['get', 'class'], ['literal', known]]]);
+  if (hidden.has('other')) conditions.push(['in', ['get', 'class'], ['literal', [...EDIT_CLASSES]]]);
+  return ['all', true, ...conditions] as ExpressionSpecification;
+}
+
+// A dot's radius by zoom: [zoom, radius at importance 0, extra at 1].
+// The jump to ICON_MIN_ZOOM makes room for an icon inside.
+export const DOT_RADIUS_STOPS = [
+  [0, 1.2, 1.3],
+  [6, 1.8, 1.5],
+  [10, 2.6, 1.6],
+  [ICON_MIN_ZOOM - 1, 3.2, 1.6],
+  [ICON_MIN_ZOOM, 6.5, 0.5],
+  [16, 9, 0.5],
+] as const;
+
+// Street furniture recedes.
+const INFRASTRUCTURE_SCALE = 0.8;
+
+function dotRadius(): ExpressionSpecification {
+  const scale: ExpressionSpecification = ['match', ['get', 'class'], 'infrastructure', INFRASTRUCTURE_SCALE, 1];
+  return [
+    'interpolate',
+    ['linear'],
+    ['zoom'],
+    ...DOT_RADIUS_STOPS.flatMap(([zoom, base, extra]) => [
+      zoom,
+      ['*', scale, ['+', base, ['*', extra, importance]]] as ExpressionSpecification,
+    ]),
+  ] as ExpressionSpecification;
+}
+
+// A Maki icon is 15 px at icon-size 1. It fits inside the dot.
+const ICON_SIZE_STOPS = [
+  [ICON_MIN_ZOOM, 0.6],
+  [16, 0.8],
+] as const;
+
+export function editsOverlay(options: EditsOptions): Overlay {
+  const show = classFilter(options.hidden);
+  const context = options.showContext ? 'visible' : 'none';
+  return {
+    sources: { [SOURCE_ID]: { type: 'vector', url: options.sourceUrl } },
+    sprites: [{ id: SPRITE_ID, url: options.spriteUrl }],
+    interactiveLayerIds: options.showContext ? [...INTERACTIVE_LAYER_IDS, ...CONTEXT_LAYER_IDS] : INTERACTIVE_LAYER_IDS,
+    layers: (colors: MapColors): LayerSpecification[] => {
+      const color = classColor(colors.editClass);
+      const paper = colors.editPaper;
+      const base = { source: SOURCE_ID, 'source-layer': EDITS_LAYER } as const;
+      const contextRadius: ExpressionSpecification = [
+        'interpolate',
+        ['linear'],
+        ['zoom'],
+        CONTEXT_MIN_ZOOM,
+        1.6,
+        DETAIL_ZOOM,
+        2.5,
+        16,
+        3.5,
+      ];
+      return [
+        {
+          id: CONTEXT_LAYER_IDS[0]!,
+          type: 'circle',
+          source: SOURCE_ID,
+          'source-layer': CONTEXT_LAYER,
+          minzoom: CONTEXT_MIN_ZOOM,
+          layout: { visibility: context },
+          filter: ['all', show, ['==', ['get', 'kind'], 'matched']] as FilterSpecification,
+          paint: { 'circle-color': color, 'circle-opacity': 0.6, 'circle-radius': contextRadius },
+        },
+        {
+          id: CONTEXT_LAYER_IDS[1]!,
+          type: 'circle',
+          source: SOURCE_ID,
+          'source-layer': CONTEXT_LAYER,
+          minzoom: CONTEXT_MIN_ZOOM,
+          layout: { visibility: context },
+          filter: ['all', show, ['==', ['get', 'kind'], 'unmatched']] as FilterSpecification,
+          paint: {
+            'circle-color': 'rgba(0, 0, 0, 0)',
+            'circle-radius': contextRadius,
+            'circle-stroke-color': color,
+            'circle-stroke-width': 1,
+            'circle-stroke-opacity': 0.8,
+          },
+        },
+        {
+          ...base,
+          id: LINK_LAYER_ID,
+          type: 'line',
+          minzoom: DETAIL_ZOOM,
+          filter: ['all', show, isLink] as FilterSpecification,
+          layout: { 'line-cap': 'round' },
+          paint: { 'line-color': colors.link, 'line-width': 1.2, 'line-dasharray': [2, 2] },
+        },
+        {
+          ...base,
+          id: DOT_LAYER_ID,
+          type: 'circle',
+          filter: ['all', show, isPoint, ['!', ['has', 'part']]] as FilterSpecification,
+          // The more important edits on top.
+          layout: { 'circle-sort-key': importance },
+          paint: {
+            'circle-color': ['case', isCreate, paper, color],
+            'circle-radius': dotRadius(),
+            'circle-stroke-color': ['case', isCreate, color, paper],
+            'circle-stroke-width': [
+              'interpolate',
+              ['linear'],
+              ['zoom'],
+              0,
+              ['case', isCreate, 0.8, 0.5],
+              ICON_MIN_ZOOM,
+              ['case', isCreate, 2, 1.2],
+            ],
+          },
+        },
+        {
+          ...base,
+          id: ICON_LAYER_ID,
+          type: 'symbol',
+          minzoom: ICON_MIN_ZOOM,
+          filter: ['all', show, isPoint, ['!', ['has', 'part']], ['has', 'icon'], ['!=', ['get', 'icon'], '']] as FilterSpecification,
+          layout: {
+            'icon-image': ['concat', `${SPRITE_ID}:`, ['get', 'icon']],
+            'icon-size': ['interpolate', ['linear'], ['zoom'], ...ICON_SIZE_STOPS.flat()],
+            'icon-allow-overlap': false,
+            'icon-padding': 1,
+            // MapLibre places the lowest key first, so the most important
+            // edit's icon wins a collision.
+            'symbol-sort-key': ['-', 0, importance],
+          },
+          paint: { 'icon-color': ['case', isCreate, color, paper] },
+        },
+      ];
+    },
+  };
+}

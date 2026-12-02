@@ -37,6 +37,23 @@
   --rel-deletion: #c1523a;
   --rel-other: #6a6454;
 
+  /* The suggested edits on the edits map, coloured by the broad kind of
+     place they are (edits.pmtiles' `class`), as consumer maps such as
+     Google's and Apple's do (osmdiffs-app#52): food orange, shopping blue,
+     and street furniture a muted grey that recedes. A modify is a filled
+     dot, a create a ring around --edit-paper, which is also the halo
+     around the dots and the colour of an icon on a filled dot. */
+  --class-food: #e8710a;
+  --class-shopping: #1a73e8;
+  --class-lodging: #d01884;
+  --class-health: #d93025;
+  --class-leisure: #12a4af;
+  --class-services: #7b61c9;
+  --class-infrastructure: #78868f;
+  --class-tree: #188038;
+  --class-other: #9aa0a6;
+  --edit-paper: #ffffff;
+
   /* The basemap is only background, painted in faint paper tones so that
      the data on top of it is the one saturated thing on screen. */
   --map-land: #f4f2ec;
@@ -69,6 +86,19 @@
     --rel-located-in: #e2823f;
     --rel-deletion: #d5636b;
     --rel-other: #a0947d;
+
+    /* The same hues, a step lighter, so they keep their contrast on the
+       dark basemap; the paper is the land, rather than white. */
+    --class-food: #f29a4a;
+    --class-shopping: #5e9cf0;
+    --class-lodging: #e45aa5;
+    --class-health: #ec6d63;
+    --class-leisure: #45c1ca;
+    --class-services: #a08ae0;
+    --class-infrastructure: #9aa6ad;
+    --class-tree: #4caf6a;
+    --class-other: #b0b5ba;
+    --edit-paper: #221d18;
 
     --map-land: #221d18;
     --map-water: #1a2226;

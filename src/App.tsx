@@ -12,7 +12,11 @@ import FeatureDetail from './features/conflation/FeatureDetail.tsx';
 import LegendCard from './features/conflation/LegendCard.tsx';
 import { cameraCorrection } from './features/conflation/cameraCorrection.ts';
 import { openConflatedTiles, useConflatedDetail } from './features/conflation/useConflatedDetail.ts';
-import { useInViewCounts } from './features/conflation/useInViewCounts.ts';
+import { countRendered, useInViewCounts } from './features/conflation/useInViewCounts.ts';
+import EditsLegend from './features/edits/EditsLegend.tsx';
+import { countEdits } from './features/edits/countEdits.ts';
+import { editsOverlay } from './features/edits/editsOverlay.ts';
+import MapSwitch from './components/MapSwitch.tsx';
 import { useOsmElement } from './features/conflation/useOsmElement.ts';
 import DataAge from './features/sources/DataAge.tsx';
 import SourcesPage from './features/sources/SourcesPage.tsx';
@@ -31,11 +35,27 @@ import {
 } from './lib/data/conflatedTiles.ts';
 import { bboxBounds, type Bbox } from './lib/data/bbox.ts';
 import { getResource, watchDatapackage, type DataPackage } from './lib/data/datapackage.ts';
+import { EditsTiles, type ClassKey } from './lib/data/editsTiles.ts';
 import { selectionToString, type Camera, type Route, type Selection } from './lib/route.ts';
 import { getRoute, navigate, useRoute } from './lib/useRoute.ts';
 import { useWideScreen } from './lib/useWideScreen.ts';
 import MapView from './map/MapView.tsx';
 import { setPaddingInPlace, type Padding } from './map/padding.ts';
+import { addArchive } from './map/pmtiles.ts';
+
+// Opens edits.pmtiles and makes it available to MapLibre as `pmtiles://`.
+function openEditsTiles(url: string): EditsTiles {
+  const tiles = new EditsTiles(url);
+  addArchive(tiles.archive);
+  return tiles;
+}
+
+// Toggles one member of a set, for the legends' rows.
+function toggled<T>(previous: ReadonlySet<T>, item: T): Set<T> {
+  const next = new Set(previous);
+  if (!next.delete(item)) next.add(item);
+  return next;
+}
 
 // The side panel's width on wide screens; keep in sync with --panel-width
 // in app.css.
@@ -97,6 +117,8 @@ export default function App() {
   const [newVersion, setNewVersion] = useState(false);
   const [map, setMap] = useState<maplibregl.Map | null>(null);
   const [hidden, setHidden] = useState<ReadonlySet<KnownRelation>>(new Set());
+  const [hiddenClasses, setHiddenClasses] = useState<ReadonlySet<ClassKey>>(new Set());
+  const [showContext, setShowContext] = useState(false);
   const [clicked, setClicked] = useState<Clicked | null>(null);
   const wide = useWideScreen();
   const [collapsedWide, setCollapsed] = useState(false);
@@ -117,6 +139,12 @@ export default function App() {
 
   const tilesUrl = datapackage ? getResource(datapackage, 'conflated-tiles')?.url : undefined;
   const tiles = useMemo(() => (tilesUrl ? openConflatedTiles(tilesUrl) : null), [tilesUrl]);
+  const editsUrl = datapackage ? getResource(datapackage, 'edits-tiles')?.url : undefined;
+  const editsTiles = useMemo(() => (editsUrl ? openEditsTiles(editsUrl) : null), [editsUrl]);
+  // Which map is shown. The edits map needs edits.pmtiles, which older
+  // releases don't have; until the release is known, it may.
+  const editsAvailable = datapackage === null || editsUrl !== undefined;
+  const onEdits = route.map === 'edits';
 
   const selection = route.selection;
   const selectionKey = selection ? selectionToString(selection) : '';
@@ -131,7 +159,7 @@ export default function App() {
   );
   const detail = useConflatedDetail(tiles, map, selection, click?.position, onExact);
   const osmElement = useOsmElement(selection);
-  const counts = useInViewCounts(map);
+  const counts = useInViewCounts(map, onEdits ? countEdits : countRendered);
 
   const firstRecord = detail.status === 'ready' ? detail.records[0] : undefined;
 
@@ -247,7 +275,7 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [map, selLng, selLat, resting, wide, collapsed]);
 
-  const overlay = useMemo(
+  const conflation = useMemo(
     () =>
       tiles
         ? conflationOverlay({
@@ -266,6 +294,19 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [tiles, hidden, selectionKey, selLng, selLat, selRelation, selFidsKey, selImportance, spider, correctionKey],
   );
+  const edits = useMemo(
+    () =>
+      editsTiles
+        ? editsOverlay({
+            sourceUrl: editsTiles.sourceUrl,
+            spriteUrl: `${window.location.origin}/sprites/edits`,
+            hidden: hiddenClasses,
+            showContext,
+          })
+        : null,
+    [editsTiles, hiddenClasses, showContext],
+  );
+  const overlay = onEdits ? edits : conflation;
 
   const onCameraChange = useCallback((camera: Camera) => {
     navigate({ ...getRoute(), camera }, { replace: true });
@@ -277,6 +318,8 @@ export default function App() {
         select(undefined);
         return;
       }
+      // The edits map's detail panel comes with osmdiffs-app#52's next step.
+      if (getRoute().map === 'edits') return;
       // A spider's cell stands for many places: zoom in until its places
       // part, which at three zooms deeper fill about the screen.
       if (feature.sourceLayer === SPIDER_CELLS_LAYER) {
@@ -305,13 +348,8 @@ export default function App() {
     [map],
   );
 
-  const toggleRelation = useCallback((relation: KnownRelation) => {
-    setHidden((previous) => {
-      const next = new Set(previous);
-      if (!next.delete(relation)) next.add(relation);
-      return next;
-    });
-  }, []);
+  const toggleRelation = useCallback((relation: KnownRelation) => setHidden((h) => toggled(h, relation)), []);
+  const toggleClass = useCallback((key: ClassKey) => setHiddenClasses((h) => toggled(h, key)), []);
 
   // Escape closes the drawer, or else the panel.
   useEffect(() => {
@@ -361,7 +399,20 @@ export default function App() {
           />
         ) : view.kind === 'map' ? (
           <>
-            <LegendCard counts={tiles ? counts : undefined} hidden={hidden} onToggle={toggleRelation} />
+            {editsAvailable && <MapSwitch current={onEdits ? 'edits' : 'matches'} />}
+            {!onEdits ? (
+              <LegendCard counts={tiles ? counts : undefined} hidden={hidden} onToggle={toggleRelation} />
+            ) : editsAvailable ? (
+              <EditsLegend
+                counts={editsTiles ? counts : undefined}
+                hidden={hiddenClasses}
+                onToggle={toggleClass}
+                showContext={showContext}
+                onToggleContext={() => setShowContext((s) => !s)}
+              />
+            ) : (
+              <p className="detail__status">This week’s data has no map of suggested edits.</p>
+            )}
             <DataAge bom={bom} buildVersion={datapackage?.version} />
           </>
         ) : view.kind === 'sources' ? (

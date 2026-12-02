@@ -5,8 +5,7 @@
 // only a few facts, so the full record is looked up in the detail tiles
 // around it. At z13 and above, the map has those tiles loaded already.
 
-import * as maplibregl from 'maplibre-gl';
-import { Protocol } from 'pmtiles';
+import type * as maplibregl from 'maplibre-gl';
 import { useEffect, useRef, useState } from 'react';
 import type { Position } from 'geojson';
 import {
@@ -22,18 +21,13 @@ import {
   type TileFeature,
 } from '../../lib/data/conflatedTiles.ts';
 import { selectionToString, type Selection } from '../../lib/route.ts';
+import { addArchive } from '../../map/pmtiles.ts';
 import { INTERACTIVE_LAYER_IDS, SOURCE_ID } from './conflationOverlay.ts';
-
-let protocol: Protocol | null = null;
 
 // Opens an archive and makes it available to MapLibre as `pmtiles://`.
 export function openConflatedTiles(url: string): ConflatedTiles {
-  if (!protocol) {
-    protocol = new Protocol();
-    maplibregl.addProtocol('pmtiles', protocol.tile);
-  }
   const tiles = new ConflatedTiles(url);
-  protocol.add(tiles.archive);
+  addArchive(tiles.archive);
   return tiles;
 }
 
