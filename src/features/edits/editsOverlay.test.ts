@@ -39,11 +39,16 @@ describe('editsOverlay', () => {
     expect(icons?.type === 'symbol' && icons.layout?.['icon-image']).toEqual(['concat', 'edits:', ['get', 'icon']]);
   });
 
-  it('only lets the context be clicked while it is shown', () => {
-    expect(editsOverlay(options).interactiveLayerIds).toEqual(INTERACTIVE_LAYER_IDS);
-    expect(editsOverlay({ ...options, showContext: true }).interactiveLayerIds.length).toBeGreaterThan(
-      INTERACTIVE_LAYER_IDS.length,
-    );
+  it('lets the edits be clicked', () => {
+    expect(editsOverlay({ ...options, showContext: true }).interactiveLayerIds).toEqual(INTERACTIVE_LAYER_IDS);
+  });
+
+  it('draws a selected edit, with a line from where AllThePlaces put it', () => {
+    const selected = { position: [8.54, 47.37], atpPosition: [8.541, 47.371], action: 'create', class: 'food', icon: 'maki-cafe' };
+    const overlay = editsOverlay({ ...options, selected });
+    expect(validateStyleMin(fullStyle(overlay))).toEqual([]);
+    const data = (overlay.sources['edit-selection'] as { data: GeoJSON.FeatureCollection }).data;
+    expect(data.features.map((f) => f.geometry.type)).toEqual(['LineString', 'Point', 'Point']);
   });
 });
 

@@ -362,7 +362,7 @@ export function findRecords(features: TileFeature[], selection: Selection): Conf
         if (typeof p.fid === 'number') fids.add(p.fid);
       }
     }
-  } else {
+  } else if (selection.kind === 'atp') {
     let best: { fid: number; distance: number } | undefined;
     const target: Position = [selection.lng, selection.lat];
     for (const f of features) {

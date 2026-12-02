@@ -3,7 +3,7 @@
 
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { CLASS_KEYS, classKey, decodeTile, EDITS_LAYER, iconOf } from './editsTiles.ts';
+import { CLASS_KEYS, classKey, decodeTile, EDITS_LAYER, findEdit, iconOf, parseEdit } from './editsTiles.ts';
 
 // One edit of every icon in the z2 tiles of the 2026-11-23 planet's
 // edits.pmtiles, with its overview properties, drawn into one z0 tile.
@@ -41,5 +41,87 @@ describe('iconOf', () => {
     expect(iconOf({ icon: '' })).toBeUndefined();
     expect(iconOf({})).toBeUndefined();
     expect(iconOf({ icon: 'maki-cafe' })).toBe('maki-cafe');
+  });
+});
+
+describe('parseEdit and findEdit', () => {
+  const props = {
+    id: '80285b256d962caf',
+    action: 'modify',
+    class: 'services',
+    icon: 'maki-car-rental',
+    importance: 0.96,
+    topics: 'contact;wikidata',
+    'osm:type': 'node',
+    'osm:id': 12417377393,
+    'osm:version': 1,
+    changes:
+      '[{"key":"brand:wikidata","new":"Q791136","old":null,"reason":"missing_in_osm"},{"key":"opening_hours","new":"Mo-Fr 08:00-18:00","old":"Mo-Fr 08:00-18:00","reason":"needs_review","atp":"Mo-Fr 07:30-18:00"}]',
+    sources:
+      '[{"atp_ref":"zr9","distance_m":7.4,"fetched":"2026-11-21","relation":"same","rule":"brand_name","source_url":"https://www.avis.com/zr9","spider":"avis"}]',
+    warnings: 'sources_disagree:phone',
+  };
+  const point = (p: Record<string, string | number>, at: [number, number]) => ({
+    layer: 'edits',
+    properties: p,
+    geometry: () => ({ type: 'Point' as const, coordinates: at }),
+  });
+
+  it('reads every property of a detail point', () => {
+    expect(parseEdit(props, [8.54, 47.37])).toEqual({
+      id: '80285b256d962caf',
+      action: 'modify',
+      topics: ['contact', 'wikidata'],
+      class: 'services',
+      icon: 'maki-car-rental',
+      importance: 0.96,
+      position: [8.54, 47.37],
+      osm: { type: 'node', id: 12417377393, version: 1 },
+      changes: [
+        { key: 'brand:wikidata', old: null, new: 'Q791136', reason: 'missing_in_osm' },
+        { key: 'opening_hours', old: 'Mo-Fr 08:00-18:00', new: 'Mo-Fr 08:00-18:00', reason: 'needs_review', atp: 'Mo-Fr 07:30-18:00' },
+      ],
+      warnings: ['sources_disagree:phone'],
+      sources: [
+        {
+          spider: 'avis',
+          fetched: '2026-11-21',
+          relation: 'same',
+          atpRef: 'zr9',
+          sourceUrl: 'https://www.avis.com/zr9',
+          rule: 'brand_name',
+          distanceM: 7.4,
+        },
+      ],
+    });
+  });
+
+  it('survives broken JSON', () => {
+    expect(parseEdit({ id: 'x', changes: '[{', sources: 'null' }, [0, 0])).toMatchObject({ changes: [], sources: [] });
+  });
+
+  it('finds an edit by id, with where AllThePlaces put it', () => {
+    const features = [
+      point({ ...props, id: 'other' }, [8.5401, 47.3701]),
+      point(props, [8.54, 47.37]),
+      {
+        layer: 'edits',
+        properties: { id: props.id, action: 'modify', part: 'link' },
+        geometry: () => ({ type: 'LineString' as const, coordinates: [[8.5402, 47.3702], [8.54, 47.37]] }),
+      },
+    ];
+    const found = findEdit(features, [8.5401, 47.3701], { id: props.id });
+    expect(found?.id).toBe(props.id);
+    expect(found?.atpPosition).toEqual([8.5402, 47.3702]);
+    expect(findEdit(features, [8.54, 47.37], { id: 'gone' })).toBeUndefined();
+  });
+
+  it('finds the nearest edit that agrees with a clicked overview point', () => {
+    const features = [
+      point({ ...props, id: 'near', class: 'food' }, [8.5400, 47.3700]),
+      point({ ...props, id: 'far' }, [8.5410, 47.3710]),
+    ];
+    expect(findEdit(features, [8.54, 47.37], { hint: { class: 'services' } })?.id).toBe('far');
+    expect(findEdit(features, [8.54, 47.37])?.id).toBe('near');
   });
 });

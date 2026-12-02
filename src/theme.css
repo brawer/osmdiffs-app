@@ -54,6 +54,16 @@
   --class-other: #9aa0a6;
   --edit-paper: #ffffff;
 
+  /* The states of a tag in the edit panel (osmdiffs-app#52): added,
+     changed, removed, for a person to decide, and already done. The
+     panel tints with --tint of each. */
+  --add: #2f7a4a;
+  --change: #9a5a12;
+  --remove: #b5432f;
+  --review: #5d4fa8;
+  --done: #6a6454;
+  --tint: 12%;
+
   /* The basemap is only background, painted in faint paper tones so that
      the data on top of it is the one saturated thing on screen. */
   --map-land: #f4f2ec;
@@ -99,6 +109,13 @@
     --class-tree: #4caf6a;
     --class-other: #b0b5ba;
     --edit-paper: #221d18;
+
+    --add: #86c99c;
+    --change: #e3a65c;
+    --remove: #e98a76;
+    --review: #b5a8ef;
+    --done: #a0947d;
+    --tint: 18%;
 
     --map-land: #221d18;
     --map-water: #1a2226;

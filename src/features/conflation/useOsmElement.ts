@@ -14,7 +14,12 @@ export type OsmElementState = { status: 'idle' } | { status: 'loading' } | OsmLo
 // is looked up. A located_in row's OpenStreetMap object is its host,
 // whose tags the panel doesn't compare.
 export function useOsmElement(selection: Selection | undefined): OsmElementState {
-  const key = selection?.kind === 'osm' ? `${selection.type}/${selection.id}` : '';
+  return useOsmObject(selection?.kind === 'osm' ? selection : undefined);
+}
+
+// Any OpenStreetMap object as it is now, such as the one an edit is for.
+export function useOsmObject(ref: { type: OsmType; id: number } | undefined): OsmElementState {
+  const key = ref ? `${ref.type}/${ref.id}` : '';
   const [result, setResult] = useState<{ key: string; state: OsmElementState } | null>(null);
 
   useEffect(() => {

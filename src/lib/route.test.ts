@@ -145,6 +145,15 @@ describe('the edits map', () => {
     expect(parseRoute('/edits', '?sel=way/608979139')).toEqual({ map: 'edits', view: { kind: 'map' } });
   });
 
+  it('reads and writes a selected edit', () => {
+    const route = parseRoute('/edits/14/47.37/8.54', '?sel=edit/80285b256d962caf/47.3700412/8.5401123');
+    expect(route.selection).toEqual({ kind: 'edit', id: '80285b256d962caf', lat: 47.3700412, lng: 8.5401123 });
+    expect(routeToUrl(route)).toBe('/edits/14/47.37/8.54?sel=edit/80285b256d962caf/47.3700412/8.5401123');
+    // An edit isn't an item of the matches map, nor out of range.
+    expect(parseRoute('/', '?sel=edit/x/47/8').selection).toBeUndefined();
+    expect(parseRoute('/edits', '?sel=edit/x/95/8').selection).toBeUndefined();
+  });
+
   it('writes /edits', () => {
     expect(routeToUrl({ map: 'edits', view: { kind: 'map' } })).toBe('/edits');
     expect(routeToUrl({ map: 'edits', view: { kind: 'map' }, camera: { zoom: 12, lat: 47.37, lng: 8.54 } })).toBe(
