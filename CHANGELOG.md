@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.7.0](https://github.com/brawer/osmdiffs-app/compare/v1.6.0...v1.7.0) (2026-12-02)
+
+
+### 🆕 Features
+
+* build an SDF icon sprite from Maki and Temaki ([#57](https://github.com/brawer/osmdiffs-app/issues/57)) ([bfcf601](https://github.com/brawer/osmdiffs-app/commit/bfcf601bdb318f04f6a50c850f1f8d3e08eb5521))
+* show the data's age and a Sources page built from the BOM ([#59](https://github.com/brawer/osmdiffs-app/issues/59)) ([4e6e8ca](https://github.com/brawer/osmdiffs-app/commit/4e6e8ca2c92ce3c435aaffbaf005e62e8dcaa586))
+
 ## [1.6.0](https://github.com/brawer/osmdiffs-app/compare/v1.5.0...v1.6.0) (2026-11-21)
 
 
