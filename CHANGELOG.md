@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.9.0](https://github.com/brawer/osmdiffs-app/compare/v1.8.0...v1.9.0) (2026-12-03)
+
+
+### 🆕 Features
+
+* find spiders and brands without edits in the search field ([#79](https://github.com/brawer/osmdiffs-app/issues/79)) ([836b850](https://github.com/brawer/osmdiffs-app/commit/836b850075aeff501e96e93552ec4499f32e3c3d))
+* outline the selected element of the edits map from the OpenStreetMap API ([#73](https://github.com/brawer/osmdiffs-app/issues/73)) ([3cdb1d1](https://github.com/brawer/osmdiffs-app/commit/3cdb1d15361c49a184a988384a605d45a8b42eb4))
+* show a spider's context points and read the largest keys from PMTiles ([#78](https://github.com/brawer/osmdiffs-app/issues/78)) ([736dde2](https://github.com/brawer/osmdiffs-app/commit/736dde23069ea6fdab9caceab246ed9d0b1313ad))
+
 ## [1.8.0](https://github.com/brawer/osmdiffs-app/compare/v1.7.0...v1.8.0) (2026-12-02)
 
 
