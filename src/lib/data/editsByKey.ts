@@ -5,7 +5,13 @@
 // `edits-by-key.zip` section of brawer/osmdiffs' docs/outputs/EDITS_TILES.md:
 // every edit of one AllThePlaces spider, or of one Wikidata ID as brand,
 // operator or network, as a small GeoJSON file, for a map filtered to
-// that key.
+// that key. A spider's file also has its context points, the features
+// that led to no edit (osmdiffs-app#74).
+//
+// A key with more than 100,000 features is a PMTiles archive instead,
+// from z0 to z12, with the layers `edits` and `context`. It is stored in
+// the ZIP without compression, so the map reads its tiles with range
+// requests at the key's `offset` plus the offsets inside the archive.
 //
 // No ZIP library is needed. `index.json` is the first entry, so its local
 // header is at offset 0: the 4 bytes at offset 18 are the length of its
@@ -15,15 +21,25 @@
 // request gets the start of the file, maybe a second the rest of the
 // index, and one more per key.
 
+import { FetchSource, PMTiles, type RangeResponse, type Source } from 'pmtiles';
 import type { Bbox } from './bbox.ts';
 
 export type KeyKind = 'spider' | 'wikidata';
 
+// How a key's data is stored: deflated GeoJSON, or a PMTiles archive.
+export type KeyFormat = 'geojson' | 'pmtiles';
+
 export interface KeyEntry {
   offset: number;
   length: number;
+  // Files from before brawer/osmdiffs#1129 have no `format`, and only
+  // GeoJSON.
+  format: KeyFormat;
   // How many edits the key has.
   edits: number;
+  // For a spider, how many of its features led to no edit; 0 in files
+  // from before brawer/osmdiffs#1129.
+  context: number;
   // For a Wikidata ID, a name to show for it, such as "Migros".
   name?: string;
 }
@@ -47,12 +63,42 @@ export interface KeyFeature {
   };
 }
 
+// One feature of a spider that led to no edit, as in the detail of the
+// `context` layer of edits.pmtiles.
+export interface KeyContextFeature {
+  type: 'Feature';
+  geometry: { type: 'Point'; coordinates: [number, number] };
+  properties: {
+    fid: number;
+    // "matched" or "unmatched".
+    kind: string;
+    reason: string;
+    class: string;
+    importance: number;
+  };
+}
+
 export interface KeyCollection {
   type: 'FeatureCollection';
   // [west, south, east, north]; west > east across the antimeridian.
   bbox?: [number, number, number, number];
+  // The edits. In the file, the context points follow them; here they
+  // are apart, in `context`.
   features: KeyFeature[];
+  context: KeyContextFeature[];
 }
+
+// A key's data, as loaded: its features, or its tiles.
+export type KeyData =
+  | { format: 'geojson'; collection: KeyCollection }
+  | {
+      format: 'pmtiles';
+      archive: PMTiles;
+      // The `pmtiles://` URL of the archive, once added to the map's
+      // protocol.
+      sourceUrl: string;
+      bbox: Bbox | undefined;
+    };
 
 // The first request: enough for the index of the 2026-11-23 planet
 // (200 KB deflated) in one go.
@@ -97,7 +143,9 @@ export function parseIndex(json: unknown): KeyIndex {
       const entry: KeyEntry = {
         offset: value.offset,
         length: value.length,
+        format: value.format === 'pmtiles' ? 'pmtiles' : 'geojson',
         edits: value.edits,
+        context: typeof value.context === 'number' ? value.context : 0,
       };
       if (typeof value.name === 'string' && value.name !== '') entry.name = value.name;
       index[kind][key] = entry;
@@ -116,12 +164,71 @@ export async function readIndex(url: string, fetchFn: Fetch = fetch): Promise<Ke
   return parseIndex(JSON.parse(await inflate(data)));
 }
 
+// Whether a feature of a key's file is a context point: an edit has
+// `action`, a context point `kind`.
+function isContext(feature: KeyFeature | KeyContextFeature): feature is KeyContextFeature {
+  const p = feature.properties as Partial<KeyContextFeature['properties'] & KeyFeature['properties']> | undefined;
+  return p?.action === undefined && typeof p?.kind === 'string';
+}
+
+// Reads a GeoJSON key.
 export async function readKey(url: string, entry: KeyEntry, fetchFn: Fetch = fetch): Promise<KeyCollection> {
-  const json = JSON.parse(await inflate(await range(url, entry.offset, entry.length, fetchFn))) as KeyCollection;
-  return {
-    ...json,
-    features: Array.isArray(json.features) ? json.features : [],
+  if (entry.format !== 'geojson') throw new Error(`${url}: key at ${entry.offset} is ${entry.format}, not geojson`);
+  const json = JSON.parse(await inflate(await range(url, entry.offset, entry.length, fetchFn))) as {
+    bbox?: KeyCollection['bbox'];
+    features?: unknown;
   };
+  const features: KeyFeature[] = [];
+  const context: KeyContextFeature[] = [];
+  for (const f of Array.isArray(json.features) ? (json.features as (KeyFeature | KeyContextFeature)[]) : []) {
+    if (isContext(f)) context.push(f);
+    else features.push(f);
+  }
+  return {
+    type: 'FeatureCollection',
+    ...(json.bbox ? { bbox: json.bbox } : {}),
+    features,
+    context,
+  };
+}
+
+// The archive of a PMTiles key, inside edits-by-key.zip: every range
+// request is shifted by the key's offset, and kept within its length.
+// Its key, for the map's `pmtiles://` protocol and the library's caches,
+// is the ZIP's URL with the offset, so keys that share data share it.
+export class KeyTilesSource implements Source {
+  private readonly inner: FetchSource;
+
+  constructor(
+    readonly url: string,
+    readonly offset: number,
+    readonly length: number,
+  ) {
+    this.inner = new FetchSource(url);
+  }
+
+  getKey(): string {
+    return `${this.url}@${this.offset}`;
+  }
+
+  getBytes(offset: number, length: number, signal?: AbortSignal, etag?: string): Promise<RangeResponse> {
+    // The header is read with the first 16 KB, which a small archive
+    // may not fill.
+    const n = Math.max(0, Math.min(length, this.length - offset));
+    return this.inner.getBytes(this.offset + offset, n, signal, etag);
+  }
+}
+
+export function openKeyTiles(url: string, entry: KeyEntry): PMTiles {
+  return new PMTiles(new KeyTilesSource(url, entry.offset, entry.length));
+}
+
+// The box of a PMTiles key, from its header; undefined if the header
+// has none.
+export async function tilesBbox(archive: PMTiles): Promise<Bbox | undefined> {
+  const h = await archive.getHeader();
+  if (!(h.minLon < h.maxLon && h.minLat < h.maxLat)) return undefined;
+  return { xmin: h.minLon, ymin: h.minLat, xmax: h.maxLon, ymax: h.maxLat };
 }
 
 // The box to fit the map to: the key's `bbox` from the pipeline, which
@@ -131,7 +238,7 @@ export async function readKey(url: string, entry: KeyEntry, fetchFn: Fetch = fet
 // Once no published release has the bug, the fallback can go
 // (osmdiffs-app#69).
 export function collectionBbox(collection: KeyCollection): Bbox | undefined {
-  const features = collection.features;
+  const features = [...collection.features, ...collection.context];
   if (features.length === 0) return undefined;
   const b = collection.bbox;
   if (b && b[1] !== 0 && b[3] !== 0) return { xmin: b[0], ymin: b[1], xmax: b[2], ymax: b[3] };

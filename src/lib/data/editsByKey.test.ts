@@ -3,16 +3,20 @@
 
 import { randomBytes } from 'node:crypto';
 import { deflateRawSync } from 'node:zlib';
-import { describe, expect, it } from 'vitest';
+import { zxyToTileId } from 'pmtiles';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   collectionBbox,
   countBy,
   fold,
+  openKeyTiles,
   parseIndex,
   readIndex,
   readKey,
   searchKeys,
+  tilesBbox,
   type KeyCollection,
+  type KeyContextFeature,
   type KeyFeature,
 } from './editsByKey.ts';
 
@@ -31,21 +35,45 @@ function feature(x: number, y: number, cls: string, topics: string, action = 'mo
   };
 }
 
+function context(x: number, y: number, fid: number, kind = 'matched'): KeyContextFeature {
+  return {
+    type: 'Feature',
+    geometry: { type: 'Point', coordinates: [x, y] },
+    properties: { fid, kind, reason: 'nothing_to_change', class: 'shopping', importance: 0.5 },
+  };
+}
+
+// A key's file as the pipeline writes it: the edits, then the context
+// points.
+function geojson(c: KeyCollection): Buffer {
+  const { context: points, ...rest } = c;
+  return Buffer.from(JSON.stringify({ ...rest, features: [...c.features, ...points] }));
+}
+
+// A PMTiles key: its archive, stored as it is.
+interface Tiles {
+  pmtiles: Uint8Array;
+  edits: number;
+  context: number;
+}
+
 // A ZIP file laid out as the pipeline writes it: index.json first, then
-// one deflated GeoJSON per key, which keys may share. Only the local
-// header of index.json matters to the reader.
+// one deflated GeoJSON per key, or a stored PMTiles archive, which keys
+// may share. Only the local header of index.json matters to the reader.
 // `padding` adds that many random bytes to the index, which the reader
-// ignores, to make it longer than the first request.
+// ignores, to make it longer than the first request. `legacy` leaves out
+// `format` and `context`, as before brawer/osmdiffs#1129.
 function buildZip(
   keys: Record<'spider' | 'wikidata', Record<string, { name?: string; file: string }>>,
-  files: Record<string, KeyCollection>,
-  padding = 0,
+  files: Record<string, KeyCollection | Tiles>,
+  { padding = 0, legacy = false } = {},
 ) {
   const junk = randomBytes(padding).toString('base64');
-  const blobs = Object.entries(files).map(([name, c]) => ({
-    name,
-    data: deflateRawSync(JSON.stringify(c)),
-  }));
+  const blobs = Object.entries(files).map(([name, c]) =>
+    'pmtiles' in c
+      ? { name, format: 'pmtiles', data: Buffer.from(c.pmtiles), edits: c.edits, context: c.context }
+      : { name, format: 'geojson', data: deflateRawSync(geojson(c)), edits: c.features.length, context: c.context.length },
+  );
   // The offsets depend on the index's length, and that on the offsets,
   // so the index gets room to spare, with zeros after it.
   let room = 0;
@@ -53,12 +81,13 @@ function buildZip(
   while (indexData.length === 0 || indexData.length > room) {
     room = Math.max(room, indexData.length) + 16;
     let at = 30 + 'index.json'.length + room;
-    const where: Record<string, { offset: number; length: number; edits: number }> = {};
+    const where: Record<string, Record<string, unknown>> = {};
     for (const b of blobs) {
       where[b.name] = {
         offset: at,
         length: b.data.length,
-        edits: files[b.name]!.features.length,
+        edits: b.edits,
+        ...(legacy ? {} : { format: b.format }),
       };
       at += b.data.length;
     }
@@ -68,11 +97,14 @@ function buildZip(
       junk,
     };
     for (const kind of ['spider', 'wikidata'] as const) {
-      for (const [key, k] of Object.entries(keys[kind]))
+      for (const [key, k] of Object.entries(keys[kind])) {
+        const blob = blobs.find((b) => b.name === k.file)!;
         (index[kind] as Record<string, unknown>)[key] = {
           ...where[k.file],
+          ...(kind === 'spider' && !legacy ? { context: blob.context } : {}),
           ...(k.name ? { name: k.name } : {}),
         };
+      }
     }
     indexData = deflateRawSync(JSON.stringify(index));
   }
@@ -90,6 +122,53 @@ function buildZip(
       ...blobs.map((b) => b.data),
     ]),
   );
+}
+
+// A PMTiles archive (spec version 3) with these tiles, uncompressed, and
+// a root directory only.
+function buildPmtiles(tiles: { z: number; x: number; y: number; data: Uint8Array }[], bounds: number[]): Uint8Array {
+  const sorted = tiles.map((t) => ({ ...t, id: zxyToTileId(t.z, t.x, t.y) })).sort((a, b) => a.id - b.id);
+  const varints: number[] = [];
+  const varint = (n: number) => {
+    while (n >= 0x80) {
+      varints.push((n & 0x7f) | 0x80);
+      n = Math.floor(n / 128);
+    }
+    varints.push(n);
+  };
+  varint(sorted.length);
+  let last = 0;
+  for (const t of sorted) {
+    varint(t.id - last);
+    last = t.id;
+  }
+  sorted.forEach(() => varint(1));
+  for (const t of sorted) varint(t.data.length);
+  // Offset + 1 for the first tile, 0 for each that follows the one before.
+  sorted.forEach((_t, i) => varint(i === 0 ? 1 : 0));
+  const root = Buffer.from(varints);
+  const data = Buffer.concat(sorted.map((t) => Buffer.from(t.data)));
+  const h = Buffer.alloc(127);
+  h.write('PMTiles', 0, 'latin1');
+  h.writeUInt8(3, 7);
+  const u64 = (at: number, n: number) => h.writeBigUInt64LE(BigInt(n), at);
+  u64(8, 127);
+  u64(16, root.length);
+  u64(24, 127 + root.length);
+  u64(32, 0);
+  u64(56, 127 + root.length);
+  u64(64, data.length);
+  u64(72, sorted.length);
+  u64(80, sorted.length);
+  u64(88, sorted.length);
+  h.writeUInt8(1, 96); // clustered
+  h.writeUInt8(1, 97); // no internal compression
+  h.writeUInt8(1, 98); // no tile compression
+  h.writeUInt8(1, 99); // MVT
+  h.writeUInt8(Math.min(...sorted.map((t) => t.z)), 100);
+  h.writeUInt8(Math.max(...sorted.map((t) => t.z)), 101);
+  bounds.forEach((v, i) => h.writeInt32LE(Math.round(v * 1e7), 102 + 4 * i));
+  return new Uint8Array(Buffer.concat([h, root, data]));
 }
 
 // A fetch that serves `bytes` with range requests, counting them.
@@ -115,12 +194,14 @@ const migros: KeyCollection = {
     feature(6.1, 46.2, 'shopping', 'contact'),
     feature(7.4, 46.9, 'food', 'wikidata', 'create'),
   ],
+  context: [],
 };
 
 const fiji: KeyCollection = {
   type: 'FeatureCollection',
   bbox: [177.2, 0, -179.9, -16.1],
   features: [feature(177.4, -17.8, 'services', 'contact'), feature(-179.9, -16.2, 'services', 'contact')],
+  context: [],
 };
 
 const keys = {
@@ -139,7 +220,7 @@ describe('readIndex', () => {
   });
 
   it('fetches the rest of a long index with a second request', async () => {
-    const { fetchFn, calls } = server(buildZip(keys, { a: migros, b: fiji }, 300 * 1024));
+    const { fetchFn, calls } = server(buildZip(keys, { a: migros, b: fiji }, { padding: 300 * 1024 }));
     const index = await readIndex('x.zip', fetchFn);
     expect(calls).toHaveLength(2);
     expect(index.spider.migros_ch?.edits).toBe(3);
@@ -177,6 +258,84 @@ describe('readKey', () => {
   });
 });
 
+describe('context points and tiles (osmdiffs-app#74)', () => {
+  const denner: KeyCollection = {
+    type: 'FeatureCollection',
+    bbox: [8.5, 47.3, 8.6, 47.4],
+    features: [feature(8.5, 47.4, 'shopping', 'contact')],
+    context: [context(8.55, 47.35, 11), context(8.6, 47.3, 12, 'unmatched')],
+  };
+  const tile = new Uint8Array([1, 2, 3, 4, 5]);
+  const tiles: Tiles = {
+    pmtiles: buildPmtiles(
+      [
+        { z: 0, x: 0, y: 0, data: new Uint8Array([9]) },
+        { z: 12, x: 2145, y: 1434, data: tile },
+      ],
+      [5.9, 45.8, 10.5, 47.8],
+    ),
+    edits: 60_000,
+    context: 52_000,
+  };
+  const withTiles = {
+    spider: { denner_ch: { file: 'd' }, gbfs: { file: 't' }, also_gbfs: { file: 't' } },
+    wikidata: { Q7777: { file: 'b' } },
+  };
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('reads each key’s format, and a spider’s number of context points', async () => {
+    const { fetchFn } = server(buildZip(withTiles, { d: denner, t: tiles, b: fiji }));
+    const index = await readIndex('x.zip', fetchFn);
+    expect(index.spider.denner_ch).toMatchObject({ format: 'geojson', edits: 1, context: 2 });
+    expect(index.spider.gbfs).toMatchObject({ format: 'pmtiles', edits: 60_000, context: 52_000 });
+    expect(index.spider.also_gbfs?.offset).toBe(index.spider.gbfs?.offset);
+    expect(index.wikidata.Q7777).toMatchObject({ format: 'geojson', context: 0 });
+  });
+
+  it('takes a key without a format as GeoJSON without context points', async () => {
+    const { fetchFn } = server(buildZip(keys, { a: migros, b: fiji }, { legacy: true }));
+    const index = await readIndex('x.zip', fetchFn);
+    expect(index.spider.migros_ch).toMatchObject({ format: 'geojson', context: 0 });
+    expect(await readKey('x.zip', index.spider.migros_ch!, fetchFn)).toEqual(migros);
+  });
+
+  it('separates a spider’s context points from its edits', async () => {
+    const { fetchFn } = server(buildZip(withTiles, { d: denner, t: tiles, b: fiji }));
+    const index = await readIndex('x.zip', fetchFn);
+    const collection = await readKey('x.zip', index.spider.denner_ch!, fetchFn);
+    expect(collection).toEqual(denner);
+    expect(Object.fromEntries(countBy(collection, 'action'))).toEqual({ modify: 1 });
+  });
+
+  it('won’t inflate a PMTiles key', async () => {
+    const { fetchFn } = server(buildZip(withTiles, { d: denner, t: tiles, b: fiji }));
+    const index = await readIndex('x.zip', fetchFn);
+    await expect(readKey('x.zip', index.spider.gbfs!, fetchFn)).rejects.toThrow('pmtiles');
+  });
+
+  it('reads a PMTiles key’s tiles with range requests at its offset', async () => {
+    const zip = buildZip(withTiles, { d: denner, t: tiles, b: fiji });
+    const { fetchFn, calls } = server(zip);
+    const index = await readIndex('x.zip', fetchFn);
+    const entry = index.spider.gbfs!;
+    calls.length = 0;
+    vi.stubGlobal('fetch', fetchFn);
+    const archive = openKeyTiles('https://example.org/x.zip', entry);
+    expect(archive.source.getKey()).toBe(`https://example.org/x.zip@${entry.offset}`);
+    expect(await tilesBbox(archive)).toEqual({ xmin: 5.9, ymin: 45.8, xmax: 10.5, ymax: 47.8 });
+    expect(new Uint8Array((await archive.getZxy(12, 2145, 1434))!.data)).toEqual(tile);
+    expect(await archive.getZxy(12, 0, 0)).toBeUndefined();
+    // The header's 16 KB stop at the end of the key's data.
+    expect(calls[0]).toBe(`bytes=${entry.offset}-${entry.offset + entry.length - 1}`);
+    for (const range of calls) {
+      const [start, end] = range.slice('bytes='.length).split('-').map(Number) as [number, number];
+      expect(start).toBeGreaterThanOrEqual(entry.offset);
+      expect(end).toBeLessThan(entry.offset + entry.length);
+    }
+  });
+});
+
 describe('collectionBbox', () => {
   it('takes the bbox from the file', () => {
     const bbox: [number, number, number, number] = [5.9, 45.8, 10.5, 47.8];
@@ -188,7 +347,7 @@ describe('collectionBbox', () => {
   });
 
   it('takes the box from the features without a bbox', () => {
-    expect(collectionBbox({ type: 'FeatureCollection', features: migros.features })).toEqual({
+    expect(collectionBbox({ type: 'FeatureCollection', features: migros.features, context: [] })).toEqual({
       xmin: 6.1,
       ymin: 46.2,
       xmax: 8.5,
@@ -206,7 +365,16 @@ describe('collectionBbox', () => {
   });
 
   it('has no box for no features', () => {
-    expect(collectionBbox({ type: 'FeatureCollection', features: [] })).toBeUndefined();
+    expect(collectionBbox({ type: 'FeatureCollection', features: [], context: [] })).toBeUndefined();
+  });
+
+  it('counts context points, for a spider with no edits', () => {
+    expect(collectionBbox({ type: 'FeatureCollection', features: [], context: [context(8.5, 47.4, 1)] })).toEqual({
+      xmin: 8.5,
+      ymin: 47.4,
+      xmax: 8.5,
+      ymax: 47.4,
+    });
   });
 });
 

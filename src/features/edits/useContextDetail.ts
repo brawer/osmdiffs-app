@@ -19,6 +19,16 @@ export type ContextDetailState =
   | { status: 'unavailable' }
   | { status: 'error' };
 
+// The fid of a context point clicked on a spider's map, whose file in
+// edits-by-key.zip has it (osmdiffs-app#74), by selection: the lookup
+// then finds that very point, not just the nearest of its spider.
+const fids = new Map<string, number>();
+
+export function rememberContextFid(selection: Selection, fid: number): void {
+  fids.set(selectionToString(selection), fid);
+  if (fids.size > 200) fids.delete(fids.keys().next().value!);
+}
+
 export function useContextDetail(
   tiles: EditsTiles | null,
   conflated: ConflatedTiles | null,
@@ -36,7 +46,7 @@ export function useContextDetail(
       if (!stale) setResult({ key, state });
     };
     (async () => {
-      const record = await tiles.lookupContext([Number(lng), Number(lat)], { spider });
+      const record = await tiles.lookupContext([Number(lng), Number(lat)], { spider, fid: fids.get(key) });
       if (!record) return done({ status: 'unavailable' });
       done({ status: 'ready', record, rowStatus: 'loading' });
       let row: ConflatedRecord | undefined;

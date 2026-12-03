@@ -75,7 +75,7 @@ describe('sortRows', () => {
   });
 
   it('sorts by suggested edits, by size while they load', () => {
-    const entry = (edits: number) => ({ offset: 0, length: 1, edits });
+    const entry = (edits: number) => ({ offset: 0, length: 1, format: 'geojson' as const, edits, context: 0 });
     const keyIndex = { spider: { small_stacked: entry(40), big_ok: entry(7) }, wikidata: {} };
     const withEdits = rows.map((r) => spiderRow(r.stats, BINS, null, keyIndex));
     expect(withEdits.map((r) => r.edits)).toEqual([7, 40, 0, 0, 0]);

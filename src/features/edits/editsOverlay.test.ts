@@ -2,15 +2,19 @@
 // SPDX-License-Identifier: MIT
 
 import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec';
+import { PMTiles } from 'pmtiles';
 import { describe, expect, it } from 'vitest';
 import { basemapStyle } from '../../map/basemapStyle.ts';
 import { fallbackMapColors } from '../../map/mapColors.ts';
 import { overlaySprite } from '../../map/overlay.ts';
 import {
   classFilter,
+  CONTEXT_LAYER_IDS,
   editsOverlay,
   ICON_LAYER_ID,
+  ICON_MIN_ZOOM,
   INTERACTIVE_LAYER_IDS,
+  KEY_CONTEXT_SOURCE_ID,
   KEY_SOURCE_ID,
   SOURCE_ID,
   SPRITE_ID,
@@ -62,28 +66,67 @@ describe('editsOverlay', () => {
     expect(data.features.map((f) => f.geometry.type)).toEqual(['LineString', 'Point', 'Point']);
   });
 
-  it('draws the edits of one key from its GeoJSON, without the tiles or context', () => {
-    const collection = {
-      type: 'FeatureCollection' as const,
-      features: [
-        {
-          type: 'Feature' as const,
-          geometry: { type: 'Point' as const, coordinates: [8.5, 47.4] as [number, number] },
-          properties: { id: 'a', action: 'modify', topics: 'contact', icon: 'maki-shop', class: 'shopping', importance: 1 },
-        },
-      ],
-    };
-    for (const filter of [{ collection }, { collection: undefined }]) {
-      const overlay = editsOverlay({ ...options, showContext: true, filter });
+  const collection = {
+    type: 'FeatureCollection' as const,
+    features: [
+      {
+        type: 'Feature' as const,
+        geometry: { type: 'Point' as const, coordinates: [8.5, 47.4] as [number, number] },
+        properties: { id: 'a', action: 'modify', topics: 'contact', icon: 'maki-shop', class: 'shopping', importance: 1 },
+      },
+    ],
+    context: [
+      {
+        type: 'Feature' as const,
+        geometry: { type: 'Point' as const, coordinates: [8.6, 47.3] as [number, number] },
+        properties: { fid: 7, kind: 'unmatched', reason: 'too_far', class: 'shopping', importance: 0.5 },
+      },
+    ],
+  };
+
+  it('draws one key from its GeoJSON, edits over context places, without the tiles', () => {
+    for (const data of [{ format: 'geojson' as const, collection }, undefined]) {
+      const overlay = editsOverlay({ ...options, filter: { data } });
       expect(validateStyleMin(fullStyle(overlay))).toEqual([]);
       expect(Object.keys(overlay.sources)).not.toContain(SOURCE_ID);
-      expect(overlay.interactiveLayerIds).toEqual(INTERACTIVE_LAYER_IDS);
+      expect(overlay.interactiveLayerIds).toEqual([...INTERACTIVE_LAYER_IDS, ...CONTEXT_LAYER_IDS]);
       const layers = overlay.layers(fallbackMapColors());
       expect(layers.filter((l) => 'source' in l && l.source === SOURCE_ID)).toEqual([]);
       expect(layers.filter((l) => 'source' in l && l.source === KEY_SOURCE_ID).map((l) => l.id)).toEqual(
         INTERACTIVE_LAYER_IDS,
       );
+      // Beneath the edits, at every zoom.
+      const context = layers.filter((l) => 'source' in l && l.source === KEY_CONTEXT_SOURCE_ID);
+      expect(context.map((l) => l.id)).toEqual(CONTEXT_LAYER_IDS);
+      expect(context.every((l) => l.minzoom === undefined && l.layout?.visibility === 'visible')).toBe(true);
+      expect(layers.findIndex((l) => l.id === CONTEXT_LAYER_IDS[1])).toBeLessThan(
+        layers.findIndex((l) => l.id === INTERACTIVE_LAYER_IDS[0]),
+      );
     }
+    const overlay = editsOverlay({ ...options, filter: { data: { format: 'geojson', collection } } });
+    const data = (id: string) => (overlay.sources[id] as { data: GeoJSON.FeatureCollection }).data;
+    expect(data(KEY_SOURCE_ID).features).toEqual(collection.features);
+    expect(data(KEY_CONTEXT_SOURCE_ID).features).toEqual(collection.context);
+  });
+
+  it('draws one key from its tiles, both layers from one source', () => {
+    const data = {
+      format: 'pmtiles' as const,
+      archive: new PMTiles('https://example.org/edits-by-key.zip'),
+      sourceUrl: 'pmtiles://https://example.org/edits-by-key.zip@1234',
+      bbox: undefined,
+    };
+    const overlay = editsOverlay({ ...options, filter: { data } });
+    expect(validateStyleMin(fullStyle(overlay))).toEqual([]);
+    expect(overlay.sources[KEY_SOURCE_ID]).toEqual({ type: 'vector', url: data.sourceUrl });
+    expect(Object.keys(overlay.sources)).not.toContain(KEY_CONTEXT_SOURCE_ID);
+    const layers = overlay.layers(fallbackMapColors()).filter((l) => 'source' in l && l.source === KEY_SOURCE_ID);
+    expect(layers.map((l) => [l.id, 'source-layer' in l ? l['source-layer'] : undefined, l.minzoom])).toEqual([
+      [CONTEXT_LAYER_IDS[0], 'context', undefined],
+      [CONTEXT_LAYER_IDS[1], 'context', undefined],
+      [INTERACTIVE_LAYER_IDS[0], 'edits', undefined],
+      [INTERACTIVE_LAYER_IDS[1], 'edits', ICON_MIN_ZOOM],
+    ]);
   });
 });
 
