@@ -4,7 +4,10 @@
 // The panel at rest on a map filtered to one spider or Wikidata ID
 // (osmdiffs-app#54): the key's name and number of edits, a bar per topic,
 // and a link to its statistics page. The legend below it counts the
-// key's edits in view by kind of place.
+// key's edits in view by kind of place. A spider's map also shows its
+// places that led to no edit (osmdiffs-app#74), counted here. A key
+// stored as tiles has no topics to count: its tiles have one per edit,
+// and only those in view.
 
 import Link from '../../components/Link.tsx';
 import { toSpider, toWikidata } from '../../components/linkTo.ts';
@@ -33,7 +36,8 @@ function StatsLink({ kind, keyId }: { kind: KeyKind; keyId: string }) {
 export default function KeySummary({ kind, keyId, index, edits }: KeySummaryProps) {
   const entry = index.status === 'ready' ? index.index[kind][keyId] : undefined;
   const name = keyLabel(kind, keyId, entry);
-  const collection = edits.status === 'ready' ? edits.collection : undefined;
+  const collection = edits.status === 'ready' && edits.data.format === 'geojson' ? edits.data.collection : undefined;
+  const context = collection?.context.length ?? entry?.context ?? 0;
   const total = collection?.features.length ?? entry?.edits;
   const topics = collection ? [...countBy(collection, 'topics')].sort((a, b) => b[1] - a[1]) : [];
   const actions = collection ? [...countBy(collection, 'action')].sort((a, b) => b[1] - a[1]) : [];
@@ -68,6 +72,12 @@ export default function KeySummary({ kind, keyId, index, edits }: KeySummaryProp
                 {actions.length > 1 && (
                   <span className="key-summary__actions">
                     {actions.map(([action, n]) => actionCount(action, n)).join(' · ')}
+                  </span>
+                )}
+                {context > 0 && (
+                  <span className="key-summary__actions">
+                    and {numberFormat.format(context)} {context === 1 ? 'place' : 'places'} from AllThePlaces with
+                    no edit
                   </span>
                 )}
               </>

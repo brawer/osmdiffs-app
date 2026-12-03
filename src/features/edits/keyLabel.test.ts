@@ -8,8 +8,8 @@ import { actionCount, keyLabel } from './keyLabel.ts';
 
 describe('keyLabel', () => {
   it('names a Wikidata ID by its name, if it has one', () => {
-    expect(keyLabel('wikidata', 'Q680727', { offset: 0, length: 1, edits: 3, name: 'Migros' })).toBe('Migros');
-    expect(keyLabel('wikidata', 'Q1', { offset: 0, length: 1, edits: 3 })).toBe('Q1');
+    expect(keyLabel('wikidata', 'Q680727', { offset: 0, length: 1, format: 'geojson', edits: 3, context: 0, name: 'Migros' })).toBe('Migros');
+    expect(keyLabel('wikidata', 'Q1', { offset: 0, length: 1, format: 'geojson', edits: 3, context: 0 })).toBe('Q1');
     expect(keyLabel('spider', 'migros_ch', undefined)).toBe('migros_ch');
   });
 

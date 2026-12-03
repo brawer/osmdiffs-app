@@ -15,9 +15,11 @@ interface EditsLegendProps {
   counts: Record<string, number> | undefined;
   hidden: ReadonlySet<ClassKey>;
   onToggle: (key: ClassKey) => void;
+  // Whether the map shows the places that led to no edit.
   showContext: boolean;
-  // Undefined where there are no such places to show, as on a map
-  // filtered to one key.
+  // Undefined where they can't be switched: on a map filtered to one
+  // key, a spider's are always shown, at every zoom, and a Wikidata ID
+  // has none.
   onToggleContext?: (() => void) | undefined;
   // Only these classes get a row, as on a map filtered to one key.
   only?: ReadonlySet<ClassKey> | undefined;
@@ -90,13 +92,19 @@ export default function EditsLegend({ counts, hidden, onToggle, showContext, onT
           </span>
         </li>
       </ul>
-      {onToggleContext && (
+      {(onToggleContext || showContext) && (
         <>
-          <h2 className="legend-card__title legend-card__title--section">Also show</h2>
-          <label className="legend-card__row legend-card__check">
-            <input type="checkbox" checked={showContext} onChange={onToggleContext} />
-            <span className="legend-card__label">Places from AllThePlaces with no edit</span>
-          </label>
+          {onToggleContext ? (
+            <>
+              <h2 className="legend-card__title legend-card__title--section">Also show</h2>
+              <label className="legend-card__row legend-card__check">
+                <input type="checkbox" checked={showContext} onChange={onToggleContext} />
+                <span className="legend-card__label">Places from AllThePlaces with no edit</span>
+              </label>
+            </>
+          ) : (
+            <h2 className="legend-card__title legend-card__title--section">Places with no edit</h2>
+          )}
           {showContext && (
             <ul className="legend-card__rows legend-card__context">
               <li>
@@ -119,7 +127,7 @@ export default function EditsLegend({ counts, hidden, onToggle, showContext, onT
                   <span className="legend-card__label">Not in OpenStreetMap, no new place</span>
                 </span>
               </li>
-              <li className="legend-card__note">Shown from zoom level {CONTEXT_MIN_ZOOM} on.</li>
+              {onToggleContext && <li className="legend-card__note">Shown from zoom level {CONTEXT_MIN_ZOOM} on.</li>}
             </ul>
           )}
         </>

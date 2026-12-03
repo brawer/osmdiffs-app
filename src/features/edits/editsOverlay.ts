@@ -22,7 +22,9 @@
 // Filtered to one spider or Wikidata ID (osmdiffs-app#54), the dots come
 // from that key's GeoJSON in edits-by-key.zip instead, which has every
 // one of its edits at every zoom, while edits.pmtiles thins them out
-// below z13. The filtered map has no context places and no links.
+// below z13. A spider's map also shows its context places, at every zoom
+// (osmdiffs-app#74). The largest keys come as tiles instead, from z0 to
+// z12, overzoomed beyond. The filtered map has no links.
 //
 // The selected item's OpenStreetMap element is outlined with its live
 // shape from the OpenStreetMap API (osmdiffs-app#60): a way as a line, a
@@ -44,12 +46,15 @@ import {
   EDITS_LAYER,
   type ClassKey,
 } from '../../lib/data/editsTiles.ts';
-import type { KeyCollection } from '../../lib/data/editsByKey.ts';
+import type { KeyData } from '../../lib/data/editsByKey.ts';
 import type { MapColors } from '../../map/mapColors.ts';
 import type { Overlay } from '../../map/overlay.ts';
 
 export const SOURCE_ID = 'edits';
 export const KEY_SOURCE_ID = 'edits-key';
+// A GeoJSON key's context points; a PMTiles key has them in the
+// `context` layer of KEY_SOURCE_ID.
+export const KEY_CONTEXT_SOURCE_ID = 'edits-key-context';
 const SELECTION_SOURCE_ID = 'edit-selection';
 export const SPRITE_ID = 'edits';
 
@@ -73,9 +78,9 @@ export interface EditsOptions {
   showContext: boolean;
   // The selected edit, drawn on top of the others, which fade.
   selected?: SelectedEdit | undefined;
-  // Set when the map is filtered to one key: its edits, or undefined
-  // while they load.
-  filter?: { collection: KeyCollection | undefined } | undefined;
+  // Set when the map is filtered to one key: its data, or undefined
+  // while it loads.
+  filter?: { data: KeyData | undefined } | undefined;
 }
 
 export interface SelectedEdit {
@@ -180,20 +185,33 @@ const ICON_SIZE_STOPS = [
   [16, 0.8],
 ] as const;
 
+const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
+
+// The sources of a map filtered to one key: a GeoJSON key's edits and
+// context points, or a PMTiles key's tiles.
+function keySources(data: KeyData | undefined): Record<string, SourceSpecification> {
+  if (data?.format === 'pmtiles') return { [KEY_SOURCE_ID]: { type: 'vector', url: data.sourceUrl } };
+  const collection = data?.collection;
+  const points = (features: GeoJSON.Feature[] | undefined): SourceSpecification => ({
+    type: 'geojson',
+    data: features ? { type: 'FeatureCollection', features } : EMPTY,
+  });
+  return {
+    [KEY_SOURCE_ID]: points(collection?.features),
+    [KEY_CONTEXT_SOURCE_ID]: points(collection?.context),
+  };
+}
+
 export function editsOverlay(options: EditsOptions): Overlay {
   const show = classFilter(options.hidden);
   const filter = options.filter;
   const showContext = options.showContext && !filter;
-  const context = showContext ? 'visible' : 'none';
+  // On a filtered map, a key's context places are always there; only a
+  // spider has any.
+  const context = showContext || filter ? 'visible' : 'none';
+  const tiledKey = filter?.data?.format === 'pmtiles';
   const sources: Record<string, SourceSpecification> = {
-    ...(filter
-      ? {
-          [KEY_SOURCE_ID]: {
-            type: 'geojson',
-            data: filter.collection ?? { type: 'FeatureCollection', features: [] },
-          } as SourceSpecification,
-        }
-      : { [SOURCE_ID]: { type: 'vector', url: options.sourceUrl } }),
+    ...(filter ? keySources(filter.data) : { [SOURCE_ID]: { type: 'vector', url: options.sourceUrl } }),
     [SELECTION_SOURCE_ID]: {
       type: 'geojson',
       data: { type: 'FeatureCollection', features: selectionFeatures(options.selected) },
@@ -202,7 +220,8 @@ export function editsOverlay(options: EditsOptions): Overlay {
   return {
     sources,
     sprites: [{ id: SPRITE_ID, url: options.spriteUrl }],
-    interactiveLayerIds: showContext ? [...INTERACTIVE_LAYER_IDS, ...CONTEXT_LAYER_IDS] : INTERACTIVE_LAYER_IDS,
+    interactiveLayerIds:
+      showContext || filter ? [...INTERACTIVE_LAYER_IDS, ...CONTEXT_LAYER_IDS] : INTERACTIVE_LAYER_IDS,
     layers: (colors: MapColors): LayerSpecification[] => {
       const full = classColor(colors.editClass);
       // While an edit is selected, the others fade into the land.
@@ -211,11 +230,25 @@ export function editsOverlay(options: EditsOptions): Overlay {
       const paper = colors.editPaper;
       const selection = { source: SELECTION_SOURCE_ID } as const;
       const isSelectedPoint: FilterSpecification = ['all', isPoint, ['!', ['has', 'part']]] as FilterSpecification;
-      const base = filter ? { source: KEY_SOURCE_ID } : ({ source: SOURCE_ID, 'source-layer': EDITS_LAYER } as const);
+      const base = !filter
+        ? ({ source: SOURCE_ID, 'source-layer': EDITS_LAYER } as const)
+        : tiledKey
+          ? ({ source: KEY_SOURCE_ID, 'source-layer': EDITS_LAYER } as const)
+          : { source: KEY_SOURCE_ID };
+      const contextBase = !filter
+        ? ({ source: SOURCE_ID, 'source-layer': CONTEXT_LAYER, minzoom: CONTEXT_MIN_ZOOM } as const)
+        : tiledKey
+          ? ({ source: KEY_SOURCE_ID, 'source-layer': CONTEXT_LAYER } as const)
+          : { source: KEY_CONTEXT_SOURCE_ID };
+      // Below CONTEXT_MIN_ZOOM, only on a filtered map.
       const contextRadius: ExpressionSpecification = [
         'interpolate',
         ['linear'],
         ['zoom'],
+        0,
+        1,
+        6,
+        1.3,
         CONTEXT_MIN_ZOOM,
         1.6,
         DETAIL_ZOOM,
@@ -223,23 +256,19 @@ export function editsOverlay(options: EditsOptions): Overlay {
         16,
         3.5,
       ];
-      const tiled: LayerSpecification[] = [
+      const contextLayers: LayerSpecification[] = [
         {
+          ...contextBase,
           id: CONTEXT_LAYER_IDS[0]!,
           type: 'circle',
-          source: SOURCE_ID,
-          'source-layer': CONTEXT_LAYER,
-          minzoom: CONTEXT_MIN_ZOOM,
           layout: { visibility: context },
           filter: ['all', show, ['==', ['get', 'kind'], 'matched']] as FilterSpecification,
           paint: { 'circle-color': color, 'circle-opacity': 0.6, 'circle-radius': contextRadius },
         },
         {
+          ...contextBase,
           id: CONTEXT_LAYER_IDS[1]!,
           type: 'circle',
-          source: SOURCE_ID,
-          'source-layer': CONTEXT_LAYER,
-          minzoom: CONTEXT_MIN_ZOOM,
           layout: { visibility: context },
           filter: ['all', show, ['==', ['get', 'kind'], 'unmatched']] as FilterSpecification,
           paint: {
@@ -250,6 +279,8 @@ export function editsOverlay(options: EditsOptions): Overlay {
             'circle-stroke-opacity': 0.8,
           },
         },
+      ];
+      const linkLayers: LayerSpecification[] = [
         {
           ...base,
           id: LINK_LAYER_ID,
@@ -261,7 +292,8 @@ export function editsOverlay(options: EditsOptions): Overlay {
         },
       ];
       return [
-        ...(filter ? [] : tiled),
+        ...contextLayers,
+        ...(filter ? [] : linkLayers),
         {
           ...base,
           id: DOT_LAYER_ID,

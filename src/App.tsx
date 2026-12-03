@@ -15,7 +15,12 @@ import { openConflatedTiles, useConflatedDetail } from './features/conflation/us
 import { countRendered, useInViewCounts } from './features/conflation/useInViewCounts.ts';
 import EditsLegend from './features/edits/EditsLegend.tsx';
 import { countEdits } from './features/edits/countEdits.ts';
-import { editsOverlay, KEY_SOURCE_ID, SOURCE_ID as EDITS_SOURCE_ID } from './features/edits/editsOverlay.ts';
+import {
+  editsOverlay,
+  KEY_CONTEXT_SOURCE_ID,
+  KEY_SOURCE_ID,
+  SOURCE_ID as EDITS_SOURCE_ID,
+} from './features/edits/editsOverlay.ts';
 import KeySearch from './features/edits/KeySearch.tsx';
 import KeySummary from './features/edits/KeySummary.tsx';
 import { keyLabel } from './features/edits/keyLabel.ts';
@@ -25,7 +30,7 @@ import { useOsmElement, useOsmObject } from './features/conflation/useOsmElement
 import EditActions from './features/edits/EditActions.tsx';
 import ContextDetail from './features/edits/ContextDetail.tsx';
 import EditDetail from './features/edits/EditDetail.tsx';
-import { useContextDetail } from './features/edits/useContextDetail.ts';
+import { rememberContextFid, useContextDetail } from './features/edits/useContextDetail.ts';
 import { outlineTarget, useOsmShape } from './features/edits/useOsmShape.ts';
 import { rememberEdit, useEditDetail } from './features/edits/useEditDetail.ts';
 import DataAge from './features/sources/DataAge.tsx';
@@ -117,22 +122,32 @@ function clickedPosition(
 }
 
 // A click on an edit's dot or icon. In the detail tiles, from z13 on, the
-// dot carries the edit's id. An overview dot doesn't, so the edit is
-// looked up as the nearest of its kind in the detail tiles; if there is
-// none, the map zooms in instead.
-function clickEdit(map: maplibregl.Map, feature: maplibregl.MapGeoJSONFeature, tiles: EditsTiles | null) {
+// dot carries the edit's id, as it does in a key's GeoJSON. An overview
+// dot doesn't, nor does one from a key's tiles, so the edit is looked up
+// as the nearest of its kind in the detail tiles; if there is none, the
+// map zooms in instead. `spider` is the spider the map is filtered to.
+function clickEdit(
+  map: maplibregl.Map,
+  feature: maplibregl.MapGeoJSONFeature,
+  tiles: EditsTiles | null,
+  spider: string | undefined,
+) {
   const props = feature.properties;
   const at = feature.geometry.type === 'Point' ? (feature.geometry.coordinates as [number, number]) : undefined;
   if (!at) return;
   const str = (v: unknown) => (typeof v === 'string' ? v : undefined);
   // A place that led to no edit: in the detail, its dot has its spider;
-  // in the overview, it is looked up like an edit.
-  if (feature.sourceLayer === CONTEXT_LAYER) {
-    if (typeof props.spider === 'string') {
-      select({ kind: 'atp', spider: props.spider, lng: at[0], lat: at[1] });
+  // in a spider's GeoJSON, its fid, which the panel looks up; in the
+  // overview or a key's tiles, it is looked up like an edit.
+  if (feature.sourceLayer === CONTEXT_LAYER || feature.source === KEY_CONTEXT_SOURCE_ID) {
+    const ownSpider = str(props.spider) ?? (typeof props.fid === 'number' ? spider : undefined);
+    if (ownSpider) {
+      const selection: Selection = { kind: 'atp', spider: ownSpider, lng: at[0], lat: at[1] };
+      if (typeof props.fid === 'number') rememberContextFid(selection, props.fid);
+      select(selection);
       return;
     }
-    tiles?.lookupContext(at, { kind: str(props.kind), class: str(props.class) }).then(
+    tiles?.lookupContext(at, { kind: str(props.kind), class: str(props.class), spider }).then(
       (record) => {
         if (!record?.spider) {
           map.easeTo({ center: at, zoom: Math.max(map.getZoom() + 3, 13) });
@@ -150,11 +165,7 @@ function clickEdit(map: maplibregl.Map, feature: maplibregl.MapGeoJSONFeature, t
     return;
   }
   if (!tiles) return;
-  const hint = {
-    action: typeof props.action === 'string' ? props.action : undefined,
-    class: typeof props.class === 'string' ? props.class : undefined,
-    icon: typeof props.icon === 'string' ? props.icon : undefined,
-  };
+  const hint = { action: str(props.action), class: str(props.class), icon: str(props.icon), spider };
   tiles.lookup(at, { hint }).then(
     (record) => {
       if (!record) {
@@ -239,6 +250,7 @@ export default function App() {
         ? { kind: 'wikidata', key: route.view.qid }
         : undefined;
   const filterId = filter ? `${filter.kind}/${filter.key}` : '';
+  const filterSpider = filter?.kind === 'spider' ? filter.key : undefined;
   const [searchUsed, setSearchUsed] = useState(false);
   const keyIndex = useKeyIndex(
     byKeyUrl,
@@ -250,12 +262,18 @@ export default function App() {
   );
   const keyEdits = useKeyEdits(byKeyUrl, keyIndex, filter?.kind, filter?.key);
   const loadedIndex = keyIndex.status === 'ready' ? keyIndex.index : undefined;
-  const keyCollection = keyEdits.status === 'ready' ? keyEdits.collection : undefined;
+  const keyData = keyEdits.status === 'ready' ? keyEdits.data : undefined;
+  const keyCollection = keyData?.format === 'geojson' ? keyData.collection : undefined;
+  // The legend's rows; for a key's tiles, every class.
   const keyClasses = useMemo(
-    () => (keyCollection ? new Set(keyCollection.features.map((f) => classKey(f.properties.class))) : undefined),
+    () =>
+      keyCollection
+        ? new Set([...keyCollection.features, ...keyCollection.context].map((f) => classKey(f.properties.class)))
+        : undefined,
     [keyCollection],
   );
-  const filterLabel = filter ? keyLabel(filter.kind, filter.key, loadedIndex?.[filter.kind][filter.key]) : '';
+  const filterEntry = filter ? loadedIndex?.[filter.kind][filter.key] : undefined;
+  const filterLabel = filter ? keyLabel(filter.kind, filter.key, filterEntry) : '';
 
   const selection = route.selection;
   const selectionKey = selection ? selectionToString(selection) : '';
@@ -387,7 +405,7 @@ export default function App() {
     zoomTo(spiderBbox);
   }, [map, spider, spiderBbox, zoomTo]);
 
-  // On a map filtered to one key, show its edits: fit the map to them
+  // On a map filtered to one key, show its features: fit the map to them
   // once they have loaded, unless the route came with a camera, as a
   // shared link or Back does.
   const [fitPending, setFitPending] = useState(filterId && !route.camera ? filterId : '');
@@ -399,11 +417,11 @@ export default function App() {
   const fittedKey = useRef('');
   useEffect(() => {
     if (!filterId) fittedKey.current = '';
-    if (!map || !keyCollection || fitPending !== filterId || fittedKey.current === filterId) return;
+    if (!map || !keyData || fitPending !== filterId || fittedKey.current === filterId) return;
     fittedKey.current = filterId;
-    const bbox = collectionBbox(keyCollection);
+    const bbox = keyData.format === 'geojson' ? collectionBbox(keyData.collection) : keyData.bbox;
     if (bbox) zoomTo(bbox);
-  }, [map, keyCollection, fitPending, filterId, zoomTo]);
+  }, [map, keyData, fitPending, filterId, zoomTo]);
 
   // Back and Forward return to the camera of their history entry, such as
   // where the map was before a filter fitted it to a key.
@@ -470,7 +488,7 @@ export default function App() {
             spriteUrl: `${window.location.origin}/sprites/edits`,
             hidden: hiddenClasses,
             showContext,
-            filter: filterId ? { collection: keyCollection } : undefined,
+            filter: filterId ? { data: keyData } : undefined,
             selected:
               onEdits && selLng !== undefined && selLat !== undefined
                 ? contextRecord
@@ -505,7 +523,7 @@ export default function App() {
       contextRecord,
       contextRow,
       filterId,
-      keyCollection,
+      keyData,
       outline,
     ],
   );
@@ -521,8 +539,8 @@ export default function App() {
         select(undefined);
         return;
       }
-      if (feature.source === EDITS_SOURCE_ID || feature.source === KEY_SOURCE_ID) {
-        clickEdit(map, feature, editsTiles);
+      if (feature.source === EDITS_SOURCE_ID || feature.source === KEY_SOURCE_ID || feature.source === KEY_CONTEXT_SOURCE_ID) {
+        clickEdit(map, feature, editsTiles, filterSpider);
         return;
       }
       // A spider's cell stands for many places: zoom in until its places
@@ -550,7 +568,7 @@ export default function App() {
       setClicked({ key: selectionToString(next), facts, position });
       select(next);
     },
-    [map, editsTiles],
+    [map, editsTiles, filterSpider],
   );
 
   const toggleRelation = useCallback((relation: KnownRelation) => setHidden((h) => toggled(h, relation)), []);
@@ -604,7 +622,7 @@ export default function App() {
       >
         {selection?.kind === 'edit' ? (
           <>
-            {filter && <BackToKey label={filterLabel} edits={keyCollection?.features.length} />}
+            {filter && <BackToKey label={filterLabel} edits={keyCollection?.features.length ?? filterEntry?.edits} />}
             <EditDetail key={selection.id} detail={editDetail} osm={editOsm} wide={wide} keyIndex={loadedIndex} />
           </>
         ) : selection && onEdits ? (
@@ -641,10 +659,10 @@ export default function App() {
             <KeySummary kind={filter.kind} keyId={filter.key} index={keyIndex} edits={keyEdits} />
             {keyEdits.status !== 'missing' && keyEdits.status !== 'error' && (
               <EditsLegend
-                counts={keyCollection ? counts : undefined}
+                counts={keyData ? counts : undefined}
                 hidden={hiddenClasses}
                 onToggle={toggleClass}
-                showContext={false}
+                showContext={(filterEntry?.context ?? 0) > 0}
                 only={keyClasses}
               />
             )}

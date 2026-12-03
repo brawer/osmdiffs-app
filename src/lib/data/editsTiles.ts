@@ -267,6 +267,8 @@ export interface OverviewHint {
   action?: string | undefined;
   class?: string | undefined;
   icon?: string | undefined;
+  // On a map filtered to one spider, an edit with it among its sources.
+  spider?: string | undefined;
 }
 
 function matchesHint(props: Properties, hint: OverviewHint | undefined): boolean {
@@ -274,7 +276,8 @@ function matchesHint(props: Properties, hint: OverviewHint | undefined): boolean
   return (
     (hint.action === undefined || props.action === hint.action) &&
     (hint.class === undefined || props.class === hint.class) &&
-    (hint.icon === undefined || props.icon === hint.icon)
+    (hint.icon === undefined || props.icon === hint.icon) &&
+    (hint.spider === undefined || parseSources(props.sources).some((s) => s.spider === hint.spider))
   );
 }
 
@@ -377,6 +380,9 @@ export interface ContextHint {
   kind?: string | undefined;
   class?: string | undefined;
   spider?: string | undefined;
+  // The row in conflated.parquet, from a spider's file in
+  // edits-by-key.zip.
+  fid?: number | undefined;
 }
 
 // The context point nearest to `near` that agrees with the hint.
@@ -388,6 +394,7 @@ export function findContext(features: TileFeature[], near: Position, hint: Conte
     if (hint.kind !== undefined && p.kind !== hint.kind) continue;
     if (hint.class !== undefined && p.class !== hint.class) continue;
     if (hint.spider !== undefined && p.spider !== hint.spider) continue;
+    if (hint.fid !== undefined && p.fid !== hint.fid) continue;
     const geometry = f.geometry();
     if (geometry.type !== 'Point') continue;
     const distance = distanceMeters(near, geometry.coordinates);

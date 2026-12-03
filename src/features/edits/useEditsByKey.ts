@@ -3,10 +3,22 @@
 
 // Loads edits-by-key.zip (osmdiffs-app#54): its index once per release,
 // when the search field or a filtered map first needs it, and one key's
-// edits at a time, keeping the last few.
+// data at a time, keeping the last few. A key stored as PMTiles
+// (osmdiffs-app#74) is not read in full: its archive is opened and added
+// to the map's `pmtiles://` protocol, which reads the tiles in view.
 
 import { useEffect, useState } from 'react';
-import { readIndex, readKey, type KeyCollection, type KeyIndex, type KeyKind } from '../../lib/data/editsByKey.ts';
+import {
+  openKeyTiles,
+  readIndex,
+  readKey,
+  tilesBbox,
+  type KeyData,
+  type KeyEntry,
+  type KeyIndex,
+  type KeyKind,
+} from '../../lib/data/editsByKey.ts';
+import { addArchive } from '../../map/pmtiles.ts';
 
 // Idle until asked for, or when this release has no edits-by-key.zip.
 export type KeyIndexState =
@@ -18,7 +30,7 @@ export type KeyIndexState =
 export type KeyEditsState =
   | { status: 'idle' }
   | { status: 'loading' }
-  | { status: 'ready'; collection: KeyCollection }
+  | { status: 'ready'; data: KeyData }
   // The key has no edits this week.
   | { status: 'missing' }
   | { status: 'error' };
@@ -35,16 +47,25 @@ export function loadKeyIndex(url: string): Promise<KeyIndex> {
   return promise;
 }
 
-const collections = new Map<string, Promise<KeyCollection>>();
+const collections = new Map<string, Promise<KeyData>>();
 
-function loadKey(url: string, index: KeyIndex, kind: KeyKind, key: string): Promise<KeyCollection> | undefined {
+async function readKeyData(url: string, entry: KeyEntry): Promise<KeyData> {
+  if (entry.format === 'geojson') return { format: 'geojson', collection: await readKey(url, entry) };
+  const archive = openKeyTiles(url, entry);
+  // Reads the header, which also checks that the archive is there.
+  const bbox = await tilesBbox(archive);
+  addArchive(archive);
+  return { format: 'pmtiles', archive, sourceUrl: `pmtiles://${archive.source.getKey()}`, bbox };
+}
+
+function loadKey(url: string, index: KeyIndex, kind: KeyKind, key: string): Promise<KeyData> | undefined {
   const entry = index[kind][key];
   if (!entry) return undefined;
   // Keys with the same data share it.
   const id = `${url}#${entry.offset}`;
   let promise = collections.get(id);
   if (!promise) {
-    promise = readKey(url, entry);
+    promise = readKeyData(url, entry);
     promise.catch(() => collections.delete(id));
     collections.set(id, promise);
     // The largest keys have tens of thousands of edits.
@@ -90,7 +111,7 @@ export function useKeyEdits(
     if (!promise) return;
     let live = true;
     promise.then(
-      (collection) => live && setLoaded({ id, state: { status: 'ready', collection } }),
+      (data) => live && setLoaded({ id, state: { status: 'ready', data } }),
       (err: unknown) => {
         console.error(`Failed to load the edits of ${key}:`, err);
         if (live) setLoaded({ id, state: { status: 'error' } });
