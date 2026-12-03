@@ -23,6 +23,7 @@
 
 import { FetchSource, PMTiles, type RangeResponse, type Source } from 'pmtiles';
 import type { Bbox } from './bbox.ts';
+import type { SpiderStatsFile } from './spiderStats.ts';
 
 export type KeyKind = 'spider' | 'wikidata';
 
@@ -284,25 +285,62 @@ export function fold(text: string): string {
   return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 }
 
+// Keys that may have no edits, to search beside the index
+// (osmdiffs-app#67): every spider, and every Wikidata ID a spider
+// produced, with a name for it where the file has one.
+export interface ExtraKeys {
+  spider: string[];
+  wikidata: Map<string, string | undefined>;
+}
+
+// The spiders and Wikidata IDs of spider-stats.parquet. A key that is in
+// the index has edits; one that isn't has none this week.
+export function keysFromStats(file: SpiderStatsFile): ExtraKeys {
+  const wikidata = new Map<string, string | undefined>();
+  for (const s of file.spiders) {
+    for (const b of s.brands) {
+      if (!b.wikidataId) continue;
+      if (!wikidata.has(b.wikidataId) || (b.name && !wikidata.get(b.wikidataId))) {
+        wikidata.set(b.wikidataId, b.name ?? undefined);
+      }
+    }
+  }
+  return { spider: file.spiders.map((s) => s.spider), wikidata };
+}
+
 // The keys whose name, ID or spider name has a word that starts with
 // each word of the query: Wikidata names first (what most people look
 // for), then spiders, each by their number of edits. A pasted Q-ID or
-// spider name that is a key comes first of all.
-export function searchKeys(index: KeyIndex, query: string, limit = 8): { wikidata: KeyHit[]; spider: KeyHit[] } {
+// spider name that is a key comes first of all. Keys from `extra` that
+// aren't in the index count as having no edits, and so come after those
+// with edits, as do keys in the index with 0 edits: since
+// brawer/osmdiffs#1129, a spider whose places all led to no edit.
+export function searchKeys(
+  index: KeyIndex,
+  query: string,
+  limit = 8,
+  extra?: ExtraKeys,
+): { wikidata: KeyHit[]; spider: KeyHit[] } {
   const words = fold(query)
     .split(/[\s_]+/)
     .filter(Boolean);
   if (words.length === 0) return { wikidata: [], spider: [] };
-  const exact = query.trim();
+  const exact = query.trim().toLowerCase();
   const search = (kind: KeyKind): KeyHit[] => {
     const hits: (KeyHit & { exact: boolean })[] = [];
-    for (const [key, entry] of Object.entries(index[kind])) {
-      const label = kind === 'wikidata' ? (entry.name ?? key) : key;
+    const consider = (key: string, name: string | undefined, edits: number) => {
+      const label = kind === 'wikidata' ? (name ?? key) : key;
       const haystack = fold(`${label} ${key}`).split(/[^\p{L}\p{N}]+/u);
-      const isExact = key.toLowerCase() === exact.toLowerCase();
+      const isExact = key.toLowerCase() === exact;
       if (isExact || words.every((w) => haystack.some((h) => h.startsWith(w)))) {
-        hits.push({ kind, key, label, edits: entry.edits, exact: isExact });
+        hits.push({ kind, key, label, edits, exact: isExact });
       }
+    };
+    for (const [key, entry] of Object.entries(index[kind])) consider(key, entry.name, entry.edits);
+    const more: Iterable<[string, string | undefined]> =
+      kind === 'wikidata' ? (extra?.wikidata ?? []) : (extra?.spider ?? []).map((k) => [k, undefined] as const);
+    for (const [key, name] of more) {
+      if (!Object.hasOwn(index[kind], key)) consider(key, name, 0);
     }
     hits.sort((a, b) => Number(b.exact) - Number(a.exact) || b.edits - a.edits || (a.label < b.label ? -1 : 1));
     return hits.slice(0, limit).map(({ exact: _exact, ...hit }) => hit);
