@@ -23,8 +23,13 @@
 // from that key's GeoJSON in edits-by-key.zip instead, which has every
 // one of its edits at every zoom, while edits.pmtiles thins them out
 // below z13. The filtered map has no context places and no links.
+//
+// The selected item's OpenStreetMap element is outlined with its live
+// shape from the OpenStreetMap API (osmdiffs-app#60): a way as a line, a
+// relation as its member ways, and a node as a ring around the dot. A
+// create inside another place outlines that place instead, dashed.
 
-import type { Position } from 'geojson';
+import type { FeatureCollection, Position } from 'geojson';
 import type {
   ExpressionSpecification,
   FilterSpecification,
@@ -81,6 +86,9 @@ export interface SelectedEdit {
   action?: string | undefined;
   class?: string | undefined;
   icon?: string | undefined;
+  // The live shape of the element it is about, or of the place it lies
+  // inside (`host`).
+  outline?: { shape: FeatureCollection; host: boolean } | undefined;
 }
 
 function selectionFeatures(selected: SelectedEdit | undefined): GeoJSON.Feature[] {
@@ -91,6 +99,12 @@ function selectionFeatures(selected: SelectedEdit | undefined): GeoJSON.Feature[
     icon: selected.icon ?? '',
   };
   const features: GeoJSON.Feature[] = [];
+  for (const feature of selected.outline?.shape.features ?? []) {
+    features.push({
+      ...feature,
+      properties: { ...feature.properties, ...properties, part: 'outline', host: selected.outline!.host },
+    });
+  }
   if (selected.atpPosition) {
     features.push({
       type: 'Feature',
@@ -120,6 +134,7 @@ export function classColor(colors: Record<ClassKey, string>): ExpressionSpecific
 const isCreate: ExpressionSpecification = ['==', ['get', 'action'], 'create'];
 const isPoint: ExpressionSpecification = ['==', ['geometry-type'], 'Point'];
 const isLink: ExpressionSpecification = ['==', ['get', 'part'], 'link'];
+const isOutline: ExpressionSpecification = ['==', ['get', 'part'], 'outline'];
 const importance: ExpressionSpecification = ['to-number', ['get', 'importance'], 0];
 
 // Leaves out the classes the legend has switched off; "other" is any
@@ -285,6 +300,54 @@ export function editsOverlay(options: EditsOptions): Overlay {
             'symbol-sort-key': ['-', 0, importance],
           },
           paint: { 'icon-color': ['case', isCreate, color, paper] },
+        },
+        // The outline of the selected item's element, beneath its dot: a
+        // line on a paper-coloured casing, so that it reads on any
+        // ground, dashed for the place a create lies inside, and a ring
+        // around a node.
+        {
+          ...selection,
+          id: 'edit-selection-outline-casing',
+          type: 'line',
+          filter: ['all', isOutline, ['!', isPoint]] as FilterSpecification,
+          layout: { 'line-cap': 'round', 'line-join': 'round' },
+          paint: { 'line-color': paper, 'line-width': 5, 'line-opacity': 0.8 },
+        },
+        {
+          ...selection,
+          id: 'edit-selection-outline',
+          type: 'line',
+          filter: ['all', isOutline, ['!', isPoint]] as FilterSpecification,
+          layout: { 'line-cap': 'round', 'line-join': 'round' },
+          paint: {
+            'line-color': full,
+            'line-width': 2.5,
+            'line-dasharray': ['case', ['get', 'host'], ['literal', [2, 1.5]], ['literal', [1, 0]]],
+          },
+        },
+        {
+          ...selection,
+          id: 'edit-selection-ring',
+          type: 'circle',
+          filter: ['all', isOutline, isPoint] as FilterSpecification,
+          paint: {
+            'circle-color': 'rgba(0, 0, 0, 0)',
+            // A relation's member node gets a small ring; a selected node
+            // one around its dot.
+            'circle-radius': [
+              'interpolate',
+              ['linear'],
+              ['zoom'],
+              0,
+              ['case', ['has', 'member'], 2, 11],
+              ICON_MIN_ZOOM,
+              ['case', ['has', 'member'], 4, 17],
+              16,
+              ['case', ['has', 'member'], 5, 19],
+            ],
+            'circle-stroke-color': full,
+            'circle-stroke-width': ['case', ['has', 'member'], 2, 2.5],
+          },
         },
         // The selected edit: a line from where AllThePlaces put it, a
         // small ring there, and a larger dot with its icon, as in the

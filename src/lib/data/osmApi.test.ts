@@ -35,7 +35,13 @@ describe('the OpenStreetMap API', () => {
       status: 'found',
       version: 1,
       tags: { highway: 'bus_stop', name: 'Grienbach', operator: 'ZVB' },
+      position: [8.523223, 47.1832325],
     });
+  });
+
+  it('counts a relation’s members', () => {
+    const body = { elements: [{ type: 'relation', id: 5, version: 1, members: [{}, {}, {}] }] };
+    expect(parseElement(body, 'relation', 5)).toEqual({ status: 'found', version: 1, tags: {}, members: 3 });
   });
 
   it('reads an object without tags', () => {

@@ -12,7 +12,16 @@ import type { OsmType } from '../route.ts';
 export const OSM_API = 'https://api.openstreetmap.org/api/0.6';
 
 export type OsmLookup =
-  | { status: 'found'; version: number; tags: Record<string, string> }
+  | {
+      status: 'found';
+      version: number;
+      tags: Record<string, string>;
+      // A node's position, as [lon, lat], for its ring on the map.
+      position?: [number, number];
+      // A relation's number of members, to tell whether its shape is
+      // small enough to fetch (osmdiffs-app#60).
+      members?: number;
+    }
   // HTTP 410: the object was deleted.
   | { status: 'deleted' };
 
@@ -34,7 +43,10 @@ export function parseElement(body: unknown, type: OsmType, id: number): OsmLooku
       if (typeof value === 'string') tags[key] = value;
     }
   }
-  return { status: 'found', version: element.version, tags };
+  const found: OsmLookup = { status: 'found', version: element.version, tags };
+  if (typeof element.lon === 'number' && typeof element.lat === 'number') found.position = [element.lon, element.lat];
+  if (Array.isArray(element.members)) found.members = element.members.length;
+  return found;
 }
 
 export async function fetchElement(
