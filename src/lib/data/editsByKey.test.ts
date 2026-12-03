@@ -5,6 +5,7 @@ import { randomBytes } from 'node:crypto';
 import { deflateRawSync } from 'node:zlib';
 import { zxyToTileId } from 'pmtiles';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { BrandCount, SpiderStatsFile } from './spiderStats.ts';
 import {
   collectionBbox,
   countBy,
@@ -13,6 +14,7 @@ import {
   parseIndex,
   readIndex,
   readKey,
+  keysFromStats,
   searchKeys,
   tilesBbox,
   type KeyCollection,
@@ -428,5 +430,70 @@ describe('searchKeys', () => {
 
   it('finds nothing for an empty query', () => {
     expect(searchKeys(index, '  ')).toEqual({ wikidata: [], spider: [] });
+  });
+
+  // osmdiffs-app#67.
+  describe('keys without edits', () => {
+    // Since brawer/osmdiffs#1129, a spider whose places all led to no
+    // edit is in the index with 0 edits.
+    const withContext = parseIndex({
+      spider: {
+        migros_ch: { offset: 0, length: 1, edits: 30, context: 400 },
+        migros_de: { offset: 9, length: 1, edits: 0, context: 12, format: 'geojson' },
+      },
+      wikidata: { Q680727: { offset: 0, length: 1, edits: 30, name: 'Migros' } },
+    });
+    const extra = {
+      spider: ['migros_ch', 'migros_de', 'migros_fr'],
+      wikidata: new Map<string, string | undefined>([
+        ['Q680727', 'Migros'],
+        ['Q3', 'Migros Gastronomie'],
+        ['Q4', undefined],
+      ]),
+    };
+
+    it('lists them after the keys with edits', () => {
+      const hits = searchKeys(withContext, 'migros', 8, extra);
+      expect(hits.spider.map((h) => [h.key, h.edits])).toEqual([
+        ['migros_ch', 30],
+        ['migros_de', 0],
+        ['migros_fr', 0],
+      ]);
+      expect(hits.wikidata.map((h) => [h.label, h.edits])).toEqual([
+        ['Migros', 30],
+        ['Migros Gastronomie', 0],
+      ]);
+    });
+
+    it('finds a pasted ID without a name', () => {
+      expect(searchKeys(withContext, 'q4', 8, extra).wikidata).toEqual([
+        { kind: 'wikidata', key: 'Q4', label: 'Q4', edits: 0 },
+      ]);
+    });
+
+    it('puts an exact key without edits before others with edits', () => {
+      expect(searchKeys(withContext, 'migros_fr', 8, extra).spider[0]).toEqual({
+        kind: 'spider',
+        key: 'migros_fr',
+        label: 'migros_fr',
+        edits: 0,
+      });
+    });
+
+    it('takes every spider and named Wikidata ID from the statistics', () => {
+      const brand = (wikidataId: string | null, name: string | null) => ({ wikidataId, name }) as BrandCount;
+      const file = {
+        spiders: [
+          { spider: 'migros_ch', brands: [brand('Q680727', null), brand(null, null)] },
+          { spider: 'migros_fr', brands: [brand('Q680727', 'Migros'), brand('Q3', 'Migros Gastronomie')] },
+        ],
+      } as unknown as SpiderStatsFile;
+      const keys = keysFromStats(file);
+      expect(keys.spider).toEqual(['migros_ch', 'migros_fr']);
+      expect([...keys.wikidata]).toEqual([
+        ['Q680727', 'Migros'],
+        ['Q3', 'Migros Gastronomie'],
+      ]);
+    });
   });
 });

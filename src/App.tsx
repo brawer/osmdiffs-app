@@ -50,7 +50,7 @@ import {
 } from './lib/data/conflatedTiles.ts';
 import { bboxBounds, type Bbox } from './lib/data/bbox.ts';
 import { getResource, watchDatapackage, type DataPackage } from './lib/data/datapackage.ts';
-import { collectionBbox, type KeyKind } from './lib/data/editsByKey.ts';
+import { collectionBbox, keysFromStats, type KeyKind } from './lib/data/editsByKey.ts';
 import { classKey, CONTEXT_LAYER, EditsTiles, type ClassKey } from './lib/data/editsTiles.ts';
 import { selectionToString, type Camera, type Route, type Selection } from './lib/route.ts';
 import { getRoute, navigate, useRoute } from './lib/useRoute.ts';
@@ -326,10 +326,13 @@ export default function App() {
   // filter.
   const spider = !onEdits && view.kind === 'spider' ? view.spider : undefined;
   // Also for an unmatched place, which may be of a spider whose positions
-  // look copied from Google Maps.
+  // look copied from Google Maps, and for the search field, which finds
+  // spiders and brands without edits in it (osmdiffs-app#67).
   const stats = useSpiderStats(
     datapackage,
-    (!onEdits && view.kind !== 'map' && view.kind !== 'sources') || selRelation === 'missing_in_osm',
+    (!onEdits && view.kind !== 'map' && view.kind !== 'sources') ||
+      selRelation === 'missing_in_osm' ||
+      (searchUsed && keyIndex.status !== 'idle' && keyIndex.status !== 'loading'),
     !onEdits && (view.kind === 'spiders' || view.kind === 'spider'),
   );
   const selStats =
@@ -338,6 +341,8 @@ export default function App() {
       : undefined;
   const correction = cameraCorrection(firstRecord, selStats);
   const correctionKey = correction ? JSON.stringify(correction) : '';
+  const statsFile = stats.status === 'ready' ? stats.file : undefined;
+  const searchExtra = useMemo(() => (statsFile ? keysFromStats(statsFile) : undefined), [statsFile]);
   const bom = useBom(datapackage);
   const conflatedUrl = datapackage ? getResource(datapackage, 'conflated')?.url : undefined;
 
@@ -683,6 +688,7 @@ export default function App() {
               onWanted={() => setSearchUsed(true)}
               map={onEdits ? 'edits' : 'matches'}
               filter={filter && { ...filter, label: filterLabel }}
+              extra={searchExtra}
             />
           )
         }

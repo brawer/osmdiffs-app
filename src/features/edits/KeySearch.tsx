@@ -8,12 +8,18 @@
 // it opens the key's statistics page. While a filter is on, the field is
 // a chip with the key's name, and ✕ goes back to all edits.
 //
+// A brand or spider with no edits this week is listed too, greyed out
+// after those with edits, and opens its statistics page (osmdiffs-app#67).
+// Spiders whose places all led to no edit are in the index with 0 edits;
+// the other spiders and Wikidata IDs come from spider-stats.parquet,
+// which is loaded after the index, so its keys join the list later.
+//
 // The index is loaded when the field is first focused. "/" focuses the
 // field from anywhere on the page.
 
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { toAllEdits, toKeyEdits, toSpider, toWikidata } from '../../components/linkTo.ts';
-import { searchKeys, type KeyHit, type KeyKind } from '../../lib/data/editsByKey.ts';
+import { searchKeys, type ExtraKeys, type KeyHit, type KeyKind } from '../../lib/data/editsByKey.ts';
 import type { MapKind } from '../../lib/route.ts';
 import { getRoute, navigate } from '../../lib/useRoute.ts';
 import type { KeyIndexState } from './useEditsByKey.ts';
@@ -32,9 +38,21 @@ interface KeySearchProps {
   map: MapKind;
   // The key the edits map is filtered to, if any.
   filter?: { kind: KeyKind; key: string; label: string } | undefined;
+  // Every spider and Wikidata ID of spider-stats.parquet, once loaded.
+  extra?: ExtraKeys | undefined;
 }
 
-export default function KeySearch({ index, onWanted, map, filter }: KeySearchProps) {
+// What a screen reader says for a row: its name, ID and edits.
+function optionLabel(hit: KeyHit): string {
+  const id = hit.kind === 'wikidata' && hit.label !== hit.key ? `, ${hit.key}` : '';
+  const edits =
+    hit.edits === 0
+      ? 'no suggested edits this week'
+      : `${numberFormat.format(hit.edits)} suggested ${hit.edits === 1 ? 'edit' : 'edits'}`;
+  return `${hit.label}${id}, ${edits}`;
+}
+
+export default function KeySearch({ index, onWanted, map, filter, extra }: KeySearchProps) {
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -44,9 +62,9 @@ export default function KeySearch({ index, onWanted, map, filter }: KeySearchPro
 
   const hits = useMemo(() => {
     if (index.status !== 'ready') return [];
-    const found = searchKeys(index.index, query);
+    const found = searchKeys(index.index, query, 8, extra);
     return [...found.wikidata, ...found.spider];
-  }, [index, query]);
+  }, [index, query, extra]);
 
   // "/" focuses the field, unless one is typing elsewhere.
   useEffect(() => {
@@ -70,9 +88,14 @@ export default function KeySearch({ index, onWanted, map, filter }: KeySearchPro
     input.current?.blur();
   };
 
+  // A key without edits opens its statistics page, from either map.
   const pick = (hit: KeyHit) => {
     const to =
-      map === 'edits' ? toKeyEdits(hit.kind, hit.key) : hit.kind === 'spider' ? toSpider(hit.key) : toWikidata(hit.key);
+      map === 'edits' && hit.edits > 0
+        ? toKeyEdits(hit.kind, hit.key)
+        : hit.kind === 'spider'
+          ? toSpider(hit.key)
+          : toWikidata(hit.key);
     navigate(to());
     close();
   };
@@ -171,7 +194,9 @@ export default function KeySearch({ index, onWanted, map, filter }: KeySearchPro
           {index.status === 'loading' && <p className="key-search__status">Loading names…</p>}
           {index.status === 'error' && <p className="key-search__status">Couldn’t load the names. Try again later.</p>}
           {index.status === 'ready' && hits.length === 0 && (
-            <p className="key-search__status">No brand or spider with suggested edits matches.</p>
+            <p className="key-search__status">
+              {extra ? 'No brand or spider matches.' : 'No brand or spider with suggested edits matches.'}
+            </p>
           )}
           {GROUPS.map(({ kind, title }) => {
             const group = hits.filter((h) => h.kind === kind);
@@ -182,13 +207,16 @@ export default function KeySearch({ index, onWanted, map, filter }: KeySearchPro
                 {group.map((hit) => {
                   row++;
                   const i = row;
+                  const none = hit.edits === 0;
                   return (
                     <div
                       key={hit.key}
                       id={`${listId}-${i}`}
                       role="option"
                       aria-selected={i === active}
-                      className={`key-search__option ${i === active ? 'key-search__option--active' : ''}`}
+                      aria-label={optionLabel(hit)}
+                      title={none ? 'No suggested edits this week: opens its statistics' : undefined}
+                      className={`key-search__option${i === active ? ' key-search__option--active' : ''}${none ? ' key-search__option--none' : ''}`}
                       onMouseDown={(e) => e.preventDefault()}
                       onMouseEnter={() => setActive(i)}
                       onClick={() => pick(hit)}
@@ -197,7 +225,7 @@ export default function KeySearch({ index, onWanted, map, filter }: KeySearchPro
                       {kind === 'wikidata' && hit.label !== hit.key && (
                         <span className="key-search__id">{hit.key}</span>
                       )}
-                      <span className="key-search__count">{numberFormat.format(hit.edits)}</span>
+                      <span className="key-search__count">{none ? 'no edits' : numberFormat.format(hit.edits)}</span>
                     </div>
                   );
                 })}
