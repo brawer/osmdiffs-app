@@ -5,9 +5,12 @@
 # title as the squash commit's title, and that's what release-please.yml reads
 # to pick version bumps and CHANGELOG.md entries.
 #
-# pull_request_target (not pull_request) so this also runs for PRs from
-# forks: it only reads the PR title from the base repo's workflow config, it
-# doesn't need write access to or run any code from the fork.
+# pull_request, not pull_request_target: GitHub now restricts
+# pull_request_target on public repositories by default
+# (https://gh.io/securely-using-pull_request_target), and runs under it
+# fail to start. The check only reads the title from the event and needs
+# no token or secrets, so pull_request does the same job, also for PRs
+# from forks (a first-time contributor's run waits for approval).
 #
 # `synchronize` (a new commit pushed to the PR branch) is in the type list
 # alongside `opened`/`edited`/`reopened`: without it, a PR that receives
@@ -19,7 +22,7 @@
 name: Lint PR title
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, edited, reopened, synchronize]
 
 permissions: {}
