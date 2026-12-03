@@ -26,6 +26,7 @@ import EditActions from './features/edits/EditActions.tsx';
 import ContextDetail from './features/edits/ContextDetail.tsx';
 import EditDetail from './features/edits/EditDetail.tsx';
 import { useContextDetail } from './features/edits/useContextDetail.ts';
+import { outlineTarget, useOsmShape } from './features/edits/useOsmShape.ts';
 import { rememberEdit, useEditDetail } from './features/edits/useEditDetail.ts';
 import DataAge from './features/sources/DataAge.tsx';
 import SourcesPage from './features/sources/SourcesPage.tsx';
@@ -278,6 +279,15 @@ export default function App() {
   const contextRecord = contextDetail.status === 'ready' ? contextDetail.record : undefined;
   const contextRow = contextDetail.status === 'ready' ? contextDetail.row : undefined;
   const editOsm = useOsmObject(editRecord?.osm ?? contextRecord?.osm);
+  // The element the selected item is about, or the place it lies inside,
+  // outlined with its live shape (osmdiffs-app#60).
+  const outlined = outlineTarget(editRecord ?? contextRecord);
+  const outlineShape = useOsmShape(outlined?.ref);
+  const outlineHost = outlined?.host;
+  const outline = useMemo(
+    () => (outlineShape && outlineHost !== undefined ? { shape: outlineShape, host: outlineHost } : undefined),
+    [outlineShape, outlineHost],
+  );
   const counts = useInViewCounts(map, onEdits ? countEdits : countRendered);
 
   const firstRecord = detail.status === 'ready' ? detail.records[0] : undefined;
@@ -471,6 +481,7 @@ export default function App() {
                       action: contextRecord.kind === 'matched' ? 'modify' : 'create',
                       class: contextRecord.class,
                       icon: contextRecord.icon,
+                      outline,
                     }
                   : {
                       position: [selLng, selLat],
@@ -478,11 +489,25 @@ export default function App() {
                       action: editRecord?.action,
                       class: editRecord?.class,
                       icon: editRecord?.icon,
+                      outline,
                     }
                 : undefined,
           })
         : null,
-    [editsTiles, hiddenClasses, showContext, onEdits, selLng, selLat, editRecord, contextRecord, contextRow, filterId, keyCollection],
+    [
+      editsTiles,
+      hiddenClasses,
+      showContext,
+      onEdits,
+      selLng,
+      selLat,
+      editRecord,
+      contextRecord,
+      contextRow,
+      filterId,
+      keyCollection,
+      outline,
+    ],
   );
   const overlay = onEdits ? edits : conflation;
 
