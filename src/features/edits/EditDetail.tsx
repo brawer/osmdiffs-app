@@ -361,7 +361,7 @@ export default function EditDetail({ detail, osm, wide, keyIndex }: EditDetailPr
       <div className="edit__chips">
         <span className="relation-chip">
           <span
-            className={`relation-chip__swatch ${create ? 'swatch--ring' : ''}`}
+            className="relation-chip__swatch"
             style={{ '--swatch': classToken(record.class) } as CSSProperties}
             aria-hidden="true"
           />

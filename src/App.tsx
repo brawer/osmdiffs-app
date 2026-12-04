@@ -500,6 +500,7 @@ export default function App() {
                       // A matched place's dot is at OpenStreetMap's feature.
                       atpPosition: contextRecord.kind === 'matched' ? contextRow?.atpPosition : undefined,
                       action: contextRecord.kind === 'matched' ? 'modify' : 'create',
+                      atpOnly: contextRecord.kind !== 'matched',
                       class: contextRecord.class,
                       icon: contextRecord.icon,
                       outline,

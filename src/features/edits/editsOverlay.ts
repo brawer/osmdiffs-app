@@ -2,29 +2,36 @@
 // SPDX-License-Identifier: MIT
 
 // Draws edits.pmtiles (osmdiffs-app#52, #53): one dot per suggested edit,
-// coloured by the kind of place (`class`). A modify is a filled dot with
-// a halo, a create a ring around a paper-coloured centre. Dots grow with
-// zoom, and the more important edits a little more; street furniture
-// (`infrastructure`) is a little smaller, so that it recedes.
+// coloured by the kind of place (`class`). A modify and a create look the
+// same, a filled dot with a halo, since a reviewer does the same for both:
+// open it and check what we suggest. Dots grow with zoom, and the more
+// important edits a little more; street furniture (`infrastructure`) is
+// a little smaller, so that it recedes.
 //
 // From ICON_MIN_ZOOM on, the dots are large enough to carry the edit's
-// icon from the Maki/Temaki sprite (scripts/sprite.mjs): paper-coloured on
-// a filled dot, in the class colour inside a ring. Icons don't overlap:
-// where two collide, MapLibre keeps the more important edit's, and the
-// other dot stays, without an icon.
+// icon from the Maki/Temaki sprite (scripts/sprite.mjs), paper-coloured.
+// Icons don't overlap: where two collide, MapLibre keeps the more
+// important edit's, and the other dot stays, without an icon.
 //
-// From z13 on, a dashed line runs from where AllThePlaces put a place to
-// its edit, where the two are 5 m or more apart. Beneath the edits, and
-// only when asked for, the `context` layer shows the AllThePlaces places
-// that led to no edit, as small faint dots (matched) and rings (not in
-// OpenStreetMap).
+// Beneath the edits, the `context` layer shows the AllThePlaces places
+// that led to no edit. A matched one is a small dot in its class colour.
+// One that isn't in OpenStreetMap is a smaller, translucent dot until
+// ATP_ICON_ZOOM (street furniture until ATP_STREET_ICON_ZOOM), and from
+// then on an AllThePlaces marker: a paper disc with a ring and an icon
+// in the class colour, a little smaller than an edit's. There are about
+// three times as many of these as edits, so they wait until there is
+// room for them.
+//
+// The dashed line from where AllThePlaces put a place to its OpenStreetMap
+// feature is only drawn for the selected item, ending in an AllThePlaces
+// marker.
 //
 // Filtered to one spider or Wikidata ID (osmdiffs-app#54), the dots come
 // from that key's GeoJSON in edits-by-key.zip instead, which has every
 // one of its edits at every zoom, while edits.pmtiles thins them out
 // below z13. A spider's map also shows its context places, at every zoom
 // (osmdiffs-app#74). The largest keys come as tiles instead, from z0 to
-// z12, overzoomed beyond. The filtered map has no links.
+// z12, overzoomed beyond.
 //
 // The selected item's OpenStreetMap element is outlined with its live
 // shape from the OpenStreetMap API (osmdiffs-app#60): a way as a line, a
@@ -60,11 +67,18 @@ export const SPRITE_ID = 'edits';
 
 // The zoom from which dots carry icons.
 export const ICON_MIN_ZOOM = 13;
+// The zoom from which the places that aren't in OpenStreetMap and led to
+// no edit become AllThePlaces markers with icons; street furniture two
+// zooms later.
+export const ATP_ICON_ZOOM = 16;
+export const ATP_STREET_ICON_ZOOM = 18;
 
 export const DOT_LAYER_ID = 'edits-dot';
 export const ICON_LAYER_ID = 'edits-icon';
-export const LINK_LAYER_ID = 'edits-link';
 export const CONTEXT_LAYER_IDS = ['context-matched', 'context-unmatched'];
+// The icons on the AllThePlaces markers; a click goes to the marker
+// beneath.
+export const CONTEXT_ICON_LAYER_IDS = ['context-unmatched-icon-street', 'context-unmatched-icon'];
 export const INTERACTIVE_LAYER_IDS = [DOT_LAYER_ID, ICON_LAYER_ID];
 
 export interface EditsOptions {
@@ -89,6 +103,9 @@ export interface SelectedEdit {
   action?: string | undefined;
   class?: string | undefined;
   icon?: string | undefined;
+  // A place from AllThePlaces that isn't in OpenStreetMap and led to no
+  // edit: drawn as an AllThePlaces marker rather than an edit's dot.
+  atpOnly?: boolean | undefined;
   // The live shape of the element it is about, or of the place it lies
   // inside (`host`).
   outline?: { shape: FeatureCollection; host: boolean } | undefined;
@@ -100,6 +117,7 @@ function selectionFeatures(selected: SelectedEdit | undefined): GeoJSON.Feature[
     action: selected.action ?? 'modify',
     class: selected.class ?? '',
     icon: selected.icon ?? '',
+    atpOnly: selected.atpOnly ?? false,
   };
   const features: GeoJSON.Feature[] = [];
   for (const feature of selected.outline?.shape.features ?? []) {
@@ -134,9 +152,9 @@ export function classColor(colors: Record<ClassKey, string>): ExpressionSpecific
   ] as unknown as ExpressionSpecification;
 }
 
-const isCreate: ExpressionSpecification = ['==', ['get', 'action'], 'create'];
+const isAtpOnly: ExpressionSpecification = ['==', ['get', 'atpOnly'], true];
+const isStreet: ExpressionSpecification = ['==', ['get', 'class'], 'infrastructure'];
 const isPoint: ExpressionSpecification = ['==', ['geometry-type'], 'Point'];
-const isLink: ExpressionSpecification = ['==', ['get', 'part'], 'link'];
 const isOutline: ExpressionSpecification = ['==', ['get', 'part'], 'outline'];
 const importance: ExpressionSpecification = ['to-number', ['get', 'importance'], 0];
 
@@ -221,7 +239,6 @@ export function editsOverlay(options: EditsOptions): Overlay {
       const full = classColor(colors.editClass);
       // While an edit is selected, the others fade into the land.
       const color = options.selected ? classColor(colors.dimmed.editClass) : full;
-      const link = options.selected ? colors.dimmed.link : colors.link;
       const paper = colors.editPaper;
       const selection = { source: SELECTION_SOURCE_ID } as const;
       const isSelectedPoint: FilterSpecification = ['all', isPoint, ['!', ['has', 'part']]] as FilterSpecification;
@@ -251,42 +268,91 @@ export function editsOverlay(options: EditsOptions): Overlay {
         16,
         3.5,
       ];
+      // An AllThePlaces marker's icon, from `zoom` on.
+      const atpIcon = (id: string, zoom: number, street: boolean): LayerSpecification => ({
+        ...contextBase,
+        id,
+        type: 'symbol',
+        minzoom: zoom,
+        filter: [
+          'all',
+          show,
+          ['==', ['get', 'kind'], 'unmatched'],
+          street ? isStreet : ['!', isStreet],
+          ['has', 'icon'],
+          ['!=', ['get', 'icon'], ''],
+        ] as FilterSpecification,
+        layout: {
+          'icon-image': ['concat', `${SPRITE_ID}:`, ['get', 'icon']],
+          'icon-size': ['interpolate', ['linear'], ['zoom'], zoom, 0.5, zoom + 1.5, 0.62],
+          'icon-allow-overlap': false,
+          'icon-padding': 1,
+          'symbol-sort-key': ['-', 0, importance],
+        },
+        paint: { 'icon-color': color },
+      });
+      // Whether an unmatched place is a marker yet, rather than a dot.
+      const marker = (dot: unknown, disc: unknown): ExpressionSpecification =>
+        [
+          'step',
+          ['zoom'],
+          dot,
+          ATP_ICON_ZOOM,
+          ['case', isStreet, dot, disc],
+          ATP_STREET_ICON_ZOOM,
+          disc,
+        ] as unknown as ExpressionSpecification;
       const contextLayers: LayerSpecification[] = [
+        // In OpenStreetMap, nothing to change.
         {
           ...contextBase,
           id: CONTEXT_LAYER_IDS[0]!,
           type: 'circle',
           filter: ['all', show, ['==', ['get', 'kind'], 'matched']] as FilterSpecification,
-          paint: { 'circle-color': color, 'circle-opacity': 0.6, 'circle-radius': contextRadius },
+          paint: {
+            'circle-color': color,
+            'circle-radius': contextRadius,
+            'circle-stroke-color': paper,
+            'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], CONTEXT_MIN_ZOOM, 0.3, 16, 0.8],
+          },
         },
+        // Not in OpenStreetMap, no new place.
         {
           ...contextBase,
           id: CONTEXT_LAYER_IDS[1]!,
           type: 'circle',
           filter: ['all', show, ['==', ['get', 'kind'], 'unmatched']] as FilterSpecification,
           paint: {
-            'circle-color': 'rgba(0, 0, 0, 0)',
-            'circle-radius': contextRadius,
+            'circle-color': marker(color, paper),
+            'circle-opacity': marker(0.45, 1),
+            'circle-radius': [
+              'interpolate',
+              ['linear'],
+              ['zoom'],
+              0,
+              0.6,
+              CONTEXT_MIN_ZOOM,
+              0.8,
+              14,
+              1,
+              ATP_ICON_ZOOM - 0.01,
+              1.4,
+              ATP_ICON_ZOOM,
+              ['case', isStreet, 1.4, 5.6],
+              ATP_STREET_ICON_ZOOM - 0.01,
+              ['case', isStreet, 2, 6.4],
+              ATP_STREET_ICON_ZOOM,
+              6.4,
+            ],
             'circle-stroke-color': color,
-            'circle-stroke-width': 1,
-            'circle-stroke-opacity': 0.8,
+            'circle-stroke-width': marker(0, 1.5),
           },
         },
-      ];
-      const linkLayers: LayerSpecification[] = [
-        {
-          ...base,
-          id: LINK_LAYER_ID,
-          type: 'line',
-          minzoom: DETAIL_ZOOM,
-          filter: ['all', show, isLink] as FilterSpecification,
-          layout: { 'line-cap': 'round' },
-          paint: { 'line-color': link, 'line-width': 1.2, 'line-dasharray': [2, 2] },
-        },
+        atpIcon(CONTEXT_ICON_LAYER_IDS[0]!, ATP_STREET_ICON_ZOOM, true),
+        atpIcon(CONTEXT_ICON_LAYER_IDS[1]!, ATP_ICON_ZOOM, false),
       ];
       return [
         ...contextLayers,
-        ...(filter ? [] : linkLayers),
         {
           ...base,
           id: DOT_LAYER_ID,
@@ -295,18 +361,10 @@ export function editsOverlay(options: EditsOptions): Overlay {
           // The more important edits on top.
           layout: { 'circle-sort-key': importance },
           paint: {
-            'circle-color': ['case', isCreate, paper, color],
+            'circle-color': color,
             'circle-radius': dotRadius(),
-            'circle-stroke-color': ['case', isCreate, color, paper],
-            'circle-stroke-width': [
-              'interpolate',
-              ['linear'],
-              ['zoom'],
-              0,
-              ['case', isCreate, 0.8, 0.5],
-              ICON_MIN_ZOOM,
-              ['case', isCreate, 2, 1.2],
-            ],
+            'circle-stroke-color': paper,
+            'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 0, 0.5, ICON_MIN_ZOOM, 1.2],
           },
         },
         {
@@ -324,7 +382,7 @@ export function editsOverlay(options: EditsOptions): Overlay {
             // edit's icon wins a collision.
             'symbol-sort-key': ['-', 0, importance],
           },
-          paint: { 'icon-color': ['case', isCreate, color, paper] },
+          paint: { 'icon-color': paper },
         },
         // The outline of the selected item's element, beneath its dot: a
         // line on a paper-coloured casing, so that it reads on any
@@ -374,16 +432,17 @@ export function editsOverlay(options: EditsOptions): Overlay {
             'circle-stroke-width': ['case', ['has', 'member'], 2, 2.5],
           },
         },
-        // The selected edit: a line from where AllThePlaces put it, a
-        // small ring there, and a larger dot with its icon, as in the
-        // panel's title.
+        // The selected item: a dashed line from where AllThePlaces put
+        // it, an AllThePlaces marker there, and a larger dot with its
+        // icon, as in the panel's title. A place that isn't in
+        // OpenStreetMap is itself a larger AllThePlaces marker.
         {
           ...selection,
           id: 'edit-selection-link',
           type: 'line',
           filter: ['==', ['get', 'part'], 'link'],
           layout: { 'line-cap': 'round' },
-          paint: { 'line-color': colors.link, 'line-width': 2, 'line-dasharray': [1, 2] },
+          paint: { 'line-color': colors.link, 'line-width': 1.5, 'line-dasharray': [2, 2] },
         },
         {
           ...selection,
@@ -391,11 +450,24 @@ export function editsOverlay(options: EditsOptions): Overlay {
           type: 'circle',
           filter: ['==', ['get', 'part'], 'atp'],
           paint: {
-            'circle-color': 'rgba(0, 0, 0, 0)',
-            'circle-radius': 4,
+            'circle-color': paper,
+            'circle-radius': ['interpolate', ['linear'], ['zoom'], 0, 5, ICON_MIN_ZOOM, 9, 16, 10.5],
             'circle-stroke-color': full,
             'circle-stroke-width': 2,
           },
+        },
+        {
+          ...selection,
+          id: 'edit-selection-atp-icon',
+          type: 'symbol',
+          filter: ['all', ['==', ['get', 'part'], 'atp'], ['!=', ['get', 'icon'], '']] as FilterSpecification,
+          layout: {
+            'icon-image': ['concat', `${SPRITE_ID}:`, ['get', 'icon']],
+            'icon-size': ['interpolate', ['linear'], ['zoom'], 0, 0.5, ICON_MIN_ZOOM, 0.75, 16, 0.85],
+            'icon-allow-overlap': true,
+            'icon-ignore-placement': true,
+          },
+          paint: { 'icon-color': full },
         },
         {
           ...selection,
@@ -403,10 +475,10 @@ export function editsOverlay(options: EditsOptions): Overlay {
           type: 'circle',
           filter: isSelectedPoint,
           paint: {
-            'circle-color': ['case', isCreate, paper, full],
+            'circle-color': ['case', isAtpOnly, paper, full],
             'circle-radius': ['interpolate', ['linear'], ['zoom'], 0, 7, ICON_MIN_ZOOM, 12, 16, 14],
-            'circle-stroke-color': ['case', isCreate, full, paper],
-            'circle-stroke-width': ['case', isCreate, 3, 2.5],
+            'circle-stroke-color': ['case', isAtpOnly, full, paper],
+            'circle-stroke-width': ['case', isAtpOnly, 3, 2.5],
           },
         },
         {
@@ -420,7 +492,7 @@ export function editsOverlay(options: EditsOptions): Overlay {
             'icon-allow-overlap': true,
             'icon-ignore-placement': true,
           },
-          paint: { 'icon-color': ['case', isCreate, full, paper] },
+          paint: { 'icon-color': ['case', isAtpOnly, full, paper] },
         },
       ];
     },
