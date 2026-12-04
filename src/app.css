@@ -1466,37 +1466,6 @@ button.legend-card__row:hover {
   margin-top: 12px;
 }
 
-.legend-card__check {
-  cursor: pointer;
-}
-
-.legend-card__check input {
-  margin: 0 2px 0 0;
-  accent-color: var(--accent);
-}
-
-.legend-card__swatch--small {
-  width: 7px;
-  height: 7px;
-  margin: 0 1.5px;
-  opacity: 0.8;
-}
-
-.swatch--ring-thin {
-  background: transparent;
-  box-shadow: inset 0 0 0 1.2px var(--swatch);
-}
-
-.legend-card__context {
-  margin-left: 22px;
-}
-
-.legend-card__note {
-  margin: 2px 8px 0;
-  font-size: 0.8rem;
-  color: var(--ink-faint);
-}
-
 /* ---- The edit panel (#52) ---- */
 
 .side-panel__footer {

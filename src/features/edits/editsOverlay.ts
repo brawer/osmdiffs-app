@@ -74,8 +74,6 @@ export interface EditsOptions {
   spriteUrl: string;
   // Classes the legend has switched off.
   hidden: ReadonlySet<ClassKey>;
-  // Whether to draw the places from AllThePlaces that led to no edit.
-  showContext: boolean;
   // The selected edit, drawn on top of the others, which fade.
   selected?: SelectedEdit | undefined;
   // Set when the map is filtered to one key: its data, or undefined
@@ -205,10 +203,6 @@ function keySources(data: KeyData | undefined): Record<string, SourceSpecificati
 export function editsOverlay(options: EditsOptions): Overlay {
   const show = classFilter(options.hidden);
   const filter = options.filter;
-  const showContext = options.showContext && !filter;
-  // On a filtered map, a key's context places are always there; only a
-  // spider has any.
-  const context = showContext || filter ? 'visible' : 'none';
   const tiledKey = filter?.data?.format === 'pmtiles';
   const sources: Record<string, SourceSpecification> = {
     ...(filter ? keySources(filter.data) : { [SOURCE_ID]: { type: 'vector', url: options.sourceUrl } }),
@@ -220,8 +214,9 @@ export function editsOverlay(options: EditsOptions): Overlay {
   return {
     sources,
     sprites: [{ id: SPRITE_ID, url: options.spriteUrl }],
-    interactiveLayerIds:
-      showContext || filter ? [...INTERACTIVE_LAYER_IDS, ...CONTEXT_LAYER_IDS] : INTERACTIVE_LAYER_IDS,
+    // The places from AllThePlaces that led to no edit are always drawn,
+    // and can be clicked like the edits.
+    interactiveLayerIds: [...INTERACTIVE_LAYER_IDS, ...CONTEXT_LAYER_IDS],
     layers: (colors: MapColors): LayerSpecification[] => {
       const full = classColor(colors.editClass);
       // While an edit is selected, the others fade into the land.
@@ -261,7 +256,6 @@ export function editsOverlay(options: EditsOptions): Overlay {
           ...contextBase,
           id: CONTEXT_LAYER_IDS[0]!,
           type: 'circle',
-          layout: { visibility: context },
           filter: ['all', show, ['==', ['get', 'kind'], 'matched']] as FilterSpecification,
           paint: { 'circle-color': color, 'circle-opacity': 0.6, 'circle-radius': contextRadius },
         },
@@ -269,7 +263,6 @@ export function editsOverlay(options: EditsOptions): Overlay {
           ...contextBase,
           id: CONTEXT_LAYER_IDS[1]!,
           type: 'circle',
-          layout: { visibility: context },
           filter: ['all', show, ['==', ['get', 'kind'], 'unmatched']] as FilterSpecification,
           paint: {
             'circle-color': 'rgba(0, 0, 0, 0)',

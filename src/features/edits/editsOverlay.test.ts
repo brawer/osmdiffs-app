@@ -24,7 +24,6 @@ const options = {
   sourceUrl: 'pmtiles://https://example.org/edits.pmtiles',
   spriteUrl: 'https://example.org/sprites/edits',
   hidden: new Set<never>(),
-  showContext: false,
 };
 
 function fullStyle(overlay = editsOverlay(options)) {
@@ -38,9 +37,9 @@ function fullStyle(overlay = editsOverlay(options)) {
 }
 
 describe('editsOverlay', () => {
-  it('is a valid MapLibre style, with and without hidden classes and context', () => {
+  it('is a valid MapLibre style, with and without hidden classes', () => {
     expect(validateStyleMin(fullStyle())).toEqual([]);
-    const other = editsOverlay({ ...options, hidden: new Set(['food', 'other'] as const), showContext: true });
+    const other = editsOverlay({ ...options, hidden: new Set(['food', 'other'] as const) });
     expect(validateStyleMin(fullStyle(other))).toEqual([]);
   });
 
@@ -51,11 +50,8 @@ describe('editsOverlay', () => {
     expect(icons?.type === 'symbol' && icons.layout?.['icon-image']).toEqual(['concat', 'edits:', ['get', 'icon']]);
   });
 
-  it('only lets the context be clicked while it is shown', () => {
-    expect(editsOverlay(options).interactiveLayerIds).toEqual(INTERACTIVE_LAYER_IDS);
-    expect(editsOverlay({ ...options, showContext: true }).interactiveLayerIds.length).toBeGreaterThan(
-      INTERACTIVE_LAYER_IDS.length,
-    );
+  it('lets the places with no edit be clicked too', () => {
+    expect(editsOverlay(options).interactiveLayerIds.length).toBeGreaterThan(INTERACTIVE_LAYER_IDS.length);
   });
 
   it('draws a selected edit, with a line from where AllThePlaces put it', () => {
@@ -98,7 +94,7 @@ describe('editsOverlay', () => {
       // Beneath the edits, at every zoom.
       const context = layers.filter((l) => 'source' in l && l.source === KEY_CONTEXT_SOURCE_ID);
       expect(context.map((l) => l.id)).toEqual(CONTEXT_LAYER_IDS);
-      expect(context.every((l) => l.minzoom === undefined && l.layout?.visibility === 'visible')).toBe(true);
+      expect(context.every((l) => l.minzoom === undefined)).toBe(true);
       expect(layers.findIndex((l) => l.id === CONTEXT_LAYER_IDS[1])).toBeLessThan(
         layers.findIndex((l) => l.id === INTERACTIVE_LAYER_IDS[0]),
       );

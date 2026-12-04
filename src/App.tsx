@@ -209,7 +209,6 @@ export default function App() {
   const [map, setMap] = useState<maplibregl.Map | null>(null);
   const [hidden, setHidden] = useState<ReadonlySet<KnownRelation>>(new Set());
   const [hiddenClasses, setHiddenClasses] = useState<ReadonlySet<ClassKey>>(new Set());
-  const [showContext, setShowContext] = useState(false);
   const [clicked, setClicked] = useState<Clicked | null>(null);
   const wide = useWideScreen();
   const [collapsedWide, setCollapsed] = useState(false);
@@ -492,7 +491,6 @@ export default function App() {
             sourceUrl: editsTiles.sourceUrl,
             spriteUrl: `${window.location.origin}/sprites/edits`,
             hidden: hiddenClasses,
-            showContext,
             filter: filterId ? { data: keyData } : undefined,
             selected:
               onEdits && selLng !== undefined && selLat !== undefined
@@ -520,7 +518,6 @@ export default function App() {
     [
       editsTiles,
       hiddenClasses,
-      showContext,
       onEdits,
       selLng,
       selLat,
@@ -650,8 +647,6 @@ export default function App() {
                 counts={editsTiles ? counts : undefined}
                 hidden={hiddenClasses}
                 onToggle={toggleClass}
-                showContext={showContext}
-                onToggleContext={() => setShowContext((s) => !s)}
               />
             ) : (
               <p className="detail__status">This week’s data has no map of suggested edits.</p>
@@ -667,7 +662,6 @@ export default function App() {
                 counts={keyData ? counts : undefined}
                 hidden={hiddenClasses}
                 onToggle={toggleClass}
-                showContext={(filterEntry?.context ?? 0) > 0}
                 only={keyClasses}
               />
             )}
