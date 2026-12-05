@@ -233,16 +233,13 @@ export async function tilesBbox(archive: PMTiles): Promise<Bbox | undefined> {
 }
 
 // The box to fit the map to: the key's `bbox` from the pipeline, which
-// handles the antimeridian. Runs before brawer/osmdiffs#1117 stretched it
-// to the equator, leaving a south or north of exactly 0; for such a box,
-// the latitudes are taken from the features and its longitudes kept.
-// Once no published release has the bug, the fallback can go
-// (osmdiffs-app#69).
+// handles the antimeridian; or, for a key without one, the box of its
+// features.
 export function collectionBbox(collection: KeyCollection): Bbox | undefined {
   const features = [...collection.features, ...collection.context];
   if (features.length === 0) return undefined;
   const b = collection.bbox;
-  if (b && b[1] !== 0 && b[3] !== 0) return { xmin: b[0], ymin: b[1], xmax: b[2], ymax: b[3] };
+  if (b) return { xmin: b[0], ymin: b[1], xmax: b[2], ymax: b[3] };
   let ymin = Infinity;
   let ymax = -Infinity;
   let xmin = Infinity;
@@ -254,7 +251,7 @@ export function collectionBbox(collection: KeyCollection): Bbox | undefined {
     xmin = Math.min(xmin, x);
     xmax = Math.max(xmax, x);
   }
-  return b ? { xmin: b[0], ymin, xmax: b[2], ymax } : { xmin, ymin, xmax, ymax };
+  return { xmin, ymin, xmax, ymax };
 }
 
 // How many of a key's edits there are of each value of a property, such
