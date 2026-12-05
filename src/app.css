@@ -542,6 +542,40 @@
   width: 30%;
 }
 
+/* With both sources compared, the head names them, so the table needs
+   no section title above it. */
+.detail__tags--compare {
+  margin-top: 4px;
+}
+
+/* A matched place's facts can all move into the table's head. */
+.edit__facts:empty {
+  display: none;
+}
+
+.detail__tags--compare thead th {
+  vertical-align: bottom;
+  padding-bottom: 6px;
+}
+
+.detail__source-note {
+  display: block;
+  margin-top: 2px;
+  font-weight: 400;
+}
+
+.edit a.source-label__link {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--border);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+
+.edit a.source-label__link:hover {
+  text-decoration-color: currentColor;
+}
+
 .detail__tags thead th.detail__mark {
   width: 1.4em;
 }
@@ -1480,13 +1514,13 @@ button.legend-card__row:hover {
 }
 
 .edit-disc--small {
-  width: 18px;
-  height: 18px;
+  width: 0.75rem;
+  height: 0.75rem;
   box-shadow: none;
 }
 
 .edit-disc--small.edit-disc--ring {
-  box-shadow: inset 0 0 0 1.5px var(--disc);
+  box-shadow: inset 0 0 0 2px var(--disc);
 }
 
 /* A source's name after its legend mark, as in the comparison panel's
