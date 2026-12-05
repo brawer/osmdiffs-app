@@ -29,6 +29,7 @@ import { Change } from './Change.tsx';
 import { FlagList } from './FlagChips.tsx';
 import NewPlaces from './NewPlaces.tsx';
 import type { PreviousState } from './useSpiderStats.ts';
+import { spiderSourceUrl } from './spiderSource.ts';
 
 interface SpiderPageProps {
   stats: SpiderStats;
@@ -200,13 +201,6 @@ function brandLabel(b: BrandCount): string {
 
 function offsetText(east: number | null, north: number | null): string {
   return east === null || north === null ? '–' : describeOffset(east, north);
-}
-
-function sourceSearchUrl(spider: string): string {
-  // Spiders live in subfolders such as spiders/infrastructure/, so search
-  // for the file rather than build its path.
-  const q = `repo:alltheplaces/alltheplaces path:locations/spiders filename:${spider}.py`;
-  return `https://github.com/search?type=code&q=${encodeURIComponent(q)}`;
 }
 
 // The Google Maps camera center probes, where the spider has any hits,
@@ -580,7 +574,7 @@ export default function SpiderPage({
       <Section title="Links">
         <ul className="stats__links">
           <li>
-            <a href={sourceSearchUrl(s.spider)} target="_blank" rel="noreferrer">
+            <a href={spiderSourceUrl(s.spider, s.atpSourceFile)} target="_blank" rel="noreferrer">
               Spider source in alltheplaces/alltheplaces
             </a>
           </li>
