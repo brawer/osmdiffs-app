@@ -346,14 +346,14 @@ describe('new places flags', () => {
     expect(ids(spider({ creates: creates({ ownNames: false }) }))).toEqual([]);
   });
 
-  it('flags likely missed matches, with a link to the edits map', () => {
+  it('flags likely missed matches, with a link to the map', () => {
     const similar = (similarName30m: number, candidates: number) => spider({ creates: creates({ similarName30m, candidates }) });
     const [flag] = flagsFor(similar(120, 600), BINS);
     expect(flag?.flag.id).toBe('similar-name-nearby');
     expect(flag?.reason).toBe(
       '120 of 600 features that OpenStreetMap lacks have a similarly named OpenStreetMap feature within 30 m: the kinds may differ, so they don’t match',
     );
-    expect(flag?.links).toEqual([{ text: 'Show them on the edits map', target: { kind: 'spider-edits', spider: 'test' } }]);
+    expect(flag?.links).toEqual([{ text: 'Show them on the map', target: { kind: 'spider-edits', spider: 'test' } }]);
     expect(ids(similar(49, 100))).not.toContain('similar-name-nearby');
     expect(ids(similar(50, 501))).not.toContain('similar-name-nearby');
   });

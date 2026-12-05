@@ -6,19 +6,17 @@
 // applies now) and the map is restyled when the system switches.
 
 import { cssVar } from '../lib/theme.ts';
-import type { KnownRelation } from '../lib/data/conflatedTiles.ts';
 import { CLASS_KEYS, type ClassKey } from '../lib/data/editsTiles.ts';
 import { BASEMAP_FALLBACK, currentBasemapColors, type BasemapColors } from './basemapStyle.ts';
 
 export interface MapColors {
   basemap: BasemapColors;
-  relation: Record<KnownRelation | 'other', string>;
   // The edits map's dots, by edits.pmtiles' `class`.
   editClass: Record<ClassKey, string>;
   // The centre of a create's ring, the halo around the edits' dots, and
   // an icon on a filled dot: white, or the land in the dark.
   editPaper: string;
-  // The connector between an AllThePlaces point and its OSM shape.
+  // The connector between where AllThePlaces put a place and its dot.
   link: string;
   // Thin ring around dots, so overlapping ones stay apart.
   halo: string;
@@ -26,7 +24,6 @@ export interface MapColors {
   // the same colours, mostly faded into the land, so the selected place
   // stands out but the map still reads.
   dimmed: {
-    relation: Record<KnownRelation | 'other', string>;
     editClass: Record<ClassKey, string>;
     link: string;
   };
@@ -62,7 +59,6 @@ function withDimmed(colors: Omit<MapColors, 'dimmed'>): MapColors {
   return {
     ...colors,
     dimmed: {
-      relation: fadeAll(colors.relation, land),
       editClass: fadeAll(colors.editClass, land),
       link: fade(colors.link, land),
     },
@@ -89,30 +85,18 @@ function editClassColors(get: (name: `--${string}`, fallback: string) => string)
   >;
 }
 
-// Light-theme fallbacks, for when theme.css hasn't been applied (tests).
-const FALLBACK = {
-  same: '#3d6f96',
-  missing: '#8c3f5c',
-  locatedIn: '#e2823f',
-  deletion: '#c1523a',
-  other: '#6a6454',
-};
+// Light-theme fallback of the link colour, for when theme.css hasn't
+// been applied (tests).
+const LINK_FALLBACK = '#6a6454';
 
 export function currentMapColors(): MapColors {
   const get = (name: `--${string}`, fallback: string) => cssVar(name) || fallback;
   const basemap = currentBasemapColors();
   return withDimmed({
     basemap,
-    relation: {
-      same: get('--rel-same', FALLBACK.same),
-      missing_in_osm: get('--rel-missing', FALLBACK.missing),
-      located_in: get('--rel-located-in', FALLBACK.locatedIn),
-      deletion_candidate: get('--rel-deletion', FALLBACK.deletion),
-      other: get('--rel-other', FALLBACK.other),
-    },
     editClass: editClassColors(get),
     editPaper: get('--edit-paper', '#ffffff'),
-    link: get('--ink-faint', FALLBACK.other),
+    link: get('--ink-faint', LINK_FALLBACK),
     halo: basemap.land,
   });
 }
@@ -120,16 +104,9 @@ export function currentMapColors(): MapColors {
 export function fallbackMapColors(): MapColors {
   return withDimmed({
     basemap: BASEMAP_FALLBACK,
-    relation: {
-      same: FALLBACK.same,
-      missing_in_osm: FALLBACK.missing,
-      located_in: FALLBACK.locatedIn,
-      deletion_candidate: FALLBACK.deletion,
-      other: FALLBACK.other,
-    },
     editClass: editClassColors((_name, fallback) => fallback),
     editPaper: '#ffffff',
-    link: FALLBACK.other,
+    link: LINK_FALLBACK,
     halo: BASEMAP_FALLBACK.land,
   });
 }

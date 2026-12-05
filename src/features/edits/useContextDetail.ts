@@ -5,10 +5,17 @@
 // its point in the `context` layer of edits.pmtiles, then, by its fid, its
 // row in conflated.pmtiles, which has every AllThePlaces tag and where
 // AllThePlaces put it.
+//
+// An AllThePlaces selection is a spider and a position. An old link of
+// the matches map has where AllThePlaces put the place, which led to an
+// edit or to a context point (osmdiffs-app#61): the nearest of that
+// spider's edits and context points is taken, and if it is an edit, it
+// is handed to `onEdit`, which selects it instead.
 
-import { useEffect, useState } from 'react';
+import type { Position } from 'geojson';
+import { useEffect, useRef, useState } from 'react';
 import type { ConflatedRecord, ConflatedTiles } from '../../lib/data/conflatedTiles.ts';
-import type { ContextRecord, EditsTiles } from '../../lib/data/editsTiles.ts';
+import { distanceMeters, type ContextRecord, type EditRecord, type EditsTiles } from '../../lib/data/editsTiles.ts';
 import { selectionToString, type Selection } from '../../lib/route.ts';
 
 export type ContextDetailState =
@@ -29,14 +36,26 @@ export function rememberContextFid(selection: Selection, fid: number): void {
   if (fids.size > 200) fids.delete(fids.keys().next().value!);
 }
 
+// How far an edit is from where an AllThePlaces selection points: from
+// its dot, or from where AllThePlaces put its place.
+function editDistance(edit: EditRecord, near: Position): number {
+  const at = distanceMeters(near, edit.position);
+  return edit.atpPosition ? Math.min(at, distanceMeters(near, edit.atpPosition)) : at;
+}
+
 export function useContextDetail(
   tiles: EditsTiles | null,
   conflated: ConflatedTiles | null,
   selection: Selection | undefined,
+  onEdit?: (edit: EditRecord) => void,
 ): ContextDetailState {
   const atp = selection?.kind === 'atp' ? selection : undefined;
   const key = atp ? selectionToString(atp) : '';
   const [result, setResult] = useState<{ key: string; state: ContextDetailState } | null>(null);
+  const onEditRef = useRef(onEdit);
+  useEffect(() => {
+    onEditRef.current = onEdit;
+  }, [onEdit]);
 
   useEffect(() => {
     if (!tiles || !key) return;
@@ -46,7 +65,20 @@ export function useContextDetail(
       if (!stale) setResult({ key, state });
     };
     (async () => {
-      const record = await tiles.lookupContext([Number(lng), Number(lat)], { spider, fid: fids.get(key) });
+      const near: Position = [Number(lng), Number(lat)];
+      const fid = fids.get(key);
+      // A context point clicked on a spider's map is that very point.
+      const [record, edit] = await Promise.all([
+        tiles.lookupContext(near, { spider, fid }),
+        fid === undefined ? tiles.lookup(near, { hint: { spider } }) : undefined,
+      ]);
+      if (stale) return;
+      // A clicked context point is right at the selection; an edit only
+      // wins if it is clearly nearer.
+      if (edit && (!record || editDistance(edit, near) + 1 < distanceMeters(near, record.position))) {
+        onEditRef.current?.(edit);
+        return;
+      }
       if (!record) return done({ status: 'unavailable' });
       done({ status: 'ready', record, rowStatus: 'loading' });
       let row: ConflatedRecord | undefined;

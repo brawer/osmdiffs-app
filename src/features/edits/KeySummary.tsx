@@ -1,16 +1,14 @@
 // SPDX-FileCopyrightText: 2026 Sascha Brawer <sascha@brawer.ch>
 // SPDX-License-Identifier: MIT
 
-// The panel at rest on a map filtered to one spider or Wikidata ID
-// (osmdiffs-app#54): the key's name and number of edits, a bar per topic,
-// and a link to its statistics page. The legend below it counts the
-// key's edits in view by kind of place. A spider's map also shows its
+// What a map filtered to one spider or Wikidata ID shows (osmdiffs-app#54),
+// on the key's page, below its name: its number of edits and a bar per
+// topic. The legend below it counts the key's edits in view by kind of
+// place. A spider's map also shows its
 // places that led to no edit (osmdiffs-app#74), counted here. A key
 // stored as tiles has no topics to count: its tiles have one per edit,
 // and only those in view.
 
-import Link from '../../components/Link.tsx';
-import { toSpider, toWikidata } from '../../components/linkTo.ts';
 import { countBy, type KeyKind } from '../../lib/data/editsByKey.ts';
 import type { KeyEditsState, KeyIndexState } from './useEditsByKey.ts';
 import { actionCount, keyLabel } from './keyLabel.ts';
@@ -25,14 +23,6 @@ interface KeySummaryProps {
   edits: KeyEditsState;
 }
 
-function StatsLink({ kind, keyId }: { kind: KeyKind; keyId: string }) {
-  return (
-    <Link to={kind === 'spider' ? toSpider(keyId) : toWikidata(keyId)} className="key-summary__stats">
-      {kind === 'spider' ? 'Statistics of this spider' : 'Statistics of this Wikidata ID'} →
-    </Link>
-  );
-}
-
 export default function KeySummary({ kind, keyId, index, edits }: KeySummaryProps) {
   const entry = index.status === 'ready' ? index.index[kind][keyId] : undefined;
   const name = keyLabel(kind, keyId, entry);
@@ -44,19 +34,6 @@ export default function KeySummary({ kind, keyId, index, edits }: KeySummaryProp
   const most = Math.max(1, ...topics.map(([, n]) => n));
   return (
     <section className="key-summary">
-      <h2 className="detail__title">{name}</h2>
-      <p className="key-summary__kind">
-        {kind === 'spider' ? (
-          'AllThePlaces spider'
-        ) : (
-          <>
-            Brand, operator or network ·{' '}
-            <a href={`https://www.wikidata.org/wiki/${keyId}`} target="_blank" rel="noreferrer">
-              {keyId}
-            </a>
-          </>
-        )}
-      </p>
       {edits.status === 'missing' ? (
         <p className="key-summary__status">No suggested edits for {name} this week.</p>
       ) : edits.status === 'error' ? (
@@ -76,8 +53,8 @@ export default function KeySummary({ kind, keyId, index, edits }: KeySummaryProp
                 )}
                 {context > 0 && (
                   <span className="key-summary__actions">
-                    and {numberFormat.format(context)} {context === 1 ? 'place' : 'places'} from AllThePlaces with
-                    no edit
+                    and {numberFormat.format(context)} {context === 1 ? 'place' : 'places'} from AllThePlaces with no
+                    edit
                   </span>
                 )}
               </>
@@ -98,7 +75,6 @@ export default function KeySummary({ kind, keyId, index, edits }: KeySummaryProp
           )}
         </>
       )}
-      <StatsLink kind={kind} keyId={keyId} />
     </section>
   );
 }

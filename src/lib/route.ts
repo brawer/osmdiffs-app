@@ -12,21 +12,19 @@
 //   /wikidata/Q379911                   one brand, operator or network
 //   /sources                            where the data comes from
 //   /spiders/denner_ch/14/47.37/8.54    any view, plus a camera
-//   ...?sel=way/608979139               any of the above, plus a selection
+//   ...?sel=edit/80285b256d962caf/47.3700412/8.5401123
+//                                       any of the above, plus a selection
 //   ...?sel=atp/denner_ch/47.37011/8.54012
-//   /edits                              the map of suggested edits
-//   /edits/12/47.37/8.54                the same, plus a camera
-//   /edits?sel=edit/80285b256d962caf/47.3700412/8.5401123
-//   /edits/spiders/denner_ch            the edits of one spider
-//   /edits/wikidata/Q379911/12/47.37/8.54
-//                                       the edits of one Wikidata ID
 //
-// The app has two maps: the matches between AllThePlaces and
-// OpenStreetMap (conflated.pmtiles), which is the default, and the
-// suggested edits (edits.pmtiles), whose paths start with /edits. Which
-// map is shown is independent of the camera, so switching keeps it. On
-// the edits map, a spider or a Wikidata ID filters the map to its edits
-// (osmdiffs-app#54); on the matches map, it opens its statistics page.
+// The map shows the suggested edits (edits.pmtiles). On a spider's or a
+// Wikidata ID's page, it is filtered to that key's edits and places
+// (osmdiffs-app#54).
+//
+// Links from before osmdiffs-app#61 keep working: the app then had a
+// second map of matches, the default, and the edits map's paths started
+// with /edits, which is now dropped. Such a link's `?sel=node/…`,
+// `?sel=way/…` or `?sel=relation/…` selects the edit of that element, or
+// else its place; see useLegacySelection.ts.
 //
 // Path-based like osmviews-app's /<zoom>/<lat>/<lng>, not a #-fragment.
 // Deep links rely on the CDN's 404 -> index.html fallback
@@ -47,35 +45,21 @@ export interface Camera {
 
 export type OsmType = 'node' | 'way' | 'relation';
 
-// A selected item on the map. Anything with an OpenStreetMap side (a
-// matched place, the host of a located_in place, a deletion candidate) is
-// selected by its OSM ID. A place that only AllThePlaces has carries no
-// stable ID (see docs/outputs/CONFLATED_TILES.md in brawer/osmdiffs), so it
-// is selected by its spider and position, and found again as the nearest
-// feature of that spider.
+// A selected item on the map. An edit is selected by its ID in
+// edits.parquet and its position, which says which detail tile of
+// edits.pmtiles to look it up in. A place from AllThePlaces that led to
+// no edit (the `context` layer) carries no stable ID, so it is selected
+// by its spider and the position of its dot, and found again as the
+// nearest point of that spider.
 //
-// On the edits map, an edit is selected by its ID in edits.parquet and
-// its position, which says which detail tile of edits.pmtiles to look
-// it up in. A place from AllThePlaces that led to no edit (the `context`
-// layer) is selected like an AllThePlaces place on the matches map, by
-// its spider and the position of its dot.
+// An OpenStreetMap element only comes from an old link of the matches
+// map, and is replaced by the edit or place it stands for.
 export type Selection =
   | { kind: 'osm'; type: OsmType; id: number }
   | { kind: 'atp'; spider: string; lat: number; lng: number }
   | { kind: 'edit'; id: string; lat: number; lng: number };
 
-// Which of the two maps is shown. A route without one shows the matches.
-export type MapKind = 'matches' | 'edits';
-
-// The views the edits map has: all edits, or those of one spider or
-// Wikidata ID. The others are pages over the matches map.
-export function isEditsView(view: View): boolean {
-  return view.kind === 'map' || view.kind === 'spider' || view.kind === 'wikidata';
-}
-
 export interface Route {
-  // Undefined for the matches map, so that its routes stay as they were.
-  map?: MapKind;
   view: View;
   camera?: Camera;
   selection?: Selection;
@@ -147,13 +131,13 @@ export function selectionToString(selection: Selection): string {
   }
 }
 
+// The prefix of the edits map's paths before osmdiffs-app#61.
 const EDITS_PREFIX = /^\/edits(?=\/|$)/;
 
 // Parses a URL's path and query into a Route. A path the app doesn't know
 // opens the plain map, rather than an error page.
 export function parseRoute(pathname: string, search = ''): Route {
-  const edits = EDITS_PREFIX.test(pathname);
-  const path = edits ? pathname.replace(EDITS_PREFIX, '') : pathname;
+  const path = pathname.replace(EDITS_PREFIX, '');
   let route: Route = { view: { kind: 'map' } };
   for (const [pattern, toView] of VIEW_PATTERNS) {
     const m = path.match(pattern);
@@ -164,15 +148,9 @@ export function parseRoute(pathname: string, search = ''): Route {
     if (camera) route.camera = camera;
     break;
   }
-  if (edits && !isEditsView(route.view)) {
-    // A page the edits map doesn't have opens the edits map itself.
-    route.view = { kind: 'map' };
-  }
-  // Each map has its own kinds of item. On the edits map, an
-  // AllThePlaces place is one that led to no edit.
   const selection = parseSelection(new URLSearchParams(search).get('sel'));
-  if (selection && (edits ? selection.kind !== 'osm' : selection.kind !== 'edit')) route.selection = selection;
-  return edits ? { map: 'edits', ...route } : route;
+  if (selection) route.selection = selection;
+  return route;
 }
 
 function viewToPath(view: View): string {
@@ -191,7 +169,7 @@ function viewToPath(view: View): string {
 }
 
 export function routeToUrl(route: Route): string {
-  let path = (route.map === 'edits' ? '/edits' : '') + viewToPath(route.view);
+  let path = viewToPath(route.view);
   if (route.camera) {
     const { zoom, lat, lng } = route.camera;
     path += `/${round(zoom, 2)}/${round(lat, 5)}/${round(lng, 5)}`;
@@ -199,16 +177,6 @@ export function routeToUrl(route: Route): string {
   if (path === '') path = '/';
   // Not URLSearchParams.toString(), which would escape the slashes.
   return route.selection ? `${path}?sel=${selectionToString(route.selection)}` : path;
-}
-
-// The route that shows `map` instead of the current one: the same view,
-// if that map has it, and the same camera. The selection is dropped,
-// since an edit and a matched place are different items.
-export function switchMap(route: Route, map: MapKind): Route {
-  const view: View = map === 'edits' && !isEditsView(route.view) ? { kind: 'map' } : route.view;
-  const next: Route = map === 'edits' ? { map, view } : { view };
-  if (route.camera) next.camera = route.camera;
-  return next;
 }
 
 function round(n: number, digits: number): number {

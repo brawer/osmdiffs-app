@@ -19,16 +19,15 @@ describe('keyLabel', () => {
   });
 });
 
-describe('links to a key on the edits map', () => {
-  it('go to its edits without a camera, so that the map fits them', () => {
-    expect(routeToUrl(toKeyEdits('spider', 'migros_ch')())).toBe('/edits/spiders/migros_ch');
-    expect(routeToUrl(toKeyEdits('wikidata', 'Q680727')())).toBe('/edits/wikidata/Q680727');
+describe('links to a key', () => {
+  it('go to its page without a camera, so that the filtered map fits its edits', () => {
+    expect(routeToUrl(toKeyEdits('spider', 'migros_ch')())).toBe('/spiders/migros_ch');
+    expect(routeToUrl(toKeyEdits('wikidata', 'Q680727')())).toBe('/wikidata/Q680727');
   });
 
   it('come back to all edits where the camera is', () => {
     const camera = { zoom: 9, lat: 47, lng: 8 };
-    expect(toAllEdits({ map: 'edits', view: { kind: 'wikidata', qid: 'Q1' }, camera })).toEqual({
-      map: 'edits',
+    expect(toAllEdits({ view: { kind: 'wikidata', qid: 'Q1' }, camera })).toEqual({
       view: { kind: 'map' },
       camera,
     });

@@ -2,22 +2,28 @@
 // SPDX-License-Identifier: MIT
 
 // The panel for a place from AllThePlaces that led to no edit, from the
-// edits map's `context` layer (osmdiffs-app#52): why there is no edit,
-// the OpenStreetMap element it matched or the place it would be in, its
-// AllThePlaces tags from conflated.pmtiles, and where it comes from.
+// map's `context` layer (osmdiffs-app#52): why there is no edit, the
+// OpenStreetMap element it matched or the place it would be in, its
+// AllThePlaces tags from conflated.pmtiles, and where it comes from. For
+// a matched place, the tags are side by side with those of the element
+// as it is now on OpenStreetMap (osmdiffs-app#61), as on the matches map
+// before.
 
 import type { CSSProperties } from 'react';
 import BreakableKey from '../../components/BreakableKey.tsx';
 import Link from '../../components/Link.tsx';
 import { toSpider } from '../../components/linkTo.ts';
 import type { KeyIndex } from '../../lib/data/editsByKey.ts';
+import type { CameraCorrection } from '../conflation/cameraCorrection.ts';
+import { compareTags, type TagAgreement } from '../conflation/compareTags.ts';
 import type { OsmElementState } from '../conflation/useOsmElement.ts';
 import { relationLabel } from '../conflation/relations.ts';
 import { CLASS_LABELS, classToken } from './classes.ts';
+import { distanceMeters } from '../../lib/data/editsTiles.ts';
 import { formatMeters } from './format.ts';
 import IconDisc from './IconDisc.tsx';
 import KeyEditsLink from './KeyEditsLink.tsx';
-import { TagValue } from './TagDiff.tsx';
+import { TagValue, type LabelOf } from './TagDiff.tsx';
 import { qidsIn } from './tagDiff.ts';
 import type { ContextDetailState } from './useContextDetail.ts';
 import { useWikidataLabels } from './useWikidataLabels.ts';
@@ -27,18 +33,129 @@ function osmUrl(osm: { type: string; id: number }): string {
   return `https://www.openstreetmap.org/${osm.type}/${osm.id}`;
 }
 
+function spotUrl(position: number[]): string {
+  return `https://www.openstreetmap.org/#map=19/${position[1]!.toFixed(6)}/${position[0]!.toFixed(6)}`;
+}
+
+const AGREEMENT_MARKS: Record<TagAgreement, { mark: string; label: string }> = {
+  same: { mark: '=', label: 'Same in both' },
+  differ: { mark: '≠', label: 'Differs' },
+  'atp-only': { mark: '', label: 'Only in AllThePlaces' },
+  'osm-only': { mark: '', label: 'Only in OpenStreetMap' },
+};
+
+// The AllThePlaces tags, and for a matched place, the OpenStreetMap
+// element's beside them, key by key.
+function TagTable({
+  atp,
+  osm,
+  labelOf,
+}: {
+  atp: Record<string, string>;
+  osm: Record<string, string> | undefined;
+  labelOf: LabelOf;
+}) {
+  const rows = compareTags(atp, osm ?? {});
+  const compare = osm !== undefined;
+  return (
+    <table className="detail__tags">
+      <thead>
+        <tr>
+          <th scope="col">Key</th>
+          <th scope="col">AllThePlaces</th>
+          {compare && (
+            <>
+              <th scope="col" className="detail__mark">
+                <span className="visually-hidden">Agreement</span>
+              </th>
+              <th scope="col">OpenStreetMap</th>
+            </>
+          )}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr key={row.key} className={`detail__tag detail__tag--${row.agreement}`}>
+            <th scope="row">
+              <BreakableKey text={row.key} />
+            </th>
+            <td>{row.atp !== undefined && <TagValue value={row.atp} labelOf={labelOf} />}</td>
+            {compare && (
+              <>
+                <td className="detail__mark" title={AGREEMENT_MARKS[row.agreement].label}>
+                  {AGREEMENT_MARKS[row.agreement].mark}
+                  <span className="visually-hidden">{AGREEMENT_MARKS[row.agreement].label}</span>
+                </td>
+                <td>{row.osm !== undefined && <TagValue value={row.osm} labelOf={labelOf} />}</td>
+              </>
+            )}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+// A place whose position looks copied from a Google Maps URL, the map's
+// camera center west of the place (brawer/osmdiffs#973).
+function CorrectedPosition({ correction }: { correction: CameraCorrection }) {
+  const { kind, published, corrected, shiftDeg } = correction;
+  const amount = `${Math.abs(shiftDeg).toFixed(4)}° (${formatMeters(distanceMeters(published, corrected))})`;
+  const direction = shiftDeg < 0 ? 'west' : 'east';
+  return (
+    <>
+      <dt>Position</dt>
+      {kind === 'moved' ? (
+        <dd>
+          Moved {amount} {direction} from where AllThePlaces put it, which looks like a Google Maps camera center.{' '}
+          <a href={spotUrl(published)} target="_blank" rel="noreferrer">
+            Open the original spot on OpenStreetMap
+          </a>
+        </dd>
+      ) : (
+        <dd>
+          Its spider’s positions often look copied from Google Maps. If this one is too, the place is {amount}{' '}
+          {direction} of where AllThePlaces put it.{' '}
+          <a href={spotUrl(corrected)} target="_blank" rel="noreferrer">
+            Open that spot on OpenStreetMap
+          </a>
+        </dd>
+      )}
+    </>
+  );
+}
+
+// The OpenStreetMap side of a matched place's tags, or why there is none.
+function osmSide(osm: OsmElementState): { tags: Record<string, string> | undefined; note?: string } {
+  switch (osm.status) {
+    case 'found':
+      return { tags: osm.tags };
+    case 'deleted':
+      return { tags: undefined, note: 'Someone deleted it from OpenStreetMap after this run.' };
+    case 'loading':
+      return { tags: undefined, note: 'Loading its tags from OpenStreetMap…' };
+    case 'error':
+      return { tags: undefined, note: 'Couldn’t load its tags from OpenStreetMap. Try again later.' };
+    case 'idle':
+      return { tags: undefined };
+  }
+}
+
 interface ContextDetailProps {
   detail: ContextDetailState;
   osm: OsmElementState;
   keyIndex?: KeyIndex | undefined;
+  // For a place whose position looks copied from Google Maps.
+  correction?: CameraCorrection | undefined;
 }
 
-export default function ContextDetail({ detail, osm, keyIndex }: ContextDetailProps) {
+export default function ContextDetail({ detail, osm, keyIndex, correction }: ContextDetailProps) {
   const record = detail.status === 'ready' ? detail.record : undefined;
   const row = detail.status === 'ready' ? detail.row : undefined;
-  const atpTags = Object.entries(row?.atpTags ?? {}).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  const atpTags = row?.atpTags ?? {};
+  const side = record?.kind === 'matched' && record.osm ? osmSide(osm) : undefined;
   const labelOf = useWikidataLabels(
-    atpTags.flatMap(([, v]) => qidsIn(v)),
+    [...Object.values(atpTags), ...Object.values(side?.tags ?? {})].flatMap(qidsIn),
     keyIndex,
   );
 
@@ -53,7 +170,14 @@ export default function ContextDetail({ detail, osm, keyIndex }: ContextDetailPr
   }
 
   const matched = record.kind === 'matched';
-  const name = record.name ?? record.brand ?? row?.atpTags.name ?? row?.atpTags.brand ?? CLASS_LABELS[record.class];
+  const name =
+    record.name ??
+    record.brand ??
+    row?.atpTags.name ??
+    row?.atpTags.brand ??
+    side?.tags?.name ??
+    side?.tags?.brand ??
+    CLASS_LABELS[record.class];
   const changed = record.osm?.version !== undefined && osm.status === 'found' && osm.version !== record.osm.version;
   return (
     <article className="edit">
@@ -108,25 +232,31 @@ export default function ContextDetail({ detail, osm, keyIndex }: ContextDetailPr
             <dd>AllThePlaces puts it {formatMeters(row.offsetMeters)} away</dd>
           </>
         )}
+        {!matched && row?.atpPosition && (
+          <>
+            <dt>Location</dt>
+            <dd>
+              <a href={spotUrl(row.atpPosition)} target="_blank" rel="noreferrer">
+                Open this spot on OpenStreetMap
+              </a>
+            </dd>
+          </>
+        )}
+        {correction && <CorrectedPosition correction={correction} />}
       </dl>
       <section className="edit__section">
         <h3 className="edit__section-title">
-          <span>AllThePlaces</span>
-          {atpTags.length > 0 && <span>{atpTags.length} tags</span>}
+          <span>{side ? 'Tags' : 'AllThePlaces'}</span>
+          {Object.keys(atpTags).length > 0 && <span>{Object.keys(atpTags).length} from AllThePlaces</span>}
         </h3>
-        {atpTags.length > 0 ? (
-          <dl className="tag-list">
-            {atpTags.map(([key, value]) => (
-              <div key={key} className="tag-list__row">
-                <dt>
-                  <BreakableKey text={key} />
-                </dt>
-                <dd>
-                  <TagValue value={value} labelOf={labelOf} />
-                </dd>
-              </div>
-            ))}
-          </dl>
+        {side?.note && <p className="edit__status">{side.note}</p>}
+        {changed && (
+          <p className="edit__status">
+            Someone edited it on OpenStreetMap after this run, so some differences may already be fixed.
+          </p>
+        )}
+        {Object.keys(atpTags).length > 0 ? (
+          <TagTable atp={atpTags} osm={side?.tags} labelOf={labelOf} />
         ) : (
           <p className="edit__status">
             {detail.status === 'ready' && detail.rowStatus === 'loading'

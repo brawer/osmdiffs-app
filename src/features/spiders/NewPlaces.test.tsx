@@ -52,7 +52,7 @@ describe('FlagList', () => {
     };
     const html = renderToStaticMarkup(<FlagList flags={[raised]} />);
     expect(html).toContain(
-      '<span class="flag-list__reason">Brand <a href="/wikidata/Q1">Q1</a> (Shop): 30 features in KE. <a href="/edits/spiders/shop">Show them</a></span>',
+      '<span class="flag-list__reason">Brand <a href="/wikidata/Q1">Q1</a> (Shop): 30 features in KE. <a href="/spiders/shop">Show them</a></span>',
     );
   });
 });

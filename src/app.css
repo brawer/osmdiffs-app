@@ -606,10 +606,6 @@ button.legend-card__row:hover {
   outline-offset: -2px;
 }
 
-.legend-card__row--static {
-  cursor: default;
-}
-
 .legend-card__row--hidden {
   color: var(--ink-faint);
 }
@@ -1410,44 +1406,7 @@ button.legend-card__row:hover {
   padding-left: 18px;
 }
 
-/* ---- The edits map (#52) ---- */
-
-/* The switch between the two maps, at the top of the legend. */
-.map-switch {
-  display: flex;
-  gap: 2px;
-  margin-bottom: 14px;
-  padding: 3px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--paper-dim);
-}
-
-.map-switch__side {
-  flex: 1;
-  padding: 6px 8px;
-  border-radius: 7px;
-  color: var(--ink-soft);
-  font-size: 0.88rem;
-  text-align: center;
-  text-decoration: none;
-}
-
-.map-switch__side:hover {
-  color: var(--ink);
-}
-
-.map-switch__side--current {
-  background: var(--paper-raised);
-  box-shadow: 0 1px 3px var(--shadow);
-  color: var(--ink);
-  font-weight: 700;
-}
-
-.map-switch__side:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
+/* ---- The map of suggested edits (#52) ---- */
 
 .legend-card__title--split {
   display: flex;
@@ -2126,13 +2085,6 @@ button.legend-card__row:hover {
 
 /* ---- A key's edits in the panel (#54) ---- */
 
-.key-summary__kind {
-  margin: -4px 0 12px;
-  color: var(--ink-soft);
-  font-size: 0.88rem;
-}
-
-.key-summary__kind a,
 .key-summary a,
 .stats__edits {
   color: var(--accent);
@@ -2191,12 +2143,6 @@ button.legend-card__row:hover {
 .key-summary__status {
   margin: 0 0 12px;
   color: var(--ink-soft);
-}
-
-.key-summary__stats {
-  display: inline-block;
-  margin: 0 0 20px;
-  font-size: 0.88rem;
 }
 
 .stats__edits {

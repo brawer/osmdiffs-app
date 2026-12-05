@@ -2,8 +2,12 @@
 // SPDX-License-Identifier: MIT
 
 // The panel content for the spider list, a spider page and a Wikidata
-// page, once the statistics are there.
+// page, once the statistics are there. A spider's or a Wikidata ID's page
+// filters the map to its edits (osmdiffs-app#61): `summary` says what is
+// on the map, right below the page's title, even while the statistics
+// load.
 
+import type { ReactNode } from 'react';
 import { compare, previousOf, type Comparison } from '../../lib/changes.ts';
 import type { Bbox } from '../../lib/data/bbox.ts';
 import type { SpiderStatsFile } from '../../lib/data/spiderStats.ts';
@@ -21,8 +25,10 @@ interface SpiderViewsProps {
   state: SpiderStatsState;
   conflatedUrl: string | undefined;
   onZoomTo: (bbox: Bbox) => void;
-  // For links to the edits map, once loaded.
+  // For links to the edits of a key, once loaded.
   keyIndex?: KeyIndex | undefined;
+  // On a spider's or a Wikidata ID's page, its edits on the map.
+  summary?: ReactNode;
 }
 
 // One comparison per pair of files, kept while both are.
@@ -36,11 +42,12 @@ function comparisonOf(file: SpiderStatsFile, previous: PreviousState): Compariso
   return byPrevious.get(previous.file) ?? null;
 }
 
-export default function SpiderViews({ view, state, conflatedUrl, onZoomTo, keyIndex }: SpiderViewsProps) {
+export default function SpiderViews({ view, state, conflatedUrl, onZoomTo, keyIndex, summary }: SpiderViewsProps) {
   if (state.status !== 'ready') {
     return (
       <div className="stats">
         <h2 className="detail__title">{view.kind === 'spider' ? view.spider : view.kind === 'wikidata' ? view.qid : 'Spiders'}</h2>
+        {summary}
         <StatsStatus state={state} />
       </div>
     );
@@ -56,7 +63,8 @@ export default function SpiderViews({ view, state, conflatedUrl, onZoomTo, keyIn
         return (
           <div className="stats">
             <h2 className="detail__title">{view.spider}</h2>
-            <p className="stats__note">This build has no spider of that name.</p>
+            {summary}
+            <p className="stats__note">This build has no statistics for a spider of that name.</p>
           </div>
         );
       }
@@ -71,7 +79,7 @@ export default function SpiderViews({ view, state, conflatedUrl, onZoomTo, keyIn
           previousHasCreates={comparison?.previousHasCreates ?? false}
           conflatedUrl={conflatedUrl}
           onZoomTo={onZoomTo}
-          editsLink={<KeyEditsLink kind="spider" keyId={stats.spider} index={keyIndex} className="stats__edits" />}
+          editsLink={summary ?? <KeyEditsLink kind="spider" keyId={stats.spider} index={keyIndex} className="stats__edits" />}
         />
       );
     }
@@ -80,7 +88,7 @@ export default function SpiderViews({ view, state, conflatedUrl, onZoomTo, keyIn
         <WikidataPage
           file={file}
           qid={view.qid}
-          editsLink={<KeyEditsLink kind="wikidata" keyId={view.qid} index={keyIndex} className="stats__edits" />}
+          editsLink={summary ?? <KeyEditsLink kind="wikidata" keyId={view.qid} index={keyIndex} className="stats__edits" />}
         />
       );
   }
