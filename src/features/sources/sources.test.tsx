@@ -4,7 +4,7 @@
 
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { SAMPLE_BOM } from '../../lib/data/bom.test.ts';
+import { SAMPLE_BOM, SAMPLE_BOM_WITH_ATP_RUN } from '../../lib/data/bom.test.ts';
 import { parseBom } from '../../lib/data/bom.ts';
 import DataAge from './DataAge.tsx';
 import SourcesPage from './SourcesPage.tsx';
@@ -13,6 +13,7 @@ import type { BomState } from './useBom.ts';
 
 const bom = parseBom(SAMPLE_BOM);
 const ready: BomState = { status: 'ready', bom, url: 'https://osmdiffs.brawer.ch/data/conflated-20261123-05bf760d.cdx.json' };
+const readyWithRun: BomState = { ...ready, bom: parseBom(SAMPLE_BOM_WITH_ATP_RUN) };
 const NOW = new Date('2026-12-02T10:00:00Z');
 
 const text = (html: string) => html.replace(/<[^>]+>/g, '');
@@ -46,6 +47,11 @@ describe('DataAge', () => {
     expect(html).not.toContain('data-age--stale');
   });
 
+  it('dates AllThePlaces by when its run finished', () => {
+    const html = renderToStaticMarkup(<DataAge bom={readyWithRun} buildVersion="2026-11-23" now={NOW} />);
+    expect(text(html)).toBe('Data: OSM 23 Nov · AllThePlaces 22 NovSources ›');
+  });
+
   it('warns once the data is weeks old', () => {
     const html = renderToStaticMarkup(
       <DataAge bom={ready} buildVersion="2026-11-23" now={new Date('2026-12-30T10:00:00Z')} />,
@@ -74,6 +80,13 @@ describe('SourcesPage', () => {
     expect(t).toContain('Name Suggestion Index9.0.20261121');
     expect(t).toContain('The output files are under the ODbL-1.0, © OpenStreetMap contributors.');
     expect(t).toContain('MapLibre GL JS');
+  });
+
+  it('shows when the AllThePlaces run started and finished', () => {
+    const t = text(renderToStaticMarkup(<SourcesPage state={readyWithRun} buildVersion="2026-11-23" now={NOW} />));
+    expect(t).toContain('23 Nov 2026, 01:009 days old');
+    expect(t).toContain('22 Nov 2026, 20:15started 21 Nov · 9 days old');
+    expect(t).toContain('AllThePlaces22 Nov 2026');
   });
 
   it('still credits the app while the BOM is missing', () => {
