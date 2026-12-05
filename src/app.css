@@ -1545,16 +1545,6 @@ button.legend-card__row:hover {
   margin: 0;
 }
 
-.topic-chip {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 9px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  font-size: 0.82rem;
-  color: var(--ink-soft);
-}
-
 .edit a.evidence {
   display: flex;
   align-items: center;

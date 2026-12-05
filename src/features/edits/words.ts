@@ -12,16 +12,6 @@ export function plain(code: string): string {
   return code.replaceAll('_', ' ');
 }
 
-export const ACTION_LABELS: Record<string, string> = {
-  modify: 'Change to OpenStreetMap',
-  create: 'New in OpenStreetMap',
-  delete: 'Remove from OpenStreetMap',
-};
-
-export function actionLabel(action: string): string {
-  return ACTION_LABELS[action] ?? plain(action);
-}
-
 const TOPIC_LABELS: Record<string, string> = {
   contact: 'Contact',
   wikidata: 'Wikidata',
