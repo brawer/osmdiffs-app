@@ -7,7 +7,7 @@
 
 import Link from '../../components/Link.tsx';
 import { toView } from '../../components/linkTo.ts';
-import { ATP_REF, OSM_REF, STALE_DAYS, daysOld, findComponent, versionDate } from '../../lib/data/bom.ts';
+import { ATP_REF, OSM_REF, STALE_DAYS, dataSpan, daysOld, findComponent, versionDate } from '../../lib/data/bom.ts';
 import { formatShortDate, formatWeeks } from './format.ts';
 import type { BomState } from './useBom.ts';
 
@@ -22,8 +22,8 @@ export default function DataAge({ bom, buildVersion, now = new Date() }: DataAge
   let osm: Date | undefined;
   let atp: Date | undefined;
   if (bom.status === 'ready') {
-    osm = versionDate(findComponent(bom.bom, OSM_REF)?.version ?? '');
-    atp = versionDate(findComponent(bom.bom, ATP_REF)?.version ?? '');
+    osm = dataSpan(findComponent(bom.bom, OSM_REF))?.end;
+    atp = dataSpan(findComponent(bom.bom, ATP_REF))?.end;
   }
   const build = versionDate(buildVersion ?? '');
   const parts = [osm && ['OSM', osm] as const, atp && ['AllThePlaces', atp] as const].filter((p) => p !== undefined);

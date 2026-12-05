@@ -6,7 +6,7 @@
 // this table doesn't know yet is still listed, under its BOM name and
 // description, so a new pipeline input shows up without a change here.
 
-import { ATP_REF, OSM_REF, type Bom, type BomComponent } from '../../lib/data/bom.ts';
+import { ATP_REF, ATP_RUN_FINISHED, OSM_REF, type Bom, type BomComponent } from '../../lib/data/bom.ts';
 
 interface Known {
   title: string;
@@ -70,7 +70,9 @@ export function sourceOf(component: BomComponent): Source {
   const source: Source = {
     key: component.ref,
     title: known?.title ?? component.name,
-    version: component.version,
+    // An AllThePlaces run is dated by when it finished, as in the
+    // release file names.
+    version: component.properties?.[ATP_RUN_FINISHED] ?? component.version,
     links: [],
   };
   const use = known?.use ?? component.description;

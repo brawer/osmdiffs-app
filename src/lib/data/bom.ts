@@ -31,6 +31,9 @@ export interface BomComponent {
   copyright?: string;
   purl?: string;
   links: BomLink[];
+  // CycloneDX name/value properties, such as
+  // "osmdiffs:alltheplaces:run_finished".
+  properties?: Record<string, string>;
 }
 
 export interface Bom {
@@ -77,6 +80,18 @@ function parseLinks(value: unknown): BomLink[] {
   return links;
 }
 
+function parseProperties(value: unknown): Record<string, string> | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const properties: Record<string, string> = {};
+  for (const entry of value) {
+    if (!isObject(entry)) continue;
+    const name = str(entry.name);
+    const val = str(entry.value);
+    if (name && val !== undefined) properties[name] = val;
+  }
+  return Object.keys(properties).length > 0 ? properties : undefined;
+}
+
 function parseComponent(value: unknown): BomComponent | undefined {
   if (!isObject(value)) return undefined;
   const name = str(value.name);
@@ -96,6 +111,8 @@ function parseComponent(value: unknown): BomComponent | undefined {
   if (copyright) component.copyright = copyright;
   const purl = str(value.purl);
   if (purl) component.purl = purl;
+  const properties = parseProperties(value.properties);
+  if (properties) component.properties = properties;
   return component;
 }
 
@@ -147,6 +164,31 @@ export function versionDate(version: string): Date | undefined {
   if (!/^\d{4}-\d{2}-\d{2}(T|$)/.test(version)) return undefined;
   const date = new Date(/T/.test(version) ? version : `${version}T00:00:00Z`);
   return Number.isNaN(date.getTime()) ? undefined : date;
+}
+
+// An AllThePlaces run scrapes for up to a week after it starts
+// (brawer/osmdiffs#1118). Since brawer/osmdiffs#1128 the BOM records both
+// ends; older BOMs only have the start, as the component's version.
+export const ATP_RUN_STARTED = 'osmdiffs:alltheplaces:run_started';
+export const ATP_RUN_FINISHED = 'osmdiffs:alltheplaces:run_finished';
+
+export interface DataSpan {
+  // When the data was collected, or started to be.
+  start?: Date;
+  // When the newest data was collected; this sets the data's age.
+  end: Date;
+}
+
+// When a component's data was collected: for an AllThePlaces run with
+// both ends recorded, from its start to its finish; otherwise the point
+// in time its version names.
+export function dataSpan(component: BomComponent | undefined): DataSpan | undefined {
+  if (!component) return undefined;
+  const version = versionDate(component.version);
+  const finished = versionDate(component.properties?.[ATP_RUN_FINISHED] ?? '');
+  if (!finished) return version ? { end: version } : undefined;
+  const start = versionDate(component.properties?.[ATP_RUN_STARTED] ?? '') ?? version;
+  return start && start < finished ? { start, end: finished } : { end: finished };
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;

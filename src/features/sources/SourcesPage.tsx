@@ -6,8 +6,8 @@
 // build's CycloneDX BOM, and what the app itself is made of.
 
 import type { ReactNode } from 'react';
-import { ATP_REF, OSM_REF, daysOld, findComponent, versionDate, type Bom } from '../../lib/data/bom.ts';
-import { formatAge, formatDate, formatDateTime, formatVersion } from './format.ts';
+import { ATP_REF, OSM_REF, dataSpan, daysOld, findComponent, versionDate, type Bom } from '../../lib/data/bom.ts';
+import { formatAge, formatDate, formatDateTime, formatShortDate, formatVersion } from './format.ts';
 import { APP_LIBRARIES, APP_SELF, APP_SOURCES, dataSources, type Source } from './sources.ts';
 import type { BomState } from './useBom.ts';
 
@@ -62,24 +62,31 @@ function Freshness({ bom, now }: { bom: Bom; now: Date }) {
     { ref: OSM_REF, title: 'OpenStreetMap', what: 'Planet file' },
     { ref: ATP_REF, title: 'AllThePlaces', what: 'Weekly run' },
   ].flatMap((row) => {
-    const date = versionDate(findComponent(bom, row.ref)?.version ?? '');
-    return date ? [{ ...row, date }] : [];
+    const span = dataSpan(findComponent(bom, row.ref));
+    return span ? [{ ...row, ...span }] : [];
   });
   if (rows.length === 0) return null;
   return (
     <>
       <dl className="freshness">
-        {rows.map(({ ref, title, what, date }) => (
+        {rows.map(({ ref, title, what, start, end }) => (
           <div key={ref} className="freshness__row">
             <dt>
               <span className="freshness__title">{title}</span>
               <span className="freshness__what">{what}</span>
             </dt>
             <dd>
-              <time dateTime={date.toISOString()} className="freshness__date">
-                {formatDateTime(date)}
+              <time dateTime={end.toISOString()} className="freshness__date">
+                {formatDateTime(end)}
               </time>
-              <span className="freshness__age">{formatAge(daysOld(date, now))}</span>
+              <span className="freshness__age">
+                {start && (
+                  <>
+                    started <time dateTime={start.toISOString()}>{formatShortDate(start)}</time> ·{' '}
+                  </>
+                )}
+                {formatAge(daysOld(end, now))}
+              </span>
             </dd>
           </div>
         ))}
