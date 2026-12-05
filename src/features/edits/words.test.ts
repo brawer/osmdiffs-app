@@ -2,11 +2,10 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from 'vitest';
-import { actionLabel, reasonText, topicLabel, warningText } from './words.ts';
+import { reasonText, topicLabel, warningText } from './words.ts';
 
 describe('words', () => {
-  it('names actions and topics, and unknown codes plainly', () => {
-    expect(actionLabel('create')).toBe('New in OpenStreetMap');
+  it('names topics, and unknown codes plainly', () => {
     expect(topicLabel('opening_hours')).toBe('Opening hours');
     expect(topicLabel('some_new_topic')).toBe('some new topic');
   });

@@ -1,0 +1,44 @@
+// SPDX-FileCopyrightText: 2026 Sascha Brawer <sascha@brawer.ch>
+// SPDX-License-Identifier: MIT
+
+import { describe, expect, it } from 'vitest';
+import type { ContextRecord } from '../../lib/data/editsTiles.ts';
+import { contextStatus } from './contextStatus.ts';
+
+const matched: ContextRecord = {
+  kind: 'matched',
+  class: 'food',
+  position: [8.5, 47.4],
+  reason: 'no_change',
+  osm: { type: 'node', id: 1, version: 5 },
+};
+
+describe('contextStatus', () => {
+  it('is green when OpenStreetMap agrees and is unchanged', () => {
+    const lines = contextStatus(matched, { status: 'found', version: 5, tags: {} });
+    expect(lines.map((l) => [l.level, l.title])).toEqual([['ok', 'No significant changes']]);
+  });
+
+  it('is red, without the green line, when OpenStreetMap is newer than the run', () => {
+    const lines = contextStatus(matched, { status: 'found', version: 6, tags: {} });
+    expect(lines.map((l) => l.level)).toEqual(['error']);
+    expect(lines[0]!.text).toContain('Version 5 then, 6 now');
+  });
+
+  it('is red when the element was deleted since the run', () => {
+    expect(contextStatus(matched, { status: 'deleted' })[0]!.level).toBe('error');
+  });
+
+  it('is yellow, with the reason, for a place that led to no edit', () => {
+    const lines = contextStatus({ ...matched, kind: 'unmatched', reason: 'similar_nearby', osm: undefined } as never, {
+      status: 'idle',
+    });
+    expect(lines).toEqual([
+      {
+        level: 'warning',
+        title: 'Not suggested as a new place',
+        text: 'OpenStreetMap has a similar place nearby, which may be this one.',
+      },
+    ]);
+  });
+});

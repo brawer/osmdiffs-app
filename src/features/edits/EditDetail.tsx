@@ -10,14 +10,14 @@
 // comes from. The footer with the editor links is rendered by the side
 // panel, pinned to its bottom (EditActions).
 
-import { Fragment, useState, type CSSProperties, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import Link from '../../components/Link.tsx';
 import { toSpider } from '../../components/linkTo.ts';
 import type { KeyIndex } from '../../lib/data/editsByKey.ts';
 import type { EditRecord, EditSource } from '../../lib/data/editsTiles.ts';
 import type { OsmElementState } from '../conflation/useOsmElement.ts';
 import { relationLabel } from '../conflation/relations.ts';
-import { CLASS_LABELS, classToken } from './classes.ts';
+import { CLASS_LABELS } from './classes.ts';
 import { formatMeters, splitUrl } from './format.ts';
 import IconDisc from './IconDisc.tsx';
 import KeyEditsLink from './KeyEditsLink.tsx';
@@ -26,7 +26,7 @@ import TagDiff, { TagValue, type LabelOf } from './TagDiff.tsx';
 import { countRows, qidsIn, tagRows, tagsAfter, unchangedTags, type TagRow } from './tagDiff.ts';
 import type { EditDetailState } from './useEditDetail.ts';
 import { useWikidataLabels } from './useWikidataLabels.ts';
-import { actionLabel, plain, topicLabel, warningText } from './words.ts';
+import { plain, warningText } from './words.ts';
 
 function osmUrl(osm: { type: string; id: number }): string {
   return `https://www.openstreetmap.org/${osm.type}/${osm.id}`;
@@ -358,21 +358,6 @@ export default function EditDetail({ detail, osm, wide, keyIndex }: EditDetailPr
         <IconDisc record={record} />
         <h2 className="edit__title">{title(record, after)}</h2>
       </header>
-      <div className="edit__chips">
-        <span className="relation-chip">
-          <span
-            className="relation-chip__swatch"
-            style={{ '--swatch': classToken(record.class) } as CSSProperties}
-            aria-hidden="true"
-          />
-          {actionLabel(record.action)}
-        </span>
-        {record.topics.map((t) => (
-          <span key={t} className="topic-chip">
-            {topicLabel(t)}
-          </span>
-        ))}
-      </div>
       <Evidence sources={record.sources} />
       <Facts record={record} osm={osm} after={after} keyIndex={keyIndex} labelOf={labelOf} />
       <Warnings record={record} />
