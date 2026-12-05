@@ -3,11 +3,12 @@
 
 // The edits map's legend, at rest: the kinds of place with how many edits
 // of each are in view, each row switching its edits on or off as on the
-// matches map; the two shapes, for a change and a new place; and a
-// switch for the places from AllThePlaces that led to no edit.
+// matches map; and the two shapes, for a change and a new place. The
+// places from AllThePlaces that led to no edit are always on the map,
+// and need no key: a click on one tells what it is.
 
 import type { CSSProperties } from 'react';
-import { CLASS_KEYS, CONTEXT_MIN_ZOOM, type ClassKey } from '../../lib/data/editsTiles.ts';
+import { CLASS_KEYS, type ClassKey } from '../../lib/data/editsTiles.ts';
 import { CLASS_LABELS, classToken } from './classes.ts';
 
 interface EditsLegendProps {
@@ -15,19 +16,13 @@ interface EditsLegendProps {
   counts: Record<string, number> | undefined;
   hidden: ReadonlySet<ClassKey>;
   onToggle: (key: ClassKey) => void;
-  // Whether the map shows the places that led to no edit.
-  showContext: boolean;
-  // Undefined where they can't be switched: on a map filtered to one
-  // key, a spider's are always shown, at every zoom, and a Wikidata ID
-  // has none.
-  onToggleContext?: (() => void) | undefined;
   // Only these classes get a row, as on a map filtered to one key.
   only?: ReadonlySet<ClassKey> | undefined;
 }
 
 const numberFormat = new Intl.NumberFormat();
 
-export default function EditsLegend({ counts, hidden, onToggle, showContext, onToggleContext, only }: EditsLegendProps) {
+export default function EditsLegend({ counts, hidden, onToggle, only }: EditsLegendProps) {
   // Trees and edits of no known class only get a row once there are some,
   // or once the row has been used to hide them.
   const rows = CLASS_KEYS.filter((key) =>
@@ -92,46 +87,6 @@ export default function EditsLegend({ counts, hidden, onToggle, showContext, onT
           </span>
         </li>
       </ul>
-      {(onToggleContext || showContext) && (
-        <>
-          {onToggleContext ? (
-            <>
-              <h2 className="legend-card__title legend-card__title--section">Also show</h2>
-              <label className="legend-card__row legend-card__check">
-                <input type="checkbox" checked={showContext} onChange={onToggleContext} />
-                <span className="legend-card__label">Places from AllThePlaces with no edit</span>
-              </label>
-            </>
-          ) : (
-            <h2 className="legend-card__title legend-card__title--section">Places with no edit</h2>
-          )}
-          {showContext && (
-            <ul className="legend-card__rows legend-card__context">
-              <li>
-                <span className="legend-card__row legend-card__row--static">
-                  <span
-                    className="legend-card__swatch legend-card__swatch--small"
-                    style={{ '--swatch': 'var(--ink-faint)' } as CSSProperties}
-                    aria-hidden="true"
-                  />
-                  <span className="legend-card__label">In OpenStreetMap, nothing to change</span>
-                </span>
-              </li>
-              <li>
-                <span className="legend-card__row legend-card__row--static">
-                  <span
-                    className="legend-card__swatch legend-card__swatch--small swatch--ring-thin"
-                    style={{ '--swatch': 'var(--ink-faint)' } as CSSProperties}
-                    aria-hidden="true"
-                  />
-                  <span className="legend-card__label">Not in OpenStreetMap, no new place</span>
-                </span>
-              </li>
-              {onToggleContext && <li className="legend-card__note">Shown from zoom level {CONTEXT_MIN_ZOOM} on.</li>}
-            </ul>
-          )}
-        </>
-      )}
     </section>
   );
 }
