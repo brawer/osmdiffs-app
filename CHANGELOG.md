@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.10.0](https://github.com/brawer/osmdiffs-app/compare/v1.9.0...v1.10.0) (2026-12-05)
+
+
+### 🆕 Features
+
+* always show places with no edit on the edits map ([#80](https://github.com/brawer/osmdiffs-app/issues/80)) ([a4685d1](https://github.com/brawer/osmdiffs-app/commit/a4685d14d2bbc543150f595556d7569bf4dd6534))
+* replace the conflation map with the edits map ([#83](https://github.com/brawer/osmdiffs-app/issues/83)) ([8084008](https://github.com/brawer/osmdiffs-app/commit/8084008a2ca5346fc52de05f83dad808828ea7e4))
+* show when the AllThePlaces run started and finished ([#85](https://github.com/brawer/osmdiffs-app/issues/85)) ([3ef90c5](https://github.com/brawer/osmdiffs-app/commit/3ef90c5fbb0793c56b9f38104b70dcad228ce37d))
+* simplify the edits map style ([#81](https://github.com/brawer/osmdiffs-app/issues/81)) ([1081751](https://github.com/brawer/osmdiffs-app/commit/1081751a030bfef2b8dc9434be2e3a2ee0079f0e))
+
 ## [1.9.0](https://github.com/brawer/osmdiffs-app/compare/v1.8.0...v1.9.0) (2026-12-03)
 
 
