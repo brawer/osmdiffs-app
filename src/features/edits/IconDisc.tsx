@@ -9,23 +9,26 @@ import SpriteIcon from './SpriteIcon.tsx';
 
 // The icon of an edit in a 40 px disc, as on the map's selected dot: on
 // a filled disc, or inside a ring for a place from AllThePlaces that
-// isn't in OpenStreetMap (`atp`), as on its map marker.
+// isn't in OpenStreetMap (`atp`), as on its map marker. A `small` disc
+// is a legend mark for a source label, the size of a line of text.
 export default function IconDisc({
   record,
   atp = false,
+  small = false,
 }: {
   record: Pick<EditRecord, 'class'> & { icon?: string | undefined };
   atp?: boolean;
+  small?: boolean;
 }) {
   // Canvas needs real colours, not CSS variables.
   const ink = atp ? cssVar(`--class-${record.class}`) || '#9aa0a6' : cssVar('--edit-paper') || '#ffffff';
   return (
     <span
-      className={`edit-disc ${atp ? 'edit-disc--ring' : ''}`}
+      className={`edit-disc ${atp ? 'edit-disc--ring' : ''} ${small ? 'edit-disc--small' : ''}`}
       style={{ '--disc': classToken(record.class) } as CSSProperties}
       aria-hidden="true"
     >
-      {record.icon && <SpriteIcon icon={record.icon} color={ink} size={30} />}
+      {record.icon && <SpriteIcon icon={record.icon} color={ink} size={small ? 12 : 30} />}
     </span>
   );
 }
