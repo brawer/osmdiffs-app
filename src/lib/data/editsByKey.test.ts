@@ -190,7 +190,7 @@ function server(bytes: Uint8Array, honourRange = true) {
 
 const migros: KeyCollection = {
   type: 'FeatureCollection',
-  bbox: [5.9, 0, 10.5, 47.8],
+  bbox: [5.9, 45.8, 10.5, 47.8],
   features: [
     feature(8.5, 47.4, 'shopping', 'opening_hours;contact'),
     feature(6.1, 46.2, 'shopping', 'contact'),
@@ -201,7 +201,7 @@ const migros: KeyCollection = {
 
 const fiji: KeyCollection = {
   type: 'FeatureCollection',
-  bbox: [177.2, 0, -179.9, -16.1],
+  bbox: [177.2, -17.8, -179.9, -16.2],
   features: [feature(177.4, -17.8, 'services', 'contact'), feature(-179.9, -16.2, 'services', 'contact')],
   context: [],
 };
@@ -339,13 +339,13 @@ describe('context points and tiles (osmdiffs-app#74)', () => {
 });
 
 describe('collectionBbox', () => {
-  it('takes the bbox from the file', () => {
-    const bbox: [number, number, number, number] = [5.9, 45.8, 10.5, 47.8];
-    expect(collectionBbox({ ...migros, bbox })).toEqual({ xmin: 5.9, ymin: 45.8, xmax: 10.5, ymax: 47.8 });
+  it('takes the bbox from the file, not from the features', () => {
+    expect(collectionBbox(migros)).toEqual({ xmin: 5.9, ymin: 45.8, xmax: 10.5, ymax: 47.8 });
   });
 
-  it('takes the latitudes from the features for a bbox stretched to the equator', () => {
-    expect(collectionBbox(migros)).toEqual({ xmin: 5.9, ymin: 46.2, xmax: 10.5, ymax: 47.4 });
+  it('takes a bbox that touches the equator as is', () => {
+    const bbox: [number, number, number, number] = [-0.5, 0, 0.5, 5.6];
+    expect(collectionBbox({ ...migros, bbox })).toEqual({ xmin: -0.5, ymin: 0, xmax: 0.5, ymax: 5.6 });
   });
 
   it('takes the box from the features without a bbox', () => {
