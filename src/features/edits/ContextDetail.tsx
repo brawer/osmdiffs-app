@@ -33,7 +33,7 @@ import { TagValue, type LabelOf } from './TagDiff.tsx';
 import { qidsIn } from './tagDiff.ts';
 import type { ContextDetailState } from './useContextDetail.ts';
 import { useWikidataLabels } from './useWikidataLabels.ts';
-import { contextStatus } from './contextStatus.ts';
+import { contextStatus } from './status.ts';
 import StatusBox from './StatusBox.tsx';
 import { plain } from './words.ts';
 
