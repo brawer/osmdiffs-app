@@ -35,8 +35,10 @@
 //
 // The selected item's OpenStreetMap element is outlined with its live
 // shape from the OpenStreetMap API (osmdiffs-app#60): a way as a line, a
-// relation as its member ways, and a node as a ring around the dot. A
-// create inside another place outlines that place instead, dashed.
+// relation as its member ways, with a small ring on each member node. A
+// selected node gets no ring of its own: its larger dot, with the other
+// edits faded, already marks it. A create inside another place outlines
+// that place instead, dashed.
 
 import type { FeatureCollection, Position } from 'geojson';
 import type {
@@ -386,8 +388,8 @@ export function editsOverlay(options: EditsOptions): Overlay {
         },
         // The outline of the selected item's element, beneath its dot: a
         // line on a paper-coloured casing, so that it reads on any
-        // ground, dashed for the place a create lies inside, and a ring
-        // around a node.
+        // ground, dashed for the place a create lies inside, and a small
+        // ring on a relation's member node.
         {
           ...selection,
           id: 'edit-selection-outline-casing',
@@ -412,24 +414,12 @@ export function editsOverlay(options: EditsOptions): Overlay {
           ...selection,
           id: 'edit-selection-ring',
           type: 'circle',
-          filter: ['all', isOutline, isPoint] as FilterSpecification,
+          filter: ['all', isOutline, isPoint, ['has', 'member']] as FilterSpecification,
           paint: {
             'circle-color': 'rgba(0, 0, 0, 0)',
-            // A relation's member node gets a small ring; a selected node
-            // one around its dot.
-            'circle-radius': [
-              'interpolate',
-              ['linear'],
-              ['zoom'],
-              0,
-              ['case', ['has', 'member'], 2, 11],
-              ICON_MIN_ZOOM,
-              ['case', ['has', 'member'], 4, 17],
-              16,
-              ['case', ['has', 'member'], 5, 19],
-            ],
+            'circle-radius': ['interpolate', ['linear'], ['zoom'], 0, 2, ICON_MIN_ZOOM, 4, 16, 5],
             'circle-stroke-color': full,
-            'circle-stroke-width': ['case', ['has', 'member'], 2, 2.5],
+            'circle-stroke-width': 2,
           },
         },
         // The selected item: a dashed line from where AllThePlaces put
