@@ -403,6 +403,30 @@ export function findContext(features: TileFeature[], near: Position, hint: Conte
   return best && parseContext(best.props, best.position);
 }
 
+// The edit of an OpenStreetMap element, or else its matched place that
+// led to no edit, among the features of the detail tiles. For an old link
+// of the matches map, which selected places by their element
+// (osmdiffs-app#61). A place inside the element, which has it as its
+// host, doesn't count: many can share one.
+export type OsmMatch = { kind: 'edit'; record: EditRecord } | { kind: 'context'; record: ContextRecord };
+
+export function findByOsm(features: TileFeature[], ref: OsmRef): OsmMatch | undefined {
+  let context: ContextRecord | undefined;
+  for (const f of features) {
+    const p = f.properties;
+    if (p.part !== undefined || p['osm:type'] !== ref.type || p['osm:id'] !== ref.id) continue;
+    const geometry = f.geometry();
+    if (geometry.type !== 'Point') continue;
+    if (f.layer === EDITS_LAYER && typeof p.id === 'string') {
+      const record = findEdit(features, geometry.coordinates, { id: p.id });
+      if (record) return { kind: 'edit', record };
+    } else if (f.layer === CONTEXT_LAYER && !context && typeof p.fid === 'number') {
+      context = parseContext(p, geometry.coordinates);
+    }
+  }
+  return context && { kind: 'context', record: context };
+}
+
 // How far, in meters, a click on an overview point may be from its edit:
 // below z13, the overview snaps points to a coarse grid.
 export const NEAREST_LIMIT_METERS = 2000;
@@ -453,6 +477,12 @@ export class EditsTiles {
       if (found !== undefined) return found;
     }
     return undefined;
+  }
+
+  // Looks up the edit, or else the matched place, of an OpenStreetMap
+  // element in the deepest tiles around `near`.
+  lookupOsm(near: Position, ref: OsmRef): Promise<OsmMatch | undefined> {
+    return this.search(near, (features) => findByOsm(features, ref));
   }
 
   // Looks up the place from AllThePlaces nearest to `near` that led to

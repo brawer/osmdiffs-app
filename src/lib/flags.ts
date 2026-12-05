@@ -39,7 +39,7 @@ const NO_PREVIOUS: FlagContext = { previous: undefined, since: null };
 export type FlagLinkTarget =
   // A Wikidata ID's page.
   | { kind: 'wikidata'; qid: string }
-  // The edits map, filtered to the spider.
+  // The map, filtered to the spider: its page.
   | { kind: 'spider-edits'; spider: string };
 
 export interface FlagLink {
@@ -638,7 +638,7 @@ export const FLAGS: Flag[] = [
     explain: (s) =>
       `${count(s.creates!.similarName30m)} of ${count(s.creates!.candidates)} features that OpenStreetMap lacks have a ` +
       'similarly named OpenStreetMap feature within 30 m: the kinds may differ, so they don’t match',
-    links: (s) => [{ text: 'Show them on the edits map', target: { kind: 'spider-edits', spider: s.spider } }],
+    links: (s) => [{ text: 'Show them on the map', target: { kind: 'spider-edits', spider: s.spider } }],
   },
   {
     id: 'shared-osm',

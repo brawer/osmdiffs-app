@@ -1,10 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Sascha Brawer <sascha@brawer.ch>
 // SPDX-License-Identifier: MIT
 
-// The edits map's legend, at rest: the kinds of place with how many edits
-// of each are in view, each row switching its edits on or off as on the
-// matches map. A change and a new place look the same, since both are
-// reviewed the same way. The places from AllThePlaces that led to no edit are always on the map,
+// The map's legend, at rest: the kinds of place with how many edits of
+// each are in view, each row switching its edits on or off. A change and
+// a new place look the same, since both are reviewed the same way. The
+// places from AllThePlaces that led to no edit are always on the map,
 // and need no key: a click on one tells what it is.
 
 import type { CSSProperties } from 'react';

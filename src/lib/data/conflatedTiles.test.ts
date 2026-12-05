@@ -10,11 +10,7 @@ import {
   decodeTile,
   detailBlock,
   distanceMeters,
-  findRecords,
-  isAtSelection,
-  isComplete,
-  overviewFacts,
-  selectionFor,
+  recordByFid,
   tileFor,
   type Properties,
 } from './conflatedTiles.ts';
@@ -158,10 +154,9 @@ const withCandidate = decodeTile(
   Z,
 );
 
-describe('decodeTile and findRecords', () => {
+describe('decodeTile and recordByFid', () => {
   it('reassembles a matched row from its three parts', () => {
-    const [record, ...rest] = findRecords(features, { kind: 'osm', type: 'node', id: 4424939151 });
-    expect(rest).toEqual([]);
+    const record = recordByFid(features, 7);
     expect(record).toMatchObject({
       relation: 'same',
       spider: 'valora',
@@ -192,34 +187,15 @@ describe('decodeTile and findRecords', () => {
             position_shift_deg: shift,
           },
         },
-        {
-          point: [8.5402, 47.3775],
-          properties: { fid: 3, part: 'osm', relation: 'same', spider: 'c_and_a', 'osm:type': 'node', 'osm:id': 1 },
-        },
       ],
     });
-    const [record] = findRecords(decodeTile(moved, X, Y, Z), { kind: 'osm', type: 'node', id: 1 });
-    expect(record?.positionShiftDeg).toBeCloseTo(shift, 6);
+    expect(recordByFid(decodeTile(moved, X, Y, Z), 3)?.positionShiftDeg).toBeCloseTo(shift, 6);
     // Rows that weren't moved say nothing.
-    expect(findRecords(features, { kind: 'osm', type: 'node', id: 4424939151 })[0]?.positionShiftDeg).toBeUndefined();
-  });
-
-  it('finds the nearest AllThePlaces point of the same spider', () => {
-    const records = findRecords(features, { kind: 'atp', spider: 'coop_pronto_ch', lng: 8.5392, lat: 47.3762 });
-    expect(records.map((r) => r.atpTags.name)).toEqual(['Near']);
-  });
-
-  it('tells the place at a selection from a farther branch', () => {
-    const [near] = findRecords(features, { kind: 'atp', spider: 'coop_pronto_ch', lng: 8.5392, lat: 47.3762 });
-    const at = { kind: 'atp', spider: 'coop_pronto_ch', lng: near!.atpPosition![0]!, lat: near!.atpPosition![1]! } as const;
-    expect(isAtSelection(near!, at)).toBe(true);
-    // About 75 m north: still the nearest, but not the place the link meant.
-    expect(isAtSelection(near!, { ...at, lat: at.lat + 0.00067 })).toBe(false);
-    expect(isAtSelection(near!, { kind: 'osm', type: 'node', id: 1 })).toBe(true);
+    expect(recordByFid(features, 7)?.positionShiftDeg).toBeUndefined();
   });
 
   it('keeps a located_in host apart from the place itself', () => {
-    const [record] = findRecords(features, { kind: 'atp', spider: 'sushi_daily', lng: 8.5412, lat: 47.3768 });
+    const record = recordByFid(features, 11);
     expect(record).toMatchObject({
       relation: 'located_in',
       atpTags: { name: 'Sushi' },
@@ -230,15 +206,12 @@ describe('decodeTile and findRecords', () => {
     expect(record!.offsetMeters).toBeUndefined();
   });
 
-  it('finds nothing for an unknown object or spider', () => {
-    expect(findRecords(features, { kind: 'osm', type: 'way', id: 1 })).toEqual([]);
-    expect(findRecords(features, { kind: 'atp', spider: 'nobody', lng: 8.54, lat: 47.37 })).toEqual([]);
+  it('finds nothing for an unknown fid', () => {
+    expect(recordByFid(features, 404)).toBeUndefined();
   });
 
   it('reads a deletion candidate, which has only an OpenStreetMap side', () => {
-    const [record, ...rest] = findRecords(withCandidate, { kind: 'osm', type: 'node', id: 13426824598 });
-    expect(rest).toEqual([]);
-    expect(record).toEqual({
+    expect(recordByFid(withCandidate, 12)).toEqual({
       fid: 12,
       relation: 'deletion_candidate',
       spider: '',
@@ -249,12 +222,11 @@ describe('decodeTile and findRecords', () => {
       rule: 'wikidata',
       localShare: 0.5,
     });
-    expect(isComplete(record!)).toBe(true);
   });
 
   it('counts a feature repeated in a neighbouring tile once', () => {
     const twice = [...features, ...features];
-    expect(findRecords(twice, { kind: 'osm', type: 'node', id: 4424939151 })).toHaveLength(1);
+    expect(recordByFid(twice, 7)).toEqual(recordByFid(features, 7));
   });
 });
 
@@ -283,62 +255,24 @@ describe('tiles', () => {
   });
 });
 
-describe('selectionFor', () => {
-  it('selects a matched row by its OpenStreetMap object', () => {
-    const facts = overviewFacts({ relation: 'same', spider: 's', 'osm:type': 'way', 'osm:id': 5, importance: 0.5 });
-    expect(selectionFor(facts, [8, 47])).toEqual({ kind: 'osm', type: 'way', id: 5 });
-  });
-
-  it('selects a deletion candidate by its OpenStreetMap object, and keeps its rule', () => {
-    const facts = overviewFacts({
-      relation: 'deletion_candidate',
-      rule: 'name',
-      'osm:type': 'node',
-      'osm:id': 7,
-      importance: 0.2,
-    });
-    expect(facts.rule).toBe('name');
-    expect(selectionFor(facts, [8, 47])).toEqual({ kind: 'osm', type: 'node', id: 7 });
-  });
-
-  it('selects anything else, including a located_in row, by spider and position', () => {
-    const facts = overviewFacts({ relation: 'located_in', spider: 's', 'osm:type': 'way', 'osm:id': 5 });
-    expect(selectionFor(facts, [8, 47])).toEqual({ kind: 'atp', spider: 's', lng: 8, lat: 47 });
-  });
-});
-
-describe('ConflatedTiles.lookup', () => {
-  // Two branches of one chain, as at osmdiffs-app#18: the z13 tile was
-  // thinned out and lost the linked one, which only the z16 tile holds.
-  const LINKED: [number, number] = [8.5358526, 47.3727251];
-  const OTHER: [number, number] = [8.5308945, 47.3733827];
-  const branch = (fid: number, name: string) => ({
-    fid,
-    part: 'atp',
-    relation: 'missing_in_osm',
-    spider: 'joe_and_the_juice',
-    'atp:addr:full': name,
-  });
-  // A matched row that the z13 tile lost too.
-  const MIGROS_ATP: [number, number] = [8.5359, 47.3728];
-  const MIGROS_OSM: [number, number] = [8.536, 47.3729];
-  const shop = { fid: 3, relation: 'same', spider: 'migros_ch' };
-  const [x13, y13] = tileFor(...LINKED, 13);
-  const [x16, y16] = tileFor(...LINKED, 16);
+describe('ConflatedTiles.lookupFid', () => {
+  // A place whose AllThePlaces point lies in the tile east of the one
+  // under its context point, as for a large shape.
+  const NEAR: [number, number] = [8.5358526, 47.3727251];
+  const [x16, y16] = tileFor(...NEAR, 16);
+  const AT: [number, number] = [8.5358526 + (360 / 2 ** 16) * 1.2, 47.3727251];
   const archive = {
     getHeader: async () => ({ maxZoom: 16 }),
     getZxy: async (z: number, x: number, y: number) => {
-      if (z === 13 && x === x13 && y === y13) {
-        return { data: encode({ unmatched: [{ point: OTHER, properties: branch(2, 'Badenerstrasse 9') }] }, [13, x, y]) };
-      }
-      if (z === 16 && x === x16 && y === y16) {
+      if (z === 16 && x === x16 + 1 && y === y16) {
         return {
           data: encode(
             {
-              unmatched: [{ point: LINKED, properties: branch(1, 'Sihlstrasse 37') }],
-              matched: [
-                { point: MIGROS_ATP, properties: { ...shop, part: 'atp', 'atp:name': 'Migros' } },
-                { point: MIGROS_OSM, properties: { ...shop, part: 'osm', 'osm:type': 'node', 'osm:id': 480274029, 'osm:name': 'Migros' } },
+              unmatched: [
+                {
+                  point: AT,
+                  properties: { fid: 5, part: 'atp', relation: 'missing_in_osm', spider: 'joe', 'atp:addr:full': 'Sihlstrasse 37' },
+                },
               ],
             },
             [16, x, y],
@@ -350,25 +284,13 @@ describe('ConflatedTiles.lookup', () => {
   };
   const tiles = new ConflatedTiles('https://example.org/conflated.pmtiles');
   Object.assign(tiles, { archive });
-  const selection = { kind: 'atp', spider: 'joe_and_the_juice', lng: LINKED[0], lat: LINKED[1] } as const;
 
-  it('finds a linked place that only a deeper tile holds', async () => {
-    const records = await tiles.lookup(selection, LINKED, { exact: true });
-    expect(records.map((r) => r.atpTags['addr:full'])).toEqual(['Sihlstrasse 37']);
+  it('finds a row in a neighbouring tile', async () => {
+    const record = await tiles.lookupFid(5, NEAR);
+    expect(record?.atpTags['addr:full']).toBe('Sihlstrasse 37');
   });
 
-  it('finds nothing rather than another branch', async () => {
-    const elsewhere = { ...selection, lat: selection.lat - 0.002 };
-    expect(await tiles.lookup(elsewhere, [elsewhere.lng, elsewhere.lat], { exact: true })).toEqual([]);
-  });
-
-  it('finds an OpenStreetMap object that only a deeper tile holds', async () => {
-    const records = await tiles.lookup({ kind: 'osm', type: 'node', id: 480274029 }, LINKED);
-    expect(records.map((r) => r.osmTags.name)).toEqual(['Migros']);
-  });
-
-  it('takes the nearest branch after a click on a coarse tile', async () => {
-    const records = await tiles.lookup(selection, LINKED);
-    expect(records.map((r) => r.atpTags['addr:full'])).toEqual(['Badenerstrasse 9']);
+  it('finds nothing for an unknown fid', async () => {
+    expect(await tiles.lookupFid(6, NEAR)).toBeUndefined();
   });
 });

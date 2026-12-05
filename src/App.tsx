@@ -2,56 +2,43 @@
 // SPDX-License-Identifier: MIT
 
 import type * as maplibregl from 'maplibre-gl';
-import type { Position } from 'geojson';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import AppBar from './components/AppBar.tsx';
 import Drawer from './components/Drawer.tsx';
 import SidePanel, { APP_BAR_PX, PEEK_PX } from './components/SidePanel.tsx';
-import { conflationOverlay, SOURCE_ID } from './features/conflation/conflationOverlay.ts';
-import FeatureDetail from './features/conflation/FeatureDetail.tsx';
-import LegendCard from './features/conflation/LegendCard.tsx';
 import { cameraCorrection } from './features/conflation/cameraCorrection.ts';
-import { openConflatedTiles, useConflatedDetail } from './features/conflation/useConflatedDetail.ts';
-import { countRendered, useInViewCounts } from './features/conflation/useInViewCounts.ts';
 import EditsLegend from './features/edits/EditsLegend.tsx';
-import { countEdits } from './features/edits/countEdits.ts';
-import {
-  editsOverlay,
-  KEY_CONTEXT_SOURCE_ID,
-  KEY_SOURCE_ID,
-  SOURCE_ID as EDITS_SOURCE_ID,
-} from './features/edits/editsOverlay.ts';
+import { useEditCounts } from './features/edits/countEdits.ts';
+import { editsOverlay, KEY_CONTEXT_SOURCE_ID } from './features/edits/editsOverlay.ts';
 import KeySearch from './features/edits/KeySearch.tsx';
 import KeySummary from './features/edits/KeySummary.tsx';
 import { keyLabel } from './features/edits/keyLabel.ts';
 import { useKeyEdits, useKeyIndex } from './features/edits/useEditsByKey.ts';
-import MapSwitch from './components/MapSwitch.tsx';
-import { useOsmElement, useOsmObject } from './features/conflation/useOsmElement.ts';
+import { useOsmObject } from './features/conflation/useOsmElement.ts';
 import EditActions from './features/edits/EditActions.tsx';
 import ContextDetail from './features/edits/ContextDetail.tsx';
 import EditDetail from './features/edits/EditDetail.tsx';
 import { rememberContextFid, useContextDetail } from './features/edits/useContextDetail.ts';
 import { outlineTarget, useOsmShape } from './features/edits/useOsmShape.ts';
 import { rememberEdit, useEditDetail } from './features/edits/useEditDetail.ts';
+import { useLegacySelection, type LegacySelectionState } from './features/edits/useLegacySelection.ts';
 import DataAge from './features/sources/DataAge.tsx';
 import SourcesPage from './features/sources/SourcesPage.tsx';
 import { useBom } from './features/sources/useBom.ts';
 import SpiderViews from './features/spiders/SpiderViews.tsx';
 import { useSpiderStats } from './features/spiders/useSpiderStats.ts';
-import {
-  DETAIL_ZOOM,
-  MATCHED_LAYER,
-  overviewFacts,
-  SPIDER_CELLS_LAYER,
-  selectionFor,
-  type KnownRelation,
-  type OverviewFacts,
-  type Properties,
-} from './lib/data/conflatedTiles.ts';
+import { ConflatedTiles } from './lib/data/conflatedTiles.ts';
 import { bboxBounds, type Bbox } from './lib/data/bbox.ts';
 import { getResource, watchDatapackage, type DataPackage } from './lib/data/datapackage.ts';
 import { collectionBbox, keysFromStats, type KeyKind } from './lib/data/editsByKey.ts';
-import { classKey, CONTEXT_LAYER, EditsTiles, type ClassKey } from './lib/data/editsTiles.ts';
+import {
+  classKey,
+  CONTEXT_LAYER,
+  EditsTiles,
+  type ClassKey,
+  type EditRecord,
+  type OsmMatch,
+} from './lib/data/editsTiles.ts';
 import { selectionToString, type Camera, type Route, type Selection } from './lib/route.ts';
 import { getRoute, navigate, useRoute } from './lib/useRoute.ts';
 import { useWideScreen } from './lib/useWideScreen.ts';
@@ -92,33 +79,38 @@ function select(selection: Selection | undefined, { replace = getRoute().selecti
   navigate(selection ? { ...rest, selection } : rest, { replace });
 }
 
-// Back to the plain map, where the camera is now: on the edits map,
-// from one key's edits to all edits.
+// Back to the plain map, where the camera is now: from one key's edits
+// to all edits.
 function closeView() {
-  const { camera, map } = getRoute();
-  const next: Route = map === 'edits' ? { map, view: { kind: 'map' } } : { view: { kind: 'map' } };
+  const { camera } = getRoute();
+  const next: Route = { view: { kind: 'map' } };
   navigate(camera ? { ...next, camera } : next);
 }
 
-// Where a clicked feature is. Below z13 a dot's geometry is snapped to a
-// coarse tile grid, so the click itself is closer. At z13 and up, a click
-// on an OpenStreetMap shape or a link counts as a click on its row, whose
-// AllThePlaces point is found by the shared fid.
-function clickedPosition(
-  map: maplibregl.Map,
-  feature: maplibregl.MapGeoJSONFeature,
-  lngLat: maplibregl.LngLat,
-): Position {
-  if (map.getZoom() < DETAIL_ZOOM) return lngLat.toArray();
-  const fid = feature.properties.fid;
-  if (feature.properties.part !== 'atp' && typeof fid === 'number' && feature.sourceLayer) {
-    const [atp] = map.querySourceFeatures(SOURCE_ID, {
-      sourceLayer: feature.sourceLayer,
-      filter: ['all', ['==', ['get', 'fid'], fid], ['==', ['get', 'part'], 'atp']],
-    });
-    if (atp?.geometry.type === 'Point') return atp.geometry.coordinates;
+// Selects an edit found for another selection, in its place.
+function selectEdit(tiles: EditsTiles, record: EditRecord) {
+  rememberEdit(tiles, record);
+  const [lng, lat] = record.position as [number, number];
+  select({ kind: 'edit', id: record.id, lng, lat }, { replace: true });
+}
+
+// How close an old link's element is shown: its link's camera, unless
+// that is too far out to tell it from its neighbours.
+const LEGACY_MIN_ZOOM = 13;
+const LEGACY_ZOOM = 17;
+
+// Selects what an old link's OpenStreetMap element stands for.
+function selectOsmMatch(tiles: EditsTiles, match: OsmMatch) {
+  if (match.kind === 'edit') {
+    selectEdit(tiles, match.record);
+    return;
   }
-  return feature.geometry.type === 'Point' ? feature.geometry.coordinates : lngLat.toArray();
+  const { spider, position, fid } = match.record;
+  if (!spider) return;
+  const [lng, lat] = position as [number, number];
+  const selection: Selection = { kind: 'atp', spider, lng, lat };
+  if (fid !== undefined) rememberContextFid(selection, fid);
+  select(selection, { replace: true });
 }
 
 // A click on an edit's dot or icon. In the detail tiles, from z13 on, the
@@ -180,6 +172,30 @@ function clickEdit(
   );
 }
 
+// The panel for an old link's OpenStreetMap element, while it is looked
+// up, or if this week's map has nothing for it.
+function LegacyStatus({ state }: { state: LegacySelectionState }) {
+  if (state.status === 'idle' || state.status === 'loading') {
+    return <p className="detail__status">Looking for it on the map…</p>;
+  }
+  const url = `https://www.openstreetmap.org/${state.type}/${state.id}`;
+  return (
+    <article className="detail">
+      <h2 className="detail__title">
+        {state.type} {state.id}
+      </h2>
+      <p className="detail__status">
+        {state.status === 'error'
+          ? 'Couldn’t look it up. Try again later.'
+          : 'This week’s map has no suggested edit for it, nor a place from AllThePlaces that matched it.'}{' '}
+        <a href={url} target="_blank" rel="noreferrer">
+          Open it on OpenStreetMap
+        </a>
+      </p>
+    </article>
+  );
+}
+
 // Inside a filter, the pill above a selected edit that goes back to the
 // key's edits, keeping the filter.
 function BackToKey({ label, edits }: { label: string; edits: number | undefined }) {
@@ -191,25 +207,13 @@ function BackToKey({ label, edits }: { label: string; edits: number | undefined 
   );
 }
 
-// Where the page was opened: a shared link to a spider page with a camera
-// keeps that camera instead of moving to the spider's features.
-const initialRoute = getRoute();
-
-interface Clicked {
-  key: string;
-  facts: OverviewFacts;
-  position: Position;
-}
-
 export default function App() {
   const route = useRoute();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [datapackage, setDatapackage] = useState<DataPackage | null>(null);
   const [newVersion, setNewVersion] = useState(false);
   const [map, setMap] = useState<maplibregl.Map | null>(null);
-  const [hidden, setHidden] = useState<ReadonlySet<KnownRelation>>(new Set());
   const [hiddenClasses, setHiddenClasses] = useState<ReadonlySet<ClassKey>>(new Set());
-  const [clicked, setClicked] = useState<Clicked | null>(null);
   const wide = useWideScreen();
   const [collapsedWide, setCollapsed] = useState(false);
   // Only a column can be tucked away; a bottom sheet always peeks.
@@ -227,23 +231,26 @@ export default function App() {
     [],
   );
 
-  const tilesUrl = datapackage ? getResource(datapackage, 'conflated-tiles')?.url : undefined;
-  const tiles = useMemo(() => (tilesUrl ? openConflatedTiles(tilesUrl) : null), [tilesUrl]);
+  // conflated.pmtiles is no longer drawn (osmdiffs-app#61): it only has
+  // the AllThePlaces tags of a place that led to no edit, by its fid.
+  const conflatedTilesUrl = datapackage ? getResource(datapackage, 'conflated-tiles')?.url : undefined;
+  const conflatedTiles = useMemo(
+    () => (conflatedTilesUrl ? new ConflatedTiles(conflatedTilesUrl) : null),
+    [conflatedTilesUrl],
+  );
   const editsUrl = datapackage ? getResource(datapackage, 'edits-tiles')?.url : undefined;
   const editsTiles = useMemo(() => (editsUrl ? openEditsTiles(editsUrl) : null), [editsUrl]);
-  // Which map is shown. The edits map needs edits.pmtiles, which older
-  // releases don't have; until the release is known, it may.
+  // The map needs edits.pmtiles, which older releases don't have; until
+  // the release is known, it may.
   const editsAvailable = datapackage === null || editsUrl !== undefined;
-  const onEdits = route.map === 'edits';
 
-  // On the edits map, a spider or a Wikidata ID filters it to its edits,
+  // A spider's or a Wikidata ID's page filters the map to its edits,
   // from edits-by-key.zip (osmdiffs-app#54). Its index is loaded once
   // something needs it: the search field, a filter, or a link with a
   // count in a panel.
   const byKeyUrl = datapackage ? getResource(datapackage, 'edits-by-key')?.url : undefined;
-  const filter: { kind: KeyKind; key: string } | undefined = !onEdits
-    ? undefined
-    : route.view.kind === 'spider'
+  const filter: { kind: KeyKind; key: string } | undefined =
+    route.view.kind === 'spider'
       ? { kind: 'spider', key: route.view.spider }
       : route.view.kind === 'wikidata'
         ? { kind: 'wikidata', key: route.view.qid }
@@ -257,7 +264,7 @@ export default function App() {
       route.view.kind === 'spiders' ||
       route.view.kind === 'spider' ||
       route.view.kind === 'wikidata' ||
-      (onEdits && route.selection !== undefined),
+      route.selection !== undefined,
   );
   const keyEdits = useKeyEdits(byKeyUrl, keyIndex, filter?.kind, filter?.key);
   const loadedIndex = keyIndex.status === 'ready' ? keyIndex.index : undefined;
@@ -276,23 +283,24 @@ export default function App() {
 
   const selection = route.selection;
   const selectionKey = selection ? selectionToString(selection) : '';
-  const click = clicked && clicked.key === selectionKey ? clicked : null;
-  const onExact = useCallback(
-    (exact: Selection) => {
-      // The click that led here still describes the same place.
-      setClicked((c) => (c && c.key === selectionKey ? { ...c, key: selectionToString(exact) } : c));
-      select(exact, { replace: true });
+  // An old link's OpenStreetMap element, replaced by its edit or place.
+  // A link without a camera, or far out, then zooms in to it.
+  const onOsmMatch = useCallback(
+    (match: OsmMatch) => {
+      if (!editsTiles) return;
+      selectOsmMatch(editsTiles, match);
+      const [lng, lat] = match.record.position as [number, number];
+      if (map && map.getZoom() < LEGACY_MIN_ZOOM) map.jumpTo({ center: [lng, lat], zoom: LEGACY_ZOOM });
     },
-    [selectionKey],
+    [editsTiles, map],
   );
-  // Each map looks up its own kind of item.
-  const matchSelection = onEdits ? undefined : selection;
-  const detail = useConflatedDetail(tiles, map, matchSelection, click?.position, onExact);
-  const osmElement = useOsmElement(matchSelection);
-  const editDetail = useEditDetail(editsTiles, onEdits ? selection : undefined);
+  const legacy = useLegacySelection(editsTiles, selection, route.camera, onOsmMatch);
+  const editDetail = useEditDetail(editsTiles, selection);
   const editRecord = editDetail.status === 'ready' ? editDetail.record : undefined;
-  // On the edits map, an AllThePlaces place is one that led to no edit.
-  const contextDetail = useContextDetail(editsTiles, tiles, onEdits ? selection : undefined);
+  // An AllThePlaces place is one that led to no edit, unless an old link
+  // pointed at a place that led to an edit.
+  const onContextEdit = useCallback((edit: EditRecord) => editsTiles && selectEdit(editsTiles, edit), [editsTiles]);
+  const contextDetail = useContextDetail(editsTiles, conflatedTiles, selection, onContextEdit);
   const contextRecord = contextDetail.status === 'ready' ? contextDetail.record : undefined;
   const contextRow = contextDetail.status === 'ready' ? contextDetail.row : undefined;
   const editOsm = useOsmObject(editRecord?.osm ?? contextRecord?.osm);
@@ -305,42 +313,25 @@ export default function App() {
     () => (outlineShape && outlineHost !== undefined ? { shape: outlineShape, host: outlineHost } : undefined),
     [outlineShape, outlineHost],
   );
-  const counts = useInViewCounts(map, onEdits ? countEdits : countRendered);
+  const counts = useEditCounts(map);
 
-  const firstRecord = detail.status === 'ready' ? detail.records[0] : undefined;
-
-  const selectedPosition: Position | undefined =
-    (selection && onEdits && selection.kind !== 'osm' ? [selection.lng, selection.lat] : undefined) ??
-    firstRecord?.atpPosition ??
-    click?.position ??
-    (selection?.kind === 'atp' ? [selection.lng, selection.lat] : undefined);
-  const [selLng, selLat] = selectedPosition ?? [];
-  const selRelation = firstRecord?.relation ?? click?.facts.relation;
-  const selFids = detail.status === 'ready' ? detail.records.flatMap((r) => (r.fid === undefined ? [] : [r.fid])) : [];
-  const selFidsKey = selFids.join(',');
-  const selImportance = click?.facts.importance;
+  const [selLng, selLat] = selection && selection.kind !== 'osm' ? [selection.lng, selection.lat] : [];
 
   const view = route.view;
-  // A spider page over the matches map; on the edits map, a spider is a
-  // filter.
-  const spider = !onEdits && view.kind === 'spider' ? view.spider : undefined;
-  // Also for an unmatched place, which may be of a spider whose positions
-  // look copied from Google Maps, and for the search field, which finds
-  // spiders and brands without edits in it (osmdiffs-app#67).
+  // For the spider pages; for a place missing from OpenStreetMap, which
+  // may be of a spider whose positions look copied from Google Maps; and
+  // for the search field, which finds spiders and brands without edits in
+  // it (osmdiffs-app#67).
   const stats = useSpiderStats(
     datapackage,
-    (!onEdits && view.kind !== 'map' && view.kind !== 'sources') ||
-      selRelation === 'missing_in_osm' ||
+    (view.kind !== 'map' && view.kind !== 'sources') ||
+      contextRow?.relation === 'missing_in_osm' ||
       (searchUsed && keyIndex.status !== 'idle' && keyIndex.status !== 'loading'),
-    !onEdits && (view.kind === 'spiders' || view.kind === 'spider'),
+    view.kind === 'spiders' || view.kind === 'spider',
   );
-  const selStats =
-    firstRecord && stats.status === 'ready'
-      ? stats.file.spiders.find((s) => s.spider === firstRecord.spider)
-      : undefined;
-  const correction = cameraCorrection(firstRecord, selStats);
-  const correctionKey = correction ? JSON.stringify(correction) : '';
   const statsFile = stats.status === 'ready' ? stats.file : undefined;
+  const selStats = contextRecord?.spider ? statsFile?.spiders.find((s) => s.spider === contextRecord.spider) : undefined;
+  const correction = cameraCorrection(contextRow, selStats);
   const searchExtra = useMemo(() => (statsFile ? keysFromStats(statsFile) : undefined), [statsFile]);
   const bom = useBom(datapackage);
   const conflatedUrl = datapackage ? getResource(datapackage, 'conflated')?.url : undefined;
@@ -395,37 +386,33 @@ export default function App() {
     [map, wide],
   );
 
-  // On a spider page, show the spider's features: fit the map to its box,
-  // once the statistics are there. A shared link with a camera keeps it.
-  const spiderBbox =
-    spider && stats.status === 'ready' ? stats.file.spiders.find((s) => s.spider === spider)?.bbox : undefined;
-  const fittedSpider = useRef(
-    initialRoute.view.kind === 'spider' && initialRoute.camera ? initialRoute.view.spider : undefined,
-  );
-  useEffect(() => {
-    if (!spider) fittedSpider.current = undefined;
-    if (!spider || !spiderBbox || !map || fittedSpider.current === spider) return;
-    fittedSpider.current = spider;
-    zoomTo(spiderBbox);
-  }, [map, spider, spiderBbox, zoomTo]);
-
   // On a map filtered to one key, show its features: fit the map to them
   // once they have loaded, unless the route came with a camera, as a
-  // shared link or Back does.
+  // shared link or Back does. A spider without a file in edits-by-key.zip
+  // is fitted to its box from spider-stats.parquet.
   const [fitPending, setFitPending] = useState(filterId && !route.camera ? filterId : '');
   const [lastFilter, setLastFilter] = useState(filterId);
   if (lastFilter !== filterId) {
     setLastFilter(filterId);
     setFitPending(filterId && !route.camera ? filterId : '');
   }
+  const spiderBbox =
+    filterSpider && keyEdits.status === 'missing'
+      ? statsFile?.spiders.find((s) => s.spider === filterSpider)?.bbox
+      : undefined;
   const fittedKey = useRef('');
   useEffect(() => {
     if (!filterId) fittedKey.current = '';
-    if (!map || !keyData || fitPending !== filterId || fittedKey.current === filterId) return;
+    if (!map || fitPending !== filterId || fittedKey.current === filterId) return;
+    const bbox = keyData
+      ? keyData.format === 'geojson'
+        ? collectionBbox(keyData.collection)
+        : keyData.bbox
+      : spiderBbox;
+    if (!keyData && !spiderBbox) return;
     fittedKey.current = filterId;
-    const bbox = keyData.format === 'geojson' ? collectionBbox(keyData.collection) : keyData.bbox;
     if (bbox) zoomTo(bbox);
-  }, [map, keyData, fitPending, filterId, zoomTo]);
+  }, [map, keyData, spiderBbox, fitPending, filterId, zoomTo]);
 
   // Back and Forward return to the camera of their history entry, such as
   // where the map was before a filter fitted it to a key.
@@ -465,25 +452,6 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [map, selLng, selLat, resting, wide, collapsed]);
 
-  const conflation = useMemo(
-    () =>
-      tiles
-        ? conflationOverlay({
-            sourceUrl: tiles.sourceUrl,
-            hidden,
-            selection: getRoute().selection,
-            selectedPosition: selLng !== undefined && selLat !== undefined ? [selLng, selLat] : undefined,
-            selectedRelation: selRelation,
-            selectedFids: selFids,
-            selectedImportance: selImportance,
-            spider,
-            correction,
-          })
-        : null,
-    // The selection and its fids are compared by value, through keys.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [tiles, hidden, selectionKey, selLng, selLat, selRelation, selFidsKey, selImportance, spider, correctionKey],
-  );
   const edits = useMemo(
     () =>
       editsTiles
@@ -493,7 +461,7 @@ export default function App() {
             hidden: hiddenClasses,
             filter: filterId ? { data: keyData } : undefined,
             selected:
-              onEdits && selLng !== undefined && selLat !== undefined
+              selLng !== undefined && selLat !== undefined
                 ? contextRecord
                   ? {
                       position: [selLng, selLat],
@@ -519,7 +487,6 @@ export default function App() {
     [
       editsTiles,
       hiddenClasses,
-      onEdits,
       selLng,
       selLat,
       editRecord,
@@ -530,51 +497,22 @@ export default function App() {
       outline,
     ],
   );
-  const overlay = onEdits ? edits : conflation;
 
   const onCameraChange = useCallback((camera: Camera) => {
     navigate({ ...getRoute(), camera }, { replace: true });
   }, []);
 
   const onMapClick = useCallback(
-    (feature: maplibregl.MapGeoJSONFeature | undefined, lngLat: maplibregl.LngLat) => {
+    (feature: maplibregl.MapGeoJSONFeature | undefined) => {
       if (!feature || !map) {
         select(undefined);
         return;
       }
-      if (feature.source === EDITS_SOURCE_ID || feature.source === KEY_SOURCE_ID || feature.source === KEY_CONTEXT_SOURCE_ID) {
-        clickEdit(map, feature, editsTiles, filterSpider);
-        return;
-      }
-      // A spider's cell stands for many places: zoom in until its places
-      // part, which at three zooms deeper fill about the screen.
-      if (feature.sourceLayer === SPIDER_CELLS_LAYER) {
-        const z = typeof feature.properties.z === 'number' ? feature.properties.z : Math.floor(map.getZoom());
-        const center = feature.geometry.type === 'Point' ? (feature.geometry.coordinates as [number, number]) : lngLat;
-        map.easeTo({ center, zoom: Math.max(map.getZoom(), z + 3) });
-        return;
-      }
-      const facts = overviewFacts(feature.properties as Properties);
-      // A matched row's AllThePlaces point, at z13 and up, doesn't carry
-      // the OpenStreetMap ID; its sibling features with the same fid do.
-      const fid = feature.properties.fid;
-      if (facts.relation === 'same' && !facts.osm && typeof fid === 'number') {
-        const [sibling] = map.querySourceFeatures(SOURCE_ID, {
-          sourceLayer: MATCHED_LAYER,
-          filter: ['all', ['==', ['get', 'fid'], fid], ['has', 'osm:id']],
-        });
-        const osm = sibling && overviewFacts(sibling.properties as Properties).osm;
-        if (osm) facts.osm = osm;
-      }
-      const position = clickedPosition(map, feature, lngLat);
-      const next = selectionFor(facts, position);
-      setClicked({ key: selectionToString(next), facts, position });
-      select(next);
+      clickEdit(map, feature, editsTiles, filterSpider);
     },
     [map, editsTiles, filterSpider],
   );
 
-  const toggleRelation = useCallback((relation: KnownRelation) => setHidden((h) => toggled(h, relation)), []);
   const toggleClass = useCallback((key: ClassKey) => setHiddenClasses((h) => toggled(h, key)), []);
 
   // Escape closes the drawer, or else the panel.
@@ -595,7 +533,7 @@ export default function App() {
         <MapView
           initialCamera={route.camera}
           onCameraChange={onCameraChange}
-          overlay={overlay}
+          overlay={edits}
           onClick={onMapClick}
           onMapReady={setMap}
         />
@@ -605,20 +543,17 @@ export default function App() {
         label={
           selection?.kind === 'edit'
             ? 'Edit details'
-            : selection && onEdits
-              ? 'Place details'
             : selection
               ? 'Place details'
-            : filter
-              ? `Edits of ${filterLabel}`
-            : view.kind === 'map'
-              ? 'Legend'
-              : view.kind === 'sources'
-                ? 'Sources'
-                : 'Spider statistics'
+              : view.kind === 'map'
+                ? 'Legend'
+                : view.kind === 'sources'
+                  ? 'Sources'
+                  : filter
+                    ? `${filterLabel} on the map`
+                    : 'Spider statistics'
         }
-        // A filter is cleared from its chip in the search field.
-        onClose={selection ? () => select(undefined) : view.kind === 'map' || filter ? undefined : closeView}
+        onClose={selection ? () => select(undefined) : view.kind === 'map' ? undefined : closeView}
         collapsed={collapsed}
         onToggleCollapsed={() => setCollapsed((c) => !c)}
         footer={selection?.kind === 'edit' && editRecord ? <EditActions record={editRecord} osm={editOsm} /> : undefined}
@@ -628,49 +563,47 @@ export default function App() {
             {filter && <BackToKey label={filterLabel} edits={keyCollection?.features.length ?? filterEntry?.edits} />}
             <EditDetail key={selection.id} detail={editDetail} osm={editOsm} wide={wide} keyIndex={loadedIndex} />
           </>
-        ) : selection && onEdits ? (
-          <ContextDetail detail={contextDetail} osm={editOsm} keyIndex={loadedIndex} />
+        ) : selection?.kind === 'osm' ? (
+          <LegacyStatus state={legacy} />
         ) : selection ? (
-          <FeatureDetail
-            selection={selection}
-            facts={click?.facts}
-            detail={detail}
-            correction={correction}
-            osm={osmElement}
-          />
+          <>
+            {filter && <BackToKey label={filterLabel} edits={keyCollection?.features.length ?? filterEntry?.edits} />}
+            <ContextDetail detail={contextDetail} osm={editOsm} keyIndex={loadedIndex} correction={correction} />
+          </>
         ) : view.kind === 'map' ? (
           <>
-            {editsAvailable && <MapSwitch current={onEdits ? 'edits' : 'matches'} />}
-            {!onEdits ? (
-              <LegendCard counts={tiles ? counts : undefined} hidden={hidden} onToggle={toggleRelation} />
-            ) : editsAvailable ? (
-              <EditsLegend
-                counts={editsTiles ? counts : undefined}
-                hidden={hiddenClasses}
-                onToggle={toggleClass}
-              />
+            {editsAvailable ? (
+              <EditsLegend counts={editsTiles ? counts : undefined} hidden={hiddenClasses} onToggle={toggleClass} />
             ) : (
               <p className="detail__status">This week’s data has no map of suggested edits.</p>
             )}
             <DataAge bom={bom} buildVersion={datapackage?.version} />
           </>
-        ) : filter ? (
-          <>
-            <MapSwitch current="edits" />
-            <KeySummary kind={filter.kind} keyId={filter.key} index={keyIndex} edits={keyEdits} />
-            {keyEdits.status !== 'missing' && keyEdits.status !== 'error' && (
-              <EditsLegend
-                counts={keyData ? counts : undefined}
-                hidden={hiddenClasses}
-                onToggle={toggleClass}
-                only={keyClasses}
-              />
-            )}
-          </>
         ) : view.kind === 'sources' ? (
           <SourcesPage state={bom} buildVersion={datapackage?.version} />
         ) : (
-          <SpiderViews view={view} state={stats} conflatedUrl={conflatedUrl} onZoomTo={zoomTo} keyIndex={loadedIndex} />
+          <SpiderViews
+            view={view}
+            state={stats}
+            conflatedUrl={conflatedUrl}
+            onZoomTo={zoomTo}
+            keyIndex={loadedIndex}
+            summary={
+              filter && (
+                <>
+                  <KeySummary kind={filter.kind} keyId={filter.key} index={keyIndex} edits={keyEdits} />
+                  {keyEdits.status !== 'missing' && keyEdits.status !== 'error' && (
+                    <EditsLegend
+                      counts={keyData ? counts : undefined}
+                      hidden={hiddenClasses}
+                      onToggle={toggleClass}
+                      only={keyClasses}
+                    />
+                  )}
+                </>
+              )
+            }
+          />
         )}
       </SidePanel>
 
@@ -681,7 +614,6 @@ export default function App() {
             <KeySearch
               index={keyIndex}
               onWanted={() => setSearchUsed(true)}
-              map={onEdits ? 'edits' : 'matches'}
               filter={filter && { ...filter, label: filterLabel }}
               extra={searchExtra}
             />

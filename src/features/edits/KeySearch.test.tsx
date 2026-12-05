@@ -46,9 +46,9 @@ describe('KeySearch (osmdiffs-app#67)', () => {
     container.remove();
   });
 
-  async function type(text: string, withExtra: ExtraKeys | undefined, map: 'edits' | 'matches' = 'edits') {
+  async function type(text: string, withExtra: ExtraKeys | undefined) {
     await act(async () => {
-      root.render(<KeySearch index={{ status: 'ready', index }} onWanted={() => {}} map={map} extra={withExtra} />);
+      root.render(<KeySearch index={{ status: 'ready', index }} onWanted={() => {}} extra={withExtra} />);
     });
     const input = container.querySelector('input')!;
     await act(async () => {
@@ -103,12 +103,12 @@ describe('KeySearch (osmdiffs-app#67)', () => {
     expect(getRoute()).toEqual({ view: { kind: 'wikidata', qid: 'Q3' } });
   });
 
-  it('still filters the edits map to a key with edits', async () => {
+  it('opens the page of a key with edits', async () => {
     const input = await type('migros_ch', extra);
     await act(async () => {
       input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     });
-    expect(getRoute()).toEqual({ map: 'edits', view: { kind: 'spider', spider: 'migros_ch' } });
+    expect(getRoute()).toEqual({ view: { kind: 'spider', spider: 'migros_ch' } });
   });
 });
 
@@ -119,7 +119,7 @@ describe('KeyEditsLink without edits (osmdiffs-app#67)', () => {
   it('links a spider with only places that led to no edit to them', () => {
     expect(html('migros_de')).toContain('No suggested edits this week. <a');
     expect(html('migros_de')).toContain('See its 12 places on the map →');
-    expect(html('migros_de')).toContain('href="/edits/spiders/migros_de"');
+    expect(html('migros_de')).toContain('href="/spiders/migros_de"');
     expect(html('migros_de', 'spider', true)).toContain('its 12 places');
   });
 

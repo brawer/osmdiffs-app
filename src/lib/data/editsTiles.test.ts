@@ -3,7 +3,7 @@
 
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { CLASS_KEYS, classKey, decodeTile, EDITS_LAYER, findEdit, iconOf, parseEdit } from './editsTiles.ts';
+import { CLASS_KEYS, classKey, decodeTile, EDITS_LAYER, findByOsm, findEdit, iconOf, parseEdit } from './editsTiles.ts';
 
 // One edit of every icon in the z2 tiles of the 2026-11-23 planet's
 // edits.pmtiles, with its overview properties, drawn into one z0 tile.
@@ -123,5 +123,28 @@ describe('parseEdit and findEdit', () => {
     ];
     expect(findEdit(features, [8.54, 47.37], { hint: { class: 'services' } })?.id).toBe('far');
     expect(findEdit(features, [8.54, 47.37])?.id).toBe('near');
+  });
+
+  it('finds the edit of an OpenStreetMap element, or else its matched place', () => {
+    const matched = {
+      layer: 'context',
+      properties: { fid: 9, kind: 'matched', class: 'food', spider: 'valora', 'osm:type': 'node', 'osm:id': 7 },
+      geometry: () => ({ type: 'Point' as const, coordinates: [8.53, 47.36] }),
+    };
+    // A place inside the element only has it as its host.
+    const inside = {
+      layer: 'context',
+      properties: { fid: 10, kind: 'unmatched', spider: 'sushi', 'host:type': 'way', 'host:id': 5 },
+      geometry: () => ({ type: 'Point' as const, coordinates: [8.531, 47.361] }),
+    };
+    const features = [matched, inside, point(props, [8.54, 47.37])];
+    const edit = findByOsm(features, { type: 'node', id: 12417377393 });
+    expect(edit?.kind).toBe('edit');
+    expect(edit?.record).toMatchObject({ id: props.id, position: [8.54, 47.37] });
+    const place = findByOsm(features, { type: 'node', id: 7 });
+    expect(place?.kind).toBe('context');
+    expect(place?.record).toMatchObject({ fid: 9, spider: 'valora', position: [8.53, 47.36] });
+    expect(findByOsm(features, { type: 'way', id: 5 })).toBeUndefined();
+    expect(findByOsm(features, { type: 'way', id: 12417377393 })).toBeUndefined();
   });
 });

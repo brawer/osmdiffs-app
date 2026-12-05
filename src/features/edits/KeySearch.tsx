@@ -3,13 +3,13 @@
 
 // The search field in the app bar (osmdiffs-app#54): finds a brand,
 // operator or network by its name or Q-ID, or a spider by its name, in
-// the index of edits-by-key.zip, without asking Wikidata. On the edits
-// map, a pick filters the map to that key's edits; on the matches map,
-// it opens the key's statistics page. While a filter is on, the field is
-// a chip with the key's name, and ✕ goes back to all edits.
+// the index of edits-by-key.zip, without asking Wikidata. A pick opens
+// the key's page, with the map filtered to its edits. While a filter is
+// on, the field is a chip with the key's name, and ✕ goes back to all
+// edits.
 //
 // A brand or spider with no edits this week is listed too, greyed out
-// after those with edits, and opens its statistics page (osmdiffs-app#67).
+// after those with edits (osmdiffs-app#67).
 // Spiders whose places all led to no edit are in the index with 0 edits;
 // the other spiders and Wikidata IDs come from spider-stats.parquet,
 // which is loaded after the index, so its keys join the list later.
@@ -18,9 +18,8 @@
 // field from anywhere on the page.
 
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { toAllEdits, toKeyEdits, toSpider, toWikidata } from '../../components/linkTo.ts';
+import { toAllEdits, toKeyEdits } from '../../components/linkTo.ts';
 import { searchKeys, type ExtraKeys, type KeyHit, type KeyKind } from '../../lib/data/editsByKey.ts';
-import type { MapKind } from '../../lib/route.ts';
 import { getRoute, navigate } from '../../lib/useRoute.ts';
 import type { KeyIndexState } from './useEditsByKey.ts';
 
@@ -35,8 +34,7 @@ interface KeySearchProps {
   index: KeyIndexState;
   // Asks for the index, once the field is used.
   onWanted: () => void;
-  map: MapKind;
-  // The key the edits map is filtered to, if any.
+  // The key the map is filtered to, if any.
   filter?: { kind: KeyKind; key: string; label: string } | undefined;
   // Every spider and Wikidata ID of spider-stats.parquet, once loaded.
   extra?: ExtraKeys | undefined;
@@ -52,7 +50,7 @@ function optionLabel(hit: KeyHit): string {
   return `${hit.label}${id}, ${edits}`;
 }
 
-export default function KeySearch({ index, onWanted, map, filter, extra }: KeySearchProps) {
+export default function KeySearch({ index, onWanted, filter, extra }: KeySearchProps) {
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -88,15 +86,8 @@ export default function KeySearch({ index, onWanted, map, filter, extra }: KeySe
     input.current?.blur();
   };
 
-  // A key without edits opens its statistics page, from either map.
   const pick = (hit: KeyHit) => {
-    const to =
-      map === 'edits' && hit.edits > 0
-        ? toKeyEdits(hit.kind, hit.key)
-        : hit.kind === 'spider'
-          ? toSpider(hit.key)
-          : toWikidata(hit.key);
-    navigate(to());
+    navigate(toKeyEdits(hit.kind, hit.key)());
     close();
   };
 

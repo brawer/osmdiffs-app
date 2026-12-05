@@ -7,64 +7,37 @@
 // without notice, so its layer names, property names and join rules all
 // live here: a format change should touch this file and no other.
 //
+// Since osmdiffs-app#61, the app no longer draws the archive as a map. It
+// only looks up rows by their `fid`, for a place of the edits map's
+// `context` layer, which carries only a few of its AllThePlaces tags
+// (brawer/osmdiffs#1115 slims the archive to what that needs).
+//
 // In short: three layers of rows, `matched`, `unmatched` and
-// `deletion_candidate`. At z0–12 ("overview") each row is one feature
-// with only `spider`, `relation`, `importance` and, where there is an
-// OpenStreetMap side, `osm:type`/`osm:id`. At z13 and deeper ("detail")
+// `deletion_candidate`. In the detail, from z13 to the archive's max zoom,
 // a row splits into up to three features that share a per-run `fid`: the
 // AllThePlaces point (`part: "atp"`), the OSM shape (`part: "osm"`, or
 // `"host"` for located_in rows) and a connector line (`part: "link"`).
 // The AllThePlaces point carries the full `atp:*` tags. The OSM shape
 // carries `osm:type`/`osm:id`/`osm:version` and of its tags only
-// `osm:name` and the keys saying what kind of place it is, such as
-// `osm:shop` (brawer/osmdiffs#1026);
-// the app fetches an object's other tags from the OpenStreetMap API
-// (osmdiffs-app#45). The connector line carries no tags, only `fid`,
-// `spider`, `relation` and `part`. The detail goes up to the archive's
-// max zoom, z14, which is read from its header.
-//
-// A deletion_candidate row (brawer/osmdiffs#952) is an OpenStreetMap
-// feature that nothing in AllThePlaces matched, but that may be gone. It
-// has no AllThePlaces side, and so no `spider`: at every zoom it is one
-// feature, the OSM shape (`part: "osm"` in the detail), with `rule`
-// saying why it was flagged and, in the detail, `local_share` for the
-// `wikidata` and `name` rules. It joins its detail feature on
-// `osm:type`/`osm:id`, like a matched row.
-//
-// Next to those, `spider_cells` (brawer/osmdiffs#951) is for a map of one
-// spider, whose overview rows the shared thinning leaves sparse. At zoom
-// z0–8 it has one point per spider in each cell of a z+3 tile grid, at
-// the centroid of that spider's places there, with how many there are
-// (`n`) and how many of each relation (`same`, `missing_in_osm`,
-// `located_in`). Each point is in the tiles of its own zoom only, and
-// none is ever dropped. From z9 on, the overview has every row.
+// `osm:name` and the keys saying what kind of place it is; the app
+// fetches an object's other tags from the OpenStreetMap API
+// (osmdiffs-app#45). The connector line carries no tags.
 
 import { VectorTile } from '@mapbox/vector-tile';
 import type { Geometry, Position } from 'geojson';
 import { PbfReader } from 'pbf';
 import { PMTiles } from 'pmtiles';
-import type { OsmType, Selection } from '../route.ts';
+import type { OsmType } from '../route.ts';
 
 export const MATCHED_LAYER = 'matched';
 export const UNMATCHED_LAYER = 'unmatched';
 export const DELETION_LAYER = 'deletion_candidate';
-// In drawing order, bottom first.
 export const SOURCE_LAYERS = [MATCHED_LAYER, UNMATCHED_LAYER, DELETION_LAYER] as const;
-// The layers whose rows are found by their OpenStreetMap object.
-export const OSM_KEYED_LAYERS: readonly string[] = [MATCHED_LAYER, DELETION_LAYER];
 
-// The first zoom with full tags; below it, the overview.
+// The first zoom of the detail.
 export const DETAIL_ZOOM = 13;
 
-// One spider's places per grid cell, up to z8; from SPIDER_CELLS_END_ZOOM
-// on, the overview is no longer thinned, and has them all.
-export const SPIDER_CELLS_LAYER = 'spider_cells';
-export const SPIDER_CELLS_END_ZOOM = 9;
-// The relations a cell counts, beyond its total `n`.
-export const SPIDER_CELL_RELATIONS = ['same', 'missing_in_osm', 'located_in'] as const;
-
-// The relations the app has colours and words for. The pipeline may add
-// more, which the app shows as "other".
+// The relations the app has words for. The pipeline may add more.
 export const KNOWN_RELATIONS = ['same', 'missing_in_osm', 'located_in', 'deletion_candidate'] as const;
 export type KnownRelation = (typeof KNOWN_RELATIONS)[number];
 
@@ -73,22 +46,6 @@ export function isKnownRelation(relation: string): relation is KnownRelation {
 }
 
 export type Properties = Record<string, string | number | boolean>;
-
-// What the map's own rendered feature says about a row, at any zoom.
-export interface OverviewFacts {
-  relation: string;
-  // Empty for a deletion candidate, which has no AllThePlaces side.
-  spider: string;
-  importance?: number;
-  osm?: { type: OsmType; id: number };
-  // Why a deletion candidate was flagged.
-  rule?: string;
-}
-
-// The relations whose rows are selected by their OpenStreetMap object.
-export function isOsmKeyed(relation: string): boolean {
-  return relation === 'same' || relation === 'deletion_candidate';
-}
 
 // The `position` of an AllThePlaces point moved east from a Google Maps
 // camera center, with `position_shift_deg` saying how far.
@@ -132,27 +89,6 @@ function osmRef(props: Properties): { type: OsmType; id: number } | undefined {
   const id = props['osm:id'];
   if (typeof type !== 'string' || !OSM_TYPES.includes(type) || typeof id !== 'number') return undefined;
   return { type: type as OsmType, id };
-}
-
-export function overviewFacts(props: Properties): OverviewFacts {
-  const facts: OverviewFacts = {
-    relation: String(props.relation ?? ''),
-    spider: String(props.spider ?? ''),
-  };
-  if (typeof props.importance === 'number') facts.importance = props.importance;
-  const osm = osmRef(props);
-  if (osm) facts.osm = osm;
-  if (typeof props.rule === 'string') facts.rule = props.rule;
-  return facts;
-}
-
-// What clicking a feature selects. A matched row or a deletion candidate
-// is the OpenStreetMap object. Everything else, including a located_in
-// row, whose OSM ID belongs to its host and is shared with every other
-// store inside it, is the AllThePlaces place at the given position.
-export function selectionFor(facts: OverviewFacts, position: Position): Selection {
-  if (isOsmKeyed(facts.relation) && facts.osm) return { kind: 'osm', ...facts.osm };
-  return { kind: 'atp', spider: facts.spider, lng: position[0]!, lat: position[1]! };
 }
 
 // A decoded detail-tile feature.
@@ -298,75 +234,19 @@ function groupByFid(features: TileFeature[], fids: Set<number>): TileFeature[][]
   });
 }
 
-// Whether a record has both of its sides: a matched or located_in row
-// whose AllThePlaces point or OpenStreetMap shape sits in another tile
-// lacks one. A deletion candidate only has the OpenStreetMap side.
-export function isComplete(record: ConflatedRecord): boolean {
-  if (record.relation === 'deletion_candidate') return record.osm !== undefined;
-  const needsOsm = record.relation === 'same' || record.relation === 'located_in';
-  return record.atpPosition !== undefined && (!needsOsm || record.osm !== undefined);
+// The record of the row with the given fid among the features of some
+// tiles, if any of its parts are there.
+export function recordByFid(features: TileFeature[], fid: number): ConflatedRecord | undefined {
+  return groupByFid(features, new Set([fid])).map(assemble)[0];
 }
 
-// How close, in meters, a record's AllThePlaces point must be to an
-// AllThePlaces selection's position to count as that very place. A shared
-// link carries the exact position, so only tile-coordinate rounding (about
-// a meter at z13) separates them; another branch of the same chain is
-// usually much farther away.
-export const SAME_PLACE_METERS = 10;
-
-// Whether a record is the place an AllThePlaces selection points at, and
-// not merely the nearest branch of the same chain among the features
-// searched. An OpenStreetMap selection names its object by ID, so its
-// records always are.
-export function isAtSelection(record: ConflatedRecord, selection: Selection): boolean {
-  if (selection.kind !== 'atp') return true;
-  if (!record.atpPosition) return false;
-  return distanceMeters([selection.lng, selection.lat], record.atpPosition) <= SAME_PLACE_METERS;
-}
-
-// Finds the records for a selection among the features of the detail
-// tiles around it. An OpenStreetMap selection yields every row matched to
-// that object (usually one), or its deletion_candidate row; an
-// AllThePlaces selection yields the row of
-// the nearest AllThePlaces point of the same spider, or nothing.
-export function findRecords(features: TileFeature[], selection: Selection): ConflatedRecord[] {
-  const fids = new Set<number>();
-  if (selection.kind === 'osm') {
-    for (const f of features) {
-      const p = f.properties;
-      if (OSM_KEYED_LAYERS.includes(f.layer) && p['osm:type'] === selection.type && p['osm:id'] === selection.id) {
-        if (typeof p.fid === 'number') fids.add(p.fid);
-      }
-    }
-  } else if (selection.kind === 'atp') {
-    let best: { fid: number; distance: number } | undefined;
-    const target: Position = [selection.lng, selection.lat];
-    for (const f of features) {
-      const p = f.properties;
-      if (p.part !== 'atp' || p.spider !== selection.spider || typeof p.fid !== 'number') continue;
-      const geometry = f.geometry();
-      if (geometry.type !== 'Point') continue;
-      const distance = distanceMeters(target, geometry.coordinates);
-      if (!best || distance < best.distance) best = { fid: p.fid, distance };
-    }
-    if (best) fids.add(best.fid);
-  }
-  return groupByFid(features, fids).map(assemble);
-}
-
-// One opened conflated.pmtiles archive. The map's `pmtiles://` source and
-// the detail lookups share it, and with it the archive's header and
-// directory caches.
+// One opened conflated.pmtiles archive, for looking up rows by fid.
 export class ConflatedTiles {
   readonly archive: PMTiles;
   private readonly decoded = new Map<string, Promise<TileFeature[]>>();
 
   constructor(url: string) {
     this.archive = new PMTiles(url);
-  }
-
-  get sourceUrl(): string {
-    return `pmtiles://${this.archive.source.getKey()}`;
   }
 
   private tile(z: number, x: number, y: number): Promise<TileFeature[]> {
@@ -402,50 +282,10 @@ export class ConflatedTiles {
     let record: ConflatedRecord | undefined;
     for (const stage of stages) {
       for (const features of await Promise.all(stage.map(([z, x, y]) => this.tile(z, x, y)))) searched.push(...features);
-      [record] = groupByFid(searched, new Set([fid])).map(assemble);
+      record = recordByFid(searched, fid);
       if (record?.atpPosition) return record;
     }
     return record;
   }
 
-  // Looks a selection up in the detail tiles around `near`: first the one
-  // tile under it, which in a dense city can be a few hundred kilobytes,
-  // and only if that doesn't hold the whole record, the 3×3 block.
-  //
-  // Tippecanoe thins out dense detail tiles below the archive's maximum
-  // zoom, so in a city centre the z13 tiles can lack a row that the
-  // deepest tiles, a few dozen kilobytes each, still hold. So if the z13
-  // tile under `near` has no row for the selection, the deepest tile under
-  // it is searched too, and likewise its 3×3 block after the z13 block.
-  //
-  // For an AllThePlaces selection, the nearest point of the same spider
-  // among thinned tiles can be another branch (osmdiffs-app#18). With
-  // `exact`, the selection carries the place's exact position, as a shared
-  // link does: a row then only counts if it is right there, and if none
-  // is, nothing is found.
-  async lookup(selection: Selection, near: Position, { exact = false } = {}): Promise<ConflatedRecord[]> {
-    const [lng, lat] = near as [number, number];
-    const strict = exact && selection.kind === 'atp';
-    const at = (r: ConflatedRecord) => !strict || isAtSelection(r, selection);
-    const found = (records: ConflatedRecord[]) => records.length > 0 && records.every((r) => isComplete(r) && at(r));
-    const { maxZoom } = await this.archive.getHeader();
-    const stages: { tiles: [number, number, number][]; deep: boolean }[] = [
-      { tiles: [[DETAIL_ZOOM, ...tileFor(lng, lat, DETAIL_ZOOM)]], deep: false },
-      { tiles: [[maxZoom, ...tileFor(lng, lat, maxZoom)]], deep: true },
-      { tiles: detailBlock(lng, lat), deep: false },
-      { tiles: detailBlock(lng, lat, maxZoom), deep: true },
-    ];
-    const searched = new Map<string, TileFeature[]>();
-    let records: ConflatedRecord[] = [];
-    for (const stage of stages) {
-      // A deeper tile only helps if thinning may have dropped the row.
-      if (stage.deep && (maxZoom <= DETAIL_ZOOM || records.some(at))) continue;
-      const fresh = stage.tiles.filter((t) => !searched.has(t.join('/')));
-      const loaded = await Promise.all(fresh.map(([z, x, y]) => this.tile(z, x, y)));
-      fresh.forEach((t, i) => searched.set(t.join('/'), loaded[i]!));
-      records = findRecords([...searched.values()].flat(), selection);
-      if (found(records)) return records;
-    }
-    return records.every(at) ? records : [];
-  }
 }
