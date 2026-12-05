@@ -3,8 +3,8 @@
 
 // The edits map's legend, at rest: the kinds of place with how many edits
 // of each are in view, each row switching its edits on or off as on the
-// matches map; and the two shapes, for a change and a new place. The
-// places from AllThePlaces that led to no edit are always on the map,
+// matches map. A change and a new place look the same, since both are
+// reviewed the same way. The places from AllThePlaces that led to no edit are always on the map,
 // and need no key: a click on one tells what it is.
 
 import type { CSSProperties } from 'react';
@@ -63,29 +63,6 @@ export default function EditsLegend({ counts, hidden, onToggle, only }: EditsLeg
             </li>
           );
         })}
-      </ul>
-      <h2 className="legend-card__title legend-card__title--section">Shape</h2>
-      <ul className="legend-card__rows">
-        <li>
-          <span className="legend-card__row legend-card__row--static">
-            <span
-              className="legend-card__swatch"
-              style={{ '--swatch': 'var(--ink-soft)' } as CSSProperties}
-              aria-hidden="true"
-            />
-            <span className="legend-card__label">Change to OpenStreetMap</span>
-          </span>
-        </li>
-        <li>
-          <span className="legend-card__row legend-card__row--static">
-            <span
-              className="legend-card__swatch swatch--ring"
-              style={{ '--swatch': 'var(--ink-soft)' } as CSSProperties}
-              aria-hidden="true"
-            />
-            <span className="legend-card__label">New in OpenStreetMap</span>
-          </span>
-        </li>
       </ul>
     </section>
   );

@@ -8,8 +8,12 @@ import { basemapStyle } from '../../map/basemapStyle.ts';
 import { fallbackMapColors } from '../../map/mapColors.ts';
 import { overlaySprite } from '../../map/overlay.ts';
 import {
+  ATP_ICON_ZOOM,
+  ATP_STREET_ICON_ZOOM,
   classFilter,
+  CONTEXT_ICON_LAYER_IDS,
   CONTEXT_LAYER_IDS,
+  DOT_LAYER_ID,
   editsOverlay,
   ICON_LAYER_ID,
   ICON_MIN_ZOOM,
@@ -54,6 +58,32 @@ describe('editsOverlay', () => {
     expect(editsOverlay(options).interactiveLayerIds.length).toBeGreaterThan(INTERACTIVE_LAYER_IDS.length);
   });
 
+  it('draws a create like a modify, and no lines to AllThePlaces until something is selected', () => {
+    const layers = editsOverlay(options).layers(fallbackMapColors());
+    const dot = layers.find((l) => l.id === DOT_LAYER_ID);
+    expect(JSON.stringify(dot?.paint)).not.toContain('action');
+    const icon = layers.find((l) => l.id === ICON_LAYER_ID);
+    expect(JSON.stringify(icon?.paint)).not.toContain('action');
+    expect(layers.filter((l) => l.type === 'line' && 'source' in l && l.source !== 'edit-selection')).toEqual([]);
+  });
+
+  it('draws a place that is not in OpenStreetMap as a dot, and as a marker once there is room', () => {
+    const layers = editsOverlay(options).layers(fallbackMapColors());
+    const unmatched = layers.find((l) => l.id === CONTEXT_LAYER_IDS[1]);
+    const stroke = unmatched?.type === 'circle' ? unmatched.paint?.['circle-stroke-width'] : undefined;
+    expect(stroke).toEqual(['step', ['zoom'], 0, ATP_ICON_ZOOM, ['case', expect.anything(), 0, 1.5], ATP_STREET_ICON_ZOOM, 1.5]);
+    expect(layers.find((l) => l.id === CONTEXT_ICON_LAYER_IDS[0])?.minzoom).toBe(ATP_STREET_ICON_ZOOM);
+    expect(layers.find((l) => l.id === CONTEXT_ICON_LAYER_IDS[1])?.minzoom).toBe(ATP_ICON_ZOOM);
+  });
+
+  it('draws a selected place that is not in OpenStreetMap as an AllThePlaces marker', () => {
+    const selected = { position: [8.54, 47.37], action: 'create', class: 'food', icon: 'maki-cafe', atpOnly: true };
+    const overlay = editsOverlay({ ...options, selected });
+    expect(validateStyleMin(fullStyle(overlay))).toEqual([]);
+    const data = (overlay.sources['edit-selection'] as { data: GeoJSON.FeatureCollection }).data;
+    expect(data.features.map((f) => f.properties?.atpOnly)).toEqual([true]);
+  });
+
   it('draws a selected edit, with a line from where AllThePlaces put it', () => {
     const selected = { position: [8.54, 47.37], atpPosition: [8.541, 47.371], action: 'create', class: 'food', icon: 'maki-cafe' };
     const overlay = editsOverlay({ ...options, selected });
@@ -91,10 +121,10 @@ describe('editsOverlay', () => {
       expect(layers.filter((l) => 'source' in l && l.source === KEY_SOURCE_ID).map((l) => l.id)).toEqual(
         INTERACTIVE_LAYER_IDS,
       );
-      // Beneath the edits, at every zoom.
+      // Beneath the edits, at every zoom; their icons once there's room.
       const context = layers.filter((l) => 'source' in l && l.source === KEY_CONTEXT_SOURCE_ID);
-      expect(context.map((l) => l.id)).toEqual(CONTEXT_LAYER_IDS);
-      expect(context.every((l) => l.minzoom === undefined)).toBe(true);
+      expect(context.map((l) => l.id)).toEqual([...CONTEXT_LAYER_IDS, ...CONTEXT_ICON_LAYER_IDS]);
+      expect(context.filter((l) => l.type === 'circle').every((l) => l.minzoom === undefined)).toBe(true);
       expect(layers.findIndex((l) => l.id === CONTEXT_LAYER_IDS[1])).toBeLessThan(
         layers.findIndex((l) => l.id === INTERACTIVE_LAYER_IDS[0]),
       );
@@ -120,6 +150,8 @@ describe('editsOverlay', () => {
     expect(layers.map((l) => [l.id, 'source-layer' in l ? l['source-layer'] : undefined, l.minzoom])).toEqual([
       [CONTEXT_LAYER_IDS[0], 'context', undefined],
       [CONTEXT_LAYER_IDS[1], 'context', undefined],
+      [CONTEXT_ICON_LAYER_IDS[0], 'context', ATP_STREET_ICON_ZOOM],
+      [CONTEXT_ICON_LAYER_IDS[1], 'context', ATP_ICON_ZOOM],
       [INTERACTIVE_LAYER_IDS[0], 'edits', undefined],
       [INTERACTIVE_LAYER_IDS[1], 'edits', ICON_MIN_ZOOM],
     ]);

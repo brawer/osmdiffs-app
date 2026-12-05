@@ -58,7 +58,7 @@ export default function ContextDetail({ detail, osm, keyIndex }: ContextDetailPr
   return (
     <article className="edit">
       <header className="edit__head">
-        <IconDisc record={{ action: matched ? 'modify' : 'create', class: record.class, icon: record.icon }} />
+        <IconDisc record={{ class: record.class, icon: record.icon }} atp={!matched} />
         <h2 className="edit__title">{name}</h2>
       </header>
       <div className="edit__chips">
