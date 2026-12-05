@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from 'vitest';
-import type { ContextRecord } from '../../lib/data/editsTiles.ts';
-import { contextStatus } from './contextStatus.ts';
+import type { ContextRecord, EditRecord } from '../../lib/data/editsTiles.ts';
+import { contextStatus, editStatus } from './status.ts';
 
 const matched: ContextRecord = {
   kind: 'matched',
@@ -16,7 +16,7 @@ const matched: ContextRecord = {
 describe('contextStatus', () => {
   it('is green when OpenStreetMap agrees and is unchanged', () => {
     const lines = contextStatus(matched, { status: 'found', version: 5, tags: {} });
-    expect(lines.map((l) => [l.level, l.title])).toEqual([['ok', 'No significant changes']]);
+    expect(lines.map((l) => [l.level, l.title])).toEqual([['ok', 'No significant changes.']]);
   });
 
   it('is red, without the green line, when OpenStreetMap is newer than the run', () => {
@@ -36,9 +36,34 @@ describe('contextStatus', () => {
     expect(lines).toEqual([
       {
         level: 'warning',
-        title: 'Not suggested as a new place',
+        title: 'Not suggested as a new place.',
         text: 'OpenStreetMap has a similar place nearby, which may be this one.',
       },
     ]);
+  });
+});
+
+describe('editStatus', () => {
+  const edit = {
+    action: 'modify',
+    osm: { type: 'node', id: 1, version: 5 },
+    warnings: ['replaces_email'],
+  } as unknown as EditRecord;
+
+  it('says nothing when OpenStreetMap is unchanged and there are no warnings', () => {
+    expect(editStatus({ ...edit, warnings: [] }, { status: 'found', version: 5, tags: {} })).toEqual([]);
+  });
+
+  it('puts a newer OpenStreetMap version first, in red, then the warnings in yellow', () => {
+    const lines = editStatus(edit, { status: 'found', version: 7, tags: {} });
+    expect(lines.map((l) => [l.level, l.title])).toEqual([
+      ['error', 'Edited on OpenStreetMap since this run.'],
+      ['warning', 'Look before applying.'],
+    ]);
+    expect(lines[0]!.text).toContain('Version 5 then, 7 now.');
+  });
+
+  it('is yellow when OpenStreetMap couldn’t be reached', () => {
+    expect(editStatus({ ...edit, warnings: [] }, { status: 'error' })[0]!.level).toBe('warning');
   });
 });

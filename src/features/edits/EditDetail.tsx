@@ -10,7 +10,7 @@
 // comes from. The footer with the editor links is rendered by the side
 // panel, pinned to its bottom (EditActions).
 
-import { Fragment, useState, type ReactNode } from 'react';
+import { Fragment, useState } from 'react';
 import Link from '../../components/Link.tsx';
 import { toSpider } from '../../components/linkTo.ts';
 import type { KeyIndex } from '../../lib/data/editsByKey.ts';
@@ -25,6 +25,8 @@ import BreakableKey from '../../components/BreakableKey.tsx';
 import TagDiff, { TagValue, type LabelOf } from './TagDiff.tsx';
 import { countRows, qidsIn, tagRows, tagsAfter, unchangedTags, type TagRow } from './tagDiff.ts';
 import type { EditDetailState } from './useEditDetail.ts';
+import StatusBox from './StatusBox.tsx';
+import { editStatus } from './status.ts';
 import { useWikidataLabels } from './useWikidataLabels.ts';
 import { plain, warningText } from './words.ts';
 
@@ -137,69 +139,6 @@ function Facts({ record, osm, after, keyIndex, labelOf }: FactsProps) {
         </>
       )}
     </dl>
-  );
-}
-
-function Warnings({ record }: { record: EditRecord }) {
-  if (record.warnings.length === 0) return null;
-  const n = record.warnings.length;
-  return (
-    <section className="edit__warnings" aria-label="Warnings">
-      <h3 className="edit__warnings-title">
-        {n} warning{n === 1 ? '' : 's'}
-      </h3>
-      {record.warnings.map((code) => {
-        const w = warningText(code, record.host?.name);
-        return (
-          <p key={code}>
-            {w.lead && <strong>{w.lead} </strong>}
-            {w.text}
-          </p>
-        );
-      })}
-    </section>
-  );
-}
-
-// Said only when something happened: the element changed or went away
-// since the run, or couldn't be fetched.
-function LiveCheck({ record, osm }: { record: EditRecord; osm: OsmElementState }) {
-  if (!record.osm) return null;
-  let icon = '!';
-  let text: ReactNode;
-  switch (osm.status) {
-    case 'found':
-      if (record.osm.version === undefined || osm.version === record.osm.version) return null;
-      text = (
-        <>
-          <b>Edited on OpenStreetMap since this run</b> (version {record.osm.version} then, {osm.version} now). Each
-          change below is checked against the current tags.
-        </>
-      );
-      break;
-    case 'deleted':
-      text = (
-        <>
-          <b>Deleted from OpenStreetMap since this run.</b> There is nothing left to change.
-        </>
-      );
-      break;
-    case 'error':
-      icon = '?';
-      text = 'Couldn’t load the element from OpenStreetMap, so the values below are from this run.';
-      break;
-    case 'loading':
-      return <p className="edit__status">Checking OpenStreetMap…</p>;
-    default:
-      return null;
-  }
-  return (
-    <p className={`live-check live-check--${osm.status}`}>
-      <span className="live-check__icon" aria-hidden="true">
-        {icon}
-      </span>
-      <span>{text}</span>
-    </p>
   );
 }
 
@@ -358,10 +297,10 @@ export default function EditDetail({ detail, osm, wide, keyIndex }: EditDetailPr
         <IconDisc record={record} />
         <h2 className="edit__title">{title(record, after)}</h2>
       </header>
+      <StatusBox lines={editStatus(record, osm)} />
       <Evidence sources={record.sources} />
       <Facts record={record} osm={osm} after={after} keyIndex={keyIndex} labelOf={labelOf} />
-      <Warnings record={record} />
-      <LiveCheck record={record} osm={osm} />
+      {record.osm && osm.status === 'loading' && <p className="edit__status">Checking OpenStreetMap…</p>}
       {osm.status !== 'deleted' && (
         <section className="edit__section">
           <h3 className="edit__section-title">

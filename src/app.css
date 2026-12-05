@@ -1615,33 +1615,6 @@ button.legend-card__row:hover {
   color: var(--ink-soft);
 }
 
-.edit__warnings {
-  margin: 0 0 12px;
-  padding: 8px 10px;
-  border-left: 3px solid var(--change);
-  border-radius: 0 8px 8px 0;
-  background: color-mix(in srgb, var(--change) var(--tint), transparent);
-  font-size: 0.84rem;
-  line-height: 1.4;
-}
-
-.edit__warnings p {
-  margin: 0;
-}
-
-.edit__warnings p + p {
-  margin-top: 6px;
-}
-
-.edit__warnings-title {
-  margin: 0 0 3px;
-  font-size: 0.72rem;
-  font-weight: 700;
-  color: var(--change);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
 .status-box {
   display: grid;
   gap: 6px;
@@ -1688,46 +1661,6 @@ button.legend-card__row:hover {
   color: var(--paper-raised);
   font-size: 0.72rem;
   font-weight: 700;
-}
-
-.live-check {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin: 0 0 12px;
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: var(--paper-dim);
-  color: var(--ink-soft);
-  font-size: 0.84rem;
-  line-height: 1.4;
-}
-
-.live-check b {
-  color: var(--ink);
-  font-weight: 600;
-}
-
-.live-check__icon {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-  margin-top: 1px;
-  border-radius: 50%;
-  background: var(--change);
-  color: var(--paper-raised);
-  font-size: 0.72rem;
-  font-weight: 700;
-}
-
-.live-check--deleted .live-check__icon {
-  background: var(--remove);
-}
-
-.live-check--error .live-check__icon {
-  background: var(--done);
 }
 
 .edit__section {
