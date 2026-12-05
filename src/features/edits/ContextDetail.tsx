@@ -14,7 +14,7 @@
 // source's name in the table's head links to the place there, with the
 // element's version or the distance under it.
 
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import BreakableKey from '../../components/BreakableKey.tsx';
 import Link from '../../components/Link.tsx';
 import { toSpider } from '../../components/linkTo.ts';
@@ -24,7 +24,7 @@ import type { CameraCorrection } from '../conflation/cameraCorrection.ts';
 import { compareTags, type TagAgreement } from '../conflation/compareTags.ts';
 import type { OsmElementState } from '../conflation/useOsmElement.ts';
 import { relationLabel } from '../conflation/relations.ts';
-import { CLASS_LABELS, classToken } from './classes.ts';
+import { CLASS_LABELS } from './classes.ts';
 import { distanceMeters } from '../../lib/data/editsTiles.ts';
 import { formatMeters } from './format.ts';
 import IconDisc from './IconDisc.tsx';
@@ -33,7 +33,9 @@ import { TagValue, type LabelOf } from './TagDiff.tsx';
 import { qidsIn } from './tagDiff.ts';
 import type { ContextDetailState } from './useContextDetail.ts';
 import { useWikidataLabels } from './useWikidataLabels.ts';
-import { CONTEXT_KIND_LABELS, noEditReason, plain } from './words.ts';
+import { contextStatus } from './contextStatus.ts';
+import StatusBox from './StatusBox.tsx';
+import { plain } from './words.ts';
 
 function osmUrl(osm: { type: string; id: number }): string {
   return `https://www.openstreetmap.org/${osm.type}/${osm.id}`;
@@ -187,7 +189,8 @@ function osmSide(osm: OsmElementState): { tags: Record<string, string> | undefin
     case 'found':
       return { tags: osm.tags };
     case 'deleted':
-      return { tags: undefined, note: 'Someone deleted it from OpenStreetMap after this run.' };
+      // The status box says so.
+      return { tags: undefined };
     case 'loading':
       return { tags: undefined, note: 'Loading its tags from OpenStreetMap…' };
     case 'error':
@@ -234,8 +237,6 @@ export default function ContextDetail({ detail, osm, keyIndex, correction }: Con
     (matched ? (osmTags.name ?? osmTags.brand ?? atpName) : (atpName ?? side?.tags?.name ?? side?.tags?.brand)) ??
     CLASS_LABELS[record.class];
   const mark = { class: record.class, icon: record.icon };
-  // For a matched place, the chip says this already.
-  const reason = matched && record.reason === 'no_change' ? undefined : record.reason;
   const changed = record.osm?.version !== undefined && osm.status === 'found' && osm.version !== record.osm.version;
   // A matched place whose tags are compared names both sources in the
   // table's head, so the facts don't name them again.
@@ -271,23 +272,8 @@ export default function ContextDetail({ detail, osm, keyIndex, correction }: Con
         <IconDisc record={{ class: record.class, icon: record.icon }} atp={!matched} />
         <h2 className="edit__title">{name}</h2>
       </header>
-      <div className="edit__chips">
-        <span className="relation-chip" title={record.reason ? noEditReason(record.reason) : undefined}>
-          <span
-            className={`relation-chip__swatch ${matched ? '' : 'swatch--ring'}`}
-            style={{ '--swatch': classToken(record.class) } as CSSProperties}
-            aria-hidden="true"
-          />
-          {CONTEXT_KIND_LABELS[record.kind] ?? plain(record.kind)}
-        </span>
-      </div>
+      <StatusBox lines={contextStatus(record, osm)} />
       <dl className="edit__facts">
-        {reason && (
-          <>
-            <dt>No edit</dt>
-            <dd>{noEditReason(reason)}</dd>
-          </>
-        )}
         {record.osm && !compared && (
           <>
             <dt>{matched ? <SourceLabel mark={mark} atp={false} /> : 'OpenStreetMap'}</dt>
@@ -340,11 +326,6 @@ export default function ContextDetail({ detail, osm, keyIndex, correction }: Con
           </h3>
         )}
         {side?.note && <p className="edit__status">{side.note}</p>}
-        {changed && (
-          <p className="edit__status">
-            Someone edited it on OpenStreetMap after this run, so some differences may already be fixed.
-          </p>
-        )}
         {Object.keys(atpTags).length > 0 ? (
           <TagTable atp={atpTags} osm={side?.tags} mark={mark} labelOf={labelOf} heads={heads} />
         ) : (

@@ -190,7 +190,3 @@ export function noEditReason(reason: string): string {
   }
 }
 
-export const CONTEXT_KIND_LABELS: Record<string, string> = {
-  matched: 'In OpenStreetMap, nothing to change',
-  unmatched: 'Not in OpenStreetMap, no new place',
-};
