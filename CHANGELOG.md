@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.11.0](https://github.com/brawer/osmdiffs-app/compare/v1.10.0...v1.11.0) (2026-12-05)
+
+
+### 🆕 Features
+
+* name both sources once, in the comparison table's head ([#88](https://github.com/brawer/osmdiffs-app/issues/88)) ([1360ade](https://github.com/brawer/osmdiffs-app/commit/1360adeaf0edb9ea42e14cd9059d14b445bce2cb))
+* put OpenStreetMap first in the comparison panel ([#86](https://github.com/brawer/osmdiffs-app/issues/86)) ([c696625](https://github.com/brawer/osmdiffs-app/commit/c696625ae8711728728775a4ee4d3ccb0d4b1b1f))
+
 ## [1.10.0](https://github.com/brawer/osmdiffs-app/compare/v1.9.0...v1.10.0) (2026-12-05)
 
 
