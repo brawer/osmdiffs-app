@@ -7,13 +7,17 @@
 // AllThePlaces tags from conflated.pmtiles, and where it comes from. For
 // a matched place, the tags are side by side with those of the element
 // as it is now on OpenStreetMap (osmdiffs-app#61), as on the matches map
-// before.
+// before. OpenStreetMap comes first there, and its name is the title,
+// since the element on OpenStreetMap is what a reader looks at; a small
+// legend mark before each source's name is drawn like its marker on the
+// map, so a reader can tell which of the two markers is which.
 
 import type { CSSProperties } from 'react';
 import BreakableKey from '../../components/BreakableKey.tsx';
 import Link from '../../components/Link.tsx';
 import { toSpider } from '../../components/linkTo.ts';
 import type { KeyIndex } from '../../lib/data/editsByKey.ts';
+import type { ContextRecord } from '../../lib/data/editsTiles.ts';
 import type { CameraCorrection } from '../conflation/cameraCorrection.ts';
 import { compareTags, type TagAgreement } from '../conflation/compareTags.ts';
 import type { OsmElementState } from '../conflation/useOsmElement.ts';
@@ -44,15 +48,30 @@ const AGREEMENT_MARKS: Record<TagAgreement, { mark: string; label: string }> = {
   'osm-only': { mark: '', label: 'Only in OpenStreetMap' },
 };
 
+type Mark = Pick<ContextRecord, 'class'> & { icon?: string | undefined };
+
+// A source's name after its legend mark: a filled disc for
+// OpenStreetMap, a ring for AllThePlaces, as their markers on the map.
+function SourceLabel({ mark, atp }: { mark: Mark; atp: boolean }) {
+  return (
+    <span className="source-label">
+      <IconDisc record={mark} atp={atp} small />
+      {atp ? 'AllThePlaces' : 'OpenStreetMap'}
+    </span>
+  );
+}
+
 // The AllThePlaces tags, and for a matched place, the OpenStreetMap
-// element's beside them, key by key.
+// element's before them, key by key.
 function TagTable({
   atp,
   osm,
+  mark,
   labelOf,
 }: {
   atp: Record<string, string>;
   osm: Record<string, string> | undefined;
+  mark: Mark;
   labelOf: LabelOf;
 }) {
   const rows = compareTags(atp, osm ?? {});
@@ -62,15 +81,17 @@ function TagTable({
       <thead>
         <tr>
           <th scope="col">Key</th>
-          <th scope="col">AllThePlaces</th>
           {compare && (
             <>
+              <th scope="col">
+                <SourceLabel mark={mark} atp={false} />
+              </th>
               <th scope="col" className="detail__mark">
                 <span className="visually-hidden">Agreement</span>
               </th>
-              <th scope="col">OpenStreetMap</th>
             </>
           )}
+          <th scope="col">{compare ? <SourceLabel mark={mark} atp /> : 'AllThePlaces'}</th>
         </tr>
       </thead>
       <tbody>
@@ -79,16 +100,16 @@ function TagTable({
             <th scope="row">
               <BreakableKey text={row.key} />
             </th>
-            <td>{row.atp !== undefined && <TagValue value={row.atp} labelOf={labelOf} />}</td>
             {compare && (
               <>
+                <td>{row.osm !== undefined && <TagValue value={row.osm} labelOf={labelOf} />}</td>
                 <td className="detail__mark" title={AGREEMENT_MARKS[row.agreement].label}>
                   {AGREEMENT_MARKS[row.agreement].mark}
                   <span className="visually-hidden">{AGREEMENT_MARKS[row.agreement].label}</span>
                 </td>
-                <td>{row.osm !== undefined && <TagValue value={row.osm} labelOf={labelOf} />}</td>
               </>
             )}
+            <td>{row.atp !== undefined && <TagValue value={row.atp} labelOf={labelOf} />}</td>
           </tr>
         ))}
       </tbody>
@@ -170,14 +191,16 @@ export default function ContextDetail({ detail, osm, keyIndex, correction }: Con
   }
 
   const matched = record.kind === 'matched';
+  // OpenStreetMap's name first for a matched place: as it is now, else
+  // as it was when the pipeline ran.
+  const osmTags = side?.tags ?? row?.osmTags ?? {};
+  const atpName = record.name ?? record.brand ?? row?.atpTags.name ?? row?.atpTags.brand;
   const name =
-    record.name ??
-    record.brand ??
-    row?.atpTags.name ??
-    row?.atpTags.brand ??
-    side?.tags?.name ??
-    side?.tags?.brand ??
+    (matched ? (osmTags.name ?? osmTags.brand ?? atpName) : (atpName ?? side?.tags?.name ?? side?.tags?.brand)) ??
     CLASS_LABELS[record.class];
+  const mark = { class: record.class, icon: record.icon };
+  // For a matched place, the chip says this already.
+  const reason = matched && record.reason === 'no_change' ? undefined : record.reason;
   const changed = record.osm?.version !== undefined && osm.status === 'found' && osm.version !== record.osm.version;
   return (
     <article className="edit">
@@ -186,7 +209,7 @@ export default function ContextDetail({ detail, osm, keyIndex, correction }: Con
         <h2 className="edit__title">{name}</h2>
       </header>
       <div className="edit__chips">
-        <span className="relation-chip">
+        <span className="relation-chip" title={record.reason ? noEditReason(record.reason) : undefined}>
           <span
             className={`relation-chip__swatch ${matched ? '' : 'swatch--ring'}`}
             style={{ '--swatch': classToken(record.class) } as CSSProperties}
@@ -196,15 +219,15 @@ export default function ContextDetail({ detail, osm, keyIndex, correction }: Con
         </span>
       </div>
       <dl className="edit__facts">
-        {record.reason && (
+        {reason && (
           <>
             <dt>No edit</dt>
-            <dd>{noEditReason(record.reason)}</dd>
+            <dd>{noEditReason(reason)}</dd>
           </>
         )}
         {record.osm && (
           <>
-            <dt>OpenStreetMap</dt>
+            <dt>{matched ? <SourceLabel mark={mark} atp={false} /> : 'OpenStreetMap'}</dt>
             <dd>
               <a href={osmUrl(record.osm)} target="_blank" rel="noreferrer">
                 {record.osm.type}/{record.osm.id}
@@ -226,10 +249,12 @@ export default function ContextDetail({ detail, osm, keyIndex, correction }: Con
             </dd>
           </>
         )}
-        {row?.offsetMeters !== undefined && matched && (
+        {matched && record.osm && (
           <>
-            <dt>Distance</dt>
-            <dd>AllThePlaces puts it {formatMeters(row.offsetMeters)} away</dd>
+            <dt>
+              <SourceLabel mark={mark} atp />
+            </dt>
+            <dd>{row?.offsetMeters !== undefined ? `${formatMeters(row.offsetMeters)} away` : 'At the same spot'}</dd>
           </>
         )}
         {!matched && row?.atpPosition && (
@@ -247,7 +272,7 @@ export default function ContextDetail({ detail, osm, keyIndex, correction }: Con
       <section className="edit__section">
         <h3 className="edit__section-title">
           <span>{side ? 'Tags' : 'AllThePlaces'}</span>
-          {Object.keys(atpTags).length > 0 && <span>{Object.keys(atpTags).length} from AllThePlaces</span>}
+          {!side && Object.keys(atpTags).length > 0 && <span>{Object.keys(atpTags).length} from AllThePlaces</span>}
         </h3>
         {side?.note && <p className="edit__status">{side.note}</p>}
         {changed && (
@@ -256,7 +281,7 @@ export default function ContextDetail({ detail, osm, keyIndex, correction }: Con
           </p>
         )}
         {Object.keys(atpTags).length > 0 ? (
-          <TagTable atp={atpTags} osm={side?.tags} labelOf={labelOf} />
+          <TagTable atp={atpTags} osm={side?.tags} mark={mark} labelOf={labelOf} />
         ) : (
           <p className="edit__status">
             {detail.status === 'ready' && detail.rowStatus === 'loading'

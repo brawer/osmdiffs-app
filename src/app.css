@@ -1479,6 +1479,24 @@ button.legend-card__row:hover {
   box-shadow: inset 0 0 0 3px var(--disc), 0 0 0 1px var(--border);
 }
 
+.edit-disc--small {
+  width: 18px;
+  height: 18px;
+  box-shadow: none;
+}
+
+.edit-disc--small.edit-disc--ring {
+  box-shadow: inset 0 0 0 1.5px var(--disc);
+}
+
+/* A source's name after its legend mark, as in the comparison panel's
+   facts and tag table. */
+.source-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .sprite-icon {
   display: block;
 }
