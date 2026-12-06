@@ -1,9 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Sascha Brawer <sascha@brawer.ch>
 // SPDX-License-Identifier: MIT
 
-// The row model behind the edit panel's tag cards (osmdiffs-app#52): one
-// row per entry of an edit's `changes`, checked against the element as it
-// is on OpenStreetMap now, when that is known. A later editor adds a
+// What the edit does with each tag, for the edit panel's tag sheet
+// (osmdiffs-app#52, sheetRows.ts): one row per entry of an edit's
+// `changes`, checked against the element as it is on OpenStreetMap now,
+// when that is known. A later editor adds a
 // decision and an editable value to each row, without changing this.
 
 import type { TagChange } from '../../lib/data/editsTiles.ts';
@@ -56,14 +57,6 @@ export function tagRows(changes: readonly TagChange[], live: Record<string, stri
   });
 }
 
-// The tags the edit doesn't touch, from the live element.
-export function unchangedTags(changes: readonly TagChange[], live: Record<string, string>): [string, string][] {
-  const touched = new Set(changes.map((c) => c.key));
-  return Object.entries(live)
-    .filter(([key]) => !touched.has(key))
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-}
-
 // The element's tags once the edit is applied: the live tags (none for a
 // create) with every suggestion that is still open. A review suggests
 // nothing, and a tag changed since the run is left as it is now.
@@ -82,24 +75,6 @@ export function tagsAsText(tags: Record<string, string>): string {
   return Object.entries(tags)
     .map(([k, v]) => `${k}=${v}`)
     .join('\n');
-}
-
-export interface RowCounts {
-  open: number;
-  done: number;
-  review: number;
-  conflict: number;
-}
-
-export function countRows(rows: readonly TagRow[]): RowCounts {
-  const counts: RowCounts = { open: 0, done: 0, review: 0, conflict: 0 };
-  for (const row of rows) {
-    if (row.state === 'done') counts.done++;
-    else if (row.state === 'review') counts.review++;
-    else if (row.state === 'conflict') counts.conflict++;
-    else counts.open++;
-  }
-  return counts;
 }
 
 // ---- Inline diff ----

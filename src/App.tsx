@@ -561,7 +561,14 @@ export default function App() {
         {selection?.kind === 'edit' ? (
           <>
             {filter && <BackToKey label={filterLabel} edits={keyCollection?.features.length ?? filterEntry?.edits} />}
-            <EditDetail key={selection.id} detail={editDetail} osm={editOsm} wide={wide} keyIndex={loadedIndex} />
+            <EditDetail
+              key={selection.id}
+              detail={editDetail}
+              osm={editOsm}
+              wide={wide}
+              keyIndex={loadedIndex}
+              conflated={conflatedTiles}
+            />
           </>
         ) : selection?.kind === 'osm' ? (
           <LegacyStatus state={legacy} />

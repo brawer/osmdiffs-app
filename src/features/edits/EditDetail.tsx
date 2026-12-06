@@ -4,16 +4,17 @@
 // The detail panel for a suggested edit (osmdiffs-app#52), top to bottom:
 // the icon and name with the action and topics; the store page as the
 // evidence; the OpenStreetMap element, or the place a new one goes into;
-// the warnings; what a live check of the element found, if anything
-// happened since the run; one card per suggested change, or for a new
-// place its tags; the tags the edit doesn't touch; and where the edit
-// comes from. The footer with the editor links is rendered by the side
+// the status box with the warnings and what a live check found; for a
+// modify, the tag sheet: the element's tags beside the AllThePlaces
+// place's, with what the edit does on each row's edge (EditSheet), or
+// for a new place its tags; and where the edit comes from. The footer with the editor links is rendered by the side
 // panel, pinned to its bottom (EditActions).
 
-import { Fragment, useState } from 'react';
+import { Fragment } from 'react';
 import Link from '../../components/Link.tsx';
 import { toSpider } from '../../components/linkTo.ts';
 import type { KeyIndex } from '../../lib/data/editsByKey.ts';
+import type { ConflatedTiles } from '../../lib/data/conflatedTiles.ts';
 import type { EditRecord, EditSource } from '../../lib/data/editsTiles.ts';
 import type { OsmElementState } from '../conflation/useOsmElement.ts';
 import { relationLabel } from '../conflation/relations.ts';
@@ -22,17 +23,18 @@ import { formatMeters, splitUrl } from './format.ts';
 import IconDisc from './IconDisc.tsx';
 import KeyEditsLink from './KeyEditsLink.tsx';
 import BreakableKey from '../../components/BreakableKey.tsx';
-import TagDiff, { TagValue, type LabelOf } from './TagDiff.tsx';
-import { countRows, qidsIn, tagRows, tagsAfter, unchangedTags, type TagRow } from './tagDiff.ts';
+import EditSheet from './EditSheet.tsx';
+import { atpFromChanges, osmFromChanges, sheetRows } from './sheetRows.ts';
+import { OsmVersion, type SourceHead } from './SourceLabel.tsx';
+import { atpMapUrl, osmLink, osmUrl } from './sourceLinks.ts';
+import { TagValue, type LabelOf } from './TagDiff.tsx';
+import { qidsIn, tagRows, tagsAfter, type TagRow } from './tagDiff.ts';
+import { samePlaceSource, useEditAtp } from './useEditAtp.ts';
 import type { EditDetailState } from './useEditDetail.ts';
 import StatusBox from './StatusBox.tsx';
 import { editStatus } from './status.ts';
 import { useWikidataLabels } from './useWikidataLabels.ts';
 import { plain, warningText } from './words.ts';
-
-function osmUrl(osm: { type: string; id: number }): string {
-  return `https://www.openstreetmap.org/${osm.type}/${osm.id}`;
-}
 
 // The live tags, if the element has been fetched.
 function liveTags(osm: OsmElementState): Record<string, string> | undefined {
@@ -99,29 +101,16 @@ function KeyRows({ after, keyIndex, labelOf }: { after: Record<string, string>; 
 
 interface FactsProps {
   record: EditRecord;
-  osm: OsmElementState;
   after: Record<string, string>;
   keyIndex: KeyIndex | undefined;
   labelOf: LabelOf;
 }
 
-function Facts({ record, osm, after, keyIndex, labelOf }: FactsProps) {
-  const current = record.osm && osm.status === 'found' && osm.version === record.osm.version;
+// The element itself is named in the head of the tag sheet.
+function Facts({ record, after, keyIndex, labelOf }: FactsProps) {
   return (
     <dl className="edit__facts">
       <KeyRows after={after} keyIndex={keyIndex} labelOf={labelOf} />
-      {record.osm && (
-        <>
-          <dt>OpenStreetMap</dt>
-          <dd>
-            <a href={osmUrl(record.osm)} target="_blank" rel="noreferrer">
-              {record.osm.type}/{record.osm.id}
-            </a>
-            {record.osm.version !== undefined && <> · version {record.osm.version}</>}
-            {current && <span className="edit__current"> ✓&nbsp;current</span>}
-          </dd>
-        </>
-      )}
       {record.host && (
         <>
           <dt>Inside</dt>
@@ -142,19 +131,6 @@ function Facts({ record, osm, after, keyIndex, labelOf }: FactsProps) {
   );
 }
 
-function changesSummary(rows: TagRow[], liveCount: number | undefined, edited: boolean): string {
-  const c = countRows(rows);
-  if (edited) {
-    const parts = [`${c.open} open`];
-    if (c.done) parts.push(`${c.done} done`);
-    if (c.conflict) parts.push(`${c.conflict} changed since`);
-    if (c.review) parts.push(`${c.review} for a person`);
-    return parts.join(' · ');
-  }
-  if (liveCount !== undefined) return `${rows.length} of ${liveCount} tags`;
-  return `${rows.length} ${rows.length === 1 ? 'tag' : 'tags'}`;
-}
-
 // The tags of a new place, each marked as added.
 function NewTags({ rows, labelOf }: { rows: TagRow[]; labelOf: LabelOf }) {
   return (
@@ -168,35 +144,6 @@ function NewTags({ rows, labelOf }: { rows: TagRow[]; labelOf: LabelOf }) {
         </div>
       ))}
     </dl>
-  );
-}
-
-function Unchanged({ tags, labelOf, wide }: { tags: [string, string][]; labelOf: LabelOf; wide: boolean }) {
-  const [open, setOpen] = useState(wide);
-  if (tags.length === 0) return null;
-  return (
-    <section className="edit__section">
-      <h3 className="edit__section-title">
-        <span>Unchanged</span>
-        <span>{tags.length} tags</span>
-      </h3>
-      {open ? (
-        <dl className="tag-list">
-          {tags.map(([key, value]) => (
-            <div key={key} className="tag-list__row">
-              <dt><BreakableKey text={key} /></dt>
-              <dd>
-                <TagValue value={value} labelOf={labelOf} />
-              </dd>
-            </div>
-          ))}
-        </dl>
-      ) : (
-        <button type="button" className="edit__more" onClick={() => setOpen(true)}>
-          Show {tags.length} unchanged tags
-        </button>
-      )}
-    </section>
   );
 }
 
@@ -264,14 +211,40 @@ interface EditDetailProps {
   // The index of edits-by-key.zip, for links to more edits of the same
   // brand or spider.
   keyIndex?: KeyIndex | undefined;
+  // conflated.pmtiles, for all AllThePlaces tags of the edit's place.
+  conflated?: ConflatedTiles | null | undefined;
 }
 
-export default function EditDetail({ detail, osm, wide, keyIndex }: EditDetailProps) {
+// The head of the AllThePlaces column: a link to the AllThePlaces map
+// where the place is, and how far it is from the element, or how many
+// places there are when several sources make the edit.
+function atpHead(record: EditRecord, source: EditSource): SourceHead {
+  const same = record.sources.filter((s) => s.relation !== 'located_in');
+  const note =
+    same.length > 1
+      ? `${same.length} places`
+      : source.distanceM !== undefined && source.distanceM >= 1
+        ? `${formatMeters(source.distanceM)} away`
+        : 'At the same spot';
+  return {
+    href: atpMapUrl(record.atpPosition ?? record.position),
+    title: 'This spot on the AllThePlaces map',
+    note,
+  };
+}
+
+export default function EditDetail({ detail, osm, wide, keyIndex, conflated }: EditDetailProps) {
   const record = detail.status === 'ready' ? detail.record : undefined;
+  const atp = useEditAtp(conflated ?? null, record);
+  const atpTags = atp.status === 'done' ? atp.row?.atpTags : undefined;
   const live = liveTags(osm);
   const rows = record ? tagRows(record.changes, record.action === 'create' ? undefined : live) : [];
   const qids = record
-    ? [...record.changes.flatMap((c) => [...qidsIn(c.old), ...qidsIn(c.new), ...qidsIn(c.atp)]), ...Object.values(live ?? {}).flatMap((v) => qidsIn(v))]
+    ? [
+        ...record.changes.flatMap((c) => [...qidsIn(c.old), ...qidsIn(c.new), ...qidsIn(c.atp)]),
+        ...Object.values(live ?? {}).flatMap((v) => qidsIn(v)),
+        ...Object.values(atpTags ?? {}).flatMap((v) => qidsIn(v)),
+      ]
     : [];
   const labelOf = useWikidataLabels(qids, keyIndex);
 
@@ -289,7 +262,11 @@ export default function EditDetail({ detail, osm, wide, keyIndex }: EditDetailPr
 
   const create = record.action === 'create';
   const after = tagsAfter(rows, create ? undefined : live);
-  const edited = !create && record.osm?.version !== undefined && osm.status === 'found' && osm.version !== record.osm.version;
+  const source = create ? undefined : samePlaceSource(record);
+  const rowsOfSheet =
+    !create && record.osm
+      ? sheetRows(rows, live ?? osmFromChanges(record.changes), source ? (atpTags ?? atpFromChanges(record.changes)) : undefined)
+      : [];
   const warned = new Set(record.warnings.flatMap((code) => warningText(code, undefined).key ?? []));
   return (
     <article className="edit">
@@ -299,22 +276,36 @@ export default function EditDetail({ detail, osm, wide, keyIndex }: EditDetailPr
       </header>
       <StatusBox lines={editStatus(record, osm)} />
       <Evidence sources={record.sources} />
-      <Facts record={record} osm={osm} after={after} keyIndex={keyIndex} labelOf={labelOf} />
+      <Facts record={record} after={after} keyIndex={keyIndex} labelOf={labelOf} />
       {record.osm && osm.status === 'loading' && <p className="edit__status">Checking OpenStreetMap…</p>}
-      {osm.status !== 'deleted' && (
+      {create && (
         <section className="edit__section">
           <h3 className="edit__section-title">
-            <span>{create ? 'Tags for the new node' : 'Suggested changes'}</span>
-            <span>{changesSummary(rows, live && !create ? Object.keys(after).length : undefined, edited)}</span>
+            <span>Tags for the new node</span>
+            <span>
+              {rows.length} {rows.length === 1 ? 'tag' : 'tags'}
+            </span>
           </h3>
-          {create ? (
-            <NewTags rows={rows} labelOf={labelOf} />
-          ) : (
-            <TagDiff rows={rows} version={record.osm?.version} labelOf={labelOf} warnedKeys={warned} />
-          )}
+          <NewTags rows={rows} labelOf={labelOf} />
         </section>
       )}
-      {!create && live && <Unchanged tags={unchangedTags(record.changes, live)} labelOf={labelOf} wide={wide} />}
+      {!create && record.osm && osm.status !== 'deleted' && (
+        <section className="edit__section">
+          <EditSheet
+            rows={rowsOfSheet}
+            mark={record}
+            osmHead={{
+              ...osmLink(record.osm),
+              note: record.osm.version !== undefined && <OsmVersion version={record.osm.version} live={osm} />,
+            }}
+            atpHead={source ? atpHead(record, source) : undefined}
+            version={record.osm.version}
+            labelOf={labelOf}
+            warnedKeys={warned}
+            wide={wide}
+          />
+        </section>
+      )}
       <Sources sources={record.sources} keyIndex={keyIndex} />
     </article>
   );

@@ -1,0 +1,89 @@
+// SPDX-FileCopyrightText: 2026 Sascha Brawer <sascha@brawer.ch>
+// SPDX-License-Identifier: MIT
+
+// The rows of the edit panel's tag sheet: every tag of the element and of
+// the AllThePlaces place, key by key, as in the panel of a place with no
+// edit, and on the rows the edit touches, what it does (a TagRow from
+// tagDiff.ts). The columns only ever hold what the two sources say; what
+// the edit does is drawn on the row's edge.
+
+import type { TagChange } from '../../lib/data/editsTiles.ts';
+import { keyOrder, type TagAgreement } from '../conflation/compareTags.ts';
+import type { TagRow } from './tagDiff.ts';
+
+export interface SheetRow {
+  key: string;
+  // OpenStreetMap's value now: the live tag if known, else the one the
+  // edit was made for.
+  osm?: string;
+  // AllThePlaces' value under the same key, when the sheet has an
+  // AllThePlaces column.
+  atp?: string;
+  // How the two values compare; `none` without an AllThePlaces column.
+  agreement: TagAgreement | 'none';
+  // What the edit does with the tag, if anything.
+  plan?: TagRow;
+  // Whether the value the edit writes is AllThePlaces' value as it
+  // stands, so that it is shown there, rather than on its own line under
+  // OpenStreetMap's value.
+  inAtp: boolean;
+}
+
+// The states whose value goes into OpenStreetMap.
+const WRITES = new Set(['add', 'change', 'conflict']);
+
+// The AllThePlaces side when its full tags aren't known, as in files
+// from before brawer/osmdiffs#1138: what the edit's changes say about
+// it. Only the keys the edit touches, so the rest of the sheet has no
+// AllThePlaces values.
+export function atpFromChanges(changes: readonly TagChange[]): Record<string, string> {
+  const tags: Record<string, string> = {};
+  for (const c of changes) {
+    const value = c.atp ?? (c.reason === 'needs_review' ? undefined : (c.new ?? undefined));
+    if (value !== undefined) tags[c.key] = value;
+  }
+  return tags;
+}
+
+// `osm`: the element's tags, live or else as the edit has them; `atp`:
+// the AllThePlaces tags of the same place, or undefined when no source
+// is the same place (only places inside it, such as an ATM in a shop),
+// so the sheet has no AllThePlaces column.
+export function sheetRows(
+  plans: readonly TagRow[],
+  osm: Record<string, string>,
+  atp: Record<string, string> | undefined,
+): SheetRow[] {
+  const byKey = new Map(plans.map((p) => [p.key, p]));
+  const keys = [...new Set([...Object.keys(osm), ...Object.keys(atp ?? {}), ...byKey.keys()])].sort(keyOrder);
+  return keys.map((key) => {
+    const plan = byKey.get(key);
+    const o = plan ? (plan.osm ?? undefined) : osm[key];
+    const a = atp?.[key];
+    const row: SheetRow = {
+      key,
+      agreement: !atp
+        ? 'none'
+        : a === undefined
+          ? 'osm-only'
+          : o === undefined
+            ? 'atp-only'
+            : a === o
+              ? 'same'
+              : 'differ',
+      inAtp: !!plan && WRITES.has(plan.state) && plan.proposed != null && a === plan.proposed,
+    };
+    if (o !== undefined) row.osm = o;
+    if (a !== undefined) row.atp = a;
+    if (plan) row.plan = plan;
+    return row;
+  });
+}
+
+// The OpenStreetMap tags the edit was made for, as far as its changes
+// tell, for when the live element isn't known.
+export function osmFromChanges(changes: readonly TagChange[]): Record<string, string> {
+  const tags: Record<string, string> = {};
+  for (const c of changes) if (c.old !== null) tags[c.key] = c.old;
+  return tags;
+}

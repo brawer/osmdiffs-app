@@ -106,6 +106,10 @@ export interface TagChange {
 // One entry of an edit's `sources`: the AllThePlaces feature it rests on.
 export interface EditSource {
   spider: string;
+  // The source's row in conflated.parquet, under which conflated.pmtiles
+  // has all of its AllThePlaces tags (brawer/osmdiffs#1138). Missing in
+  // files from before that.
+  fid?: number;
   // The date the spider ran, such as "2026-11-20".
   fetched?: string;
   relation?: string;
@@ -181,6 +185,7 @@ export function parseSources(value: unknown): EditSource[] {
   return parseJsonArray(value).flatMap((s) => {
     if (typeof s.spider !== 'string') return [];
     const source: EditSource = { spider: s.spider };
+    if (typeof s.fid === 'number') source.fid = s.fid;
     if (typeof s.fetched === 'string') source.fetched = s.fetched;
     if (typeof s.relation === 'string') source.relation = s.relation;
     if (typeof s.atp_ref === 'string') source.atpRef = s.atp_ref;

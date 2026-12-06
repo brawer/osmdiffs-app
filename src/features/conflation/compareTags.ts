@@ -17,7 +17,7 @@ export interface TagRow {
 // alphabetically.
 const FIRST = ['name', 'brand', 'brand:wikidata', 'operator', 'operator:wikidata', 'shop', 'amenity'];
 
-function order(a: string, b: string): number {
+export function keyOrder(a: string, b: string): number {
   const ia = FIRST.indexOf(a);
   const ib = FIRST.indexOf(b);
   if (ia !== -1 || ib !== -1) return (ia === -1 ? Infinity : ia) - (ib === -1 ? Infinity : ib);
@@ -25,7 +25,7 @@ function order(a: string, b: string): number {
 }
 
 export function compareTags(atp: Record<string, string>, osm: Record<string, string>): TagRow[] {
-  const keys = [...new Set([...Object.keys(atp), ...Object.keys(osm)])].sort(order);
+  const keys = [...new Set([...Object.keys(atp), ...Object.keys(osm)])].sort(keyOrder);
   return keys.map((key) => {
     const a = atp[key];
     const o = osm[key];
