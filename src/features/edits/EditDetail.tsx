@@ -43,8 +43,21 @@ function liveTags(osm: OsmElementState): Record<string, string> | undefined {
 
 // What to call the place: its name after the edit, or its brand, or what
 // kind of place it is.
-function title(record: EditRecord, after: Record<string, string>): string {
-  return after.name ?? after.brand ?? after.operator ?? CLASS_LABELS[record.class];
+// The panel's title. OpenStreetMap's tags come from its API a moment
+// after the panel opens, so until then the title falls back on the name
+// in the tiles, then on AllThePlaces' brand or name (its names are often
+// a branch label, so the brand goes first), then on the changed tags.
+function title(record: EditRecord, after: Record<string, string>, atp: Record<string, string> | undefined): string {
+  return (
+    after.name ??
+    record.name ??
+    atp?.brand ??
+    atp?.name ??
+    after.brand ??
+    after.operator ??
+    atp?.operator ??
+    CLASS_LABELS[record.class]
+  );
 }
 
 // The brand, operator and network of the place after the edit, each a
@@ -246,7 +259,7 @@ export default function EditDetail({ detail, osm, wide, keyIndex, conflated }: E
     <article className="edit">
       <header className="edit__head">
         <IconDisc record={record} />
-        <h2 className="edit__title">{title(record, after)}</h2>
+        <h2 className="edit__title">{title(record, after, atpTags)}</h2>
       </header>
       <StatusBox lines={editStatus(record, osm)} />
       <Facts record={record} after={after} keyIndex={keyIndex} labelOf={labelOf} />
