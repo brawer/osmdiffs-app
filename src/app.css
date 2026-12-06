@@ -1522,62 +1522,6 @@ button.legend-card__row:hover {
   display: block;
 }
 
-.edit a.evidence {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 12px;
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--paper);
-  color: var(--ink);
-  text-decoration: none;
-}
-
-.edit a.evidence:hover {
-  border-color: var(--accent);
-}
-
-.evidence__icon {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 7px;
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-
-.evidence__text {
-  flex: 1;
-  min-width: 0;
-  line-height: 1.3;
-}
-
-.evidence__text b {
-  display: block;
-  font-size: 0.86rem;
-  font-weight: 600;
-}
-
-.evidence__text span {
-  display: block;
-  overflow: hidden;
-  font-size: 0.78rem;
-  color: var(--ink-faint);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.evidence__open {
-  flex: none;
-  font-size: 0.86rem;
-  font-weight: 700;
-  color: var(--accent);
-}
-
 .edit__facts,
 .edit__source {
   display: grid;
@@ -1803,6 +1747,21 @@ button.legend-card__row:hover {
   font-size: 0.76rem;
 }
 
+.edit__sources {
+  margin-top: 14px;
+  font-size: 0.8rem;
+  color: var(--ink-faint);
+}
+
+.edit__sources p {
+  margin: 0 0 2px;
+}
+
+.sheet__key-edits {
+  color: var(--ink-faint);
+  font-size: 0.78rem;
+}
+
 .sheet__warned {
   color: var(--change);
 }
@@ -1881,23 +1840,58 @@ button.legend-card__row:hover {
   background: var(--add);
 }
 
+/* Verify and Edit, from the tag sheet's OpenStreetMap column to its
+   right edge, in two equal halves: the sheet's first two columns are
+   24 px and 28% of its width (EditSheet), and the footer has the same
+   side padding as the panel's body, so the same width. On a narrow
+   phone the two take the whole width. */
 .edit-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  position: relative;
+  display: grid;
+  grid-template-columns: calc(24px + 28% - 8px) 1fr 1fr;
   gap: 8px;
+  align-items: stretch;
 }
 
-.edit-actions__button,
-.edit-actions__link {
-  padding: 7px 14px;
+@media (max-width: 359px) {
+  .edit-actions {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .edit-actions__spacer {
+    display: none;
+  }
+
+  .edit-actions__note {
+    grid-column: 1 / -1;
+  }
+}
+
+.edit-actions__split--alone {
+  grid-column: 2 / -1;
+}
+
+@media (max-width: 359px) {
+  .edit-actions__split--alone {
+    grid-column: 1 / -1;
+  }
+}
+
+.edit-actions__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px 12px;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--paper-raised);
   color: var(--ink);
   font: inherit;
   font-size: 0.9rem;
+  font-weight: 700;
   text-decoration: none;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -1905,13 +1899,93 @@ button.legend-card__row:hover {
   border-color: var(--accent);
 }
 
-.edit-actions__link {
+.edit-actions__button--lead {
   border-color: transparent;
+  background: var(--accent);
+  color: var(--edit-paper);
+}
+
+.edit-actions__button--lead:hover {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--accent) 88%, var(--ink));
+}
+
+.edit-actions__button small {
+  font-size: 0.78rem;
+  font-weight: 500;
+  opacity: 0.8;
+}
+
+.edit-actions__check {
+  color: var(--add);
+}
+
+.edit-actions__split {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+
+.edit-actions__main {
+  flex: 1;
+  min-width: 0;
+  border-radius: 8px 0 0 8px;
+}
+
+.edit-actions__more {
+  flex: none;
+  padding: 8px 9px;
+  border-left-color: transparent;
+  border-radius: 0 8px 8px 0;
+  box-shadow: inset 1px 0 0 color-mix(in srgb, currentColor 25%, transparent);
+}
+
+.edit-actions__menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  z-index: 5;
+  min-width: 190px;
+  padding: 6px 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--paper-raised);
+  box-shadow: 0 6px 24px var(--shadow, rgba(0, 0, 0, 0.18));
+}
+
+.edit-actions__menu hr {
+  margin: 5px 0;
+  border: none;
+  border-top: 1px solid var(--border);
+}
+
+.edit-actions__item {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  padding: 7px 14px;
+  border: none;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.88rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.edit-actions__item:hover,
+.edit-actions__item:focus-visible {
+  background: var(--paper-dim);
+}
+
+.edit-actions__item[aria-checked='true']::after {
+  content: '✓';
   color: var(--accent);
+  font-weight: 700;
 }
 
 .edit-actions__note {
-  flex-basis: 100%;
+  grid-column: 2 / -1;
   margin: 2px 0 0;
   font-size: 0.8rem;
   color: var(--ink-soft);

@@ -81,9 +81,12 @@ interface EditSheetProps {
   // On a narrow screen, the tags both sources agree on fold into one
   // line at the end.
   wide: boolean;
+  // Shown after OpenStreetMap's value of a key, such as a link to all
+  // edits of a brand.
+  extras?: Readonly<Record<string, ReactNode>> | undefined;
 }
 
-export default function EditSheet({ rows, mark, osmHead, atpHead, version, labelOf, warnedKeys, wide }: EditSheetProps) {
+export default function EditSheet({ rows, mark, osmHead, atpHead, version, labelOf, warnedKeys, wide, extras }: EditSheetProps) {
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const [unfolded, setUnfolded] = useState(wide);
   const compare = atpHead !== undefined;
@@ -165,6 +168,7 @@ export default function EditSheet({ rows, mark, osmHead, atpHead, version, label
                 </th>
                 <td>
                   <OsmCell row={row} version={version} labelOf={labelOf} />
+                  {extras?.[row.key] && <span className="sheet__key-edits"> · {extras[row.key]}</span>}
                 </td>
                 {compare && (
                   <>

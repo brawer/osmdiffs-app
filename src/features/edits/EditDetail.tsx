@@ -10,7 +10,7 @@
 // for a new place its tags; and where the edit comes from. The footer with the editor links is rendered by the side
 // panel, pinned to its bottom (EditActions).
 
-import { Fragment } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import Link from '../../components/Link.tsx';
 import { toSpider } from '../../components/linkTo.ts';
 import type { KeyIndex } from '../../lib/data/editsByKey.ts';
@@ -19,7 +19,7 @@ import type { EditRecord, EditSource } from '../../lib/data/editsTiles.ts';
 import type { OsmElementState } from '../conflation/useOsmElement.ts';
 import { relationLabel } from '../conflation/relations.ts';
 import { CLASS_LABELS } from './classes.ts';
-import { formatMeters, splitUrl } from './format.ts';
+import { formatMeters } from './format.ts';
 import IconDisc from './IconDisc.tsx';
 import KeyEditsLink from './KeyEditsLink.tsx';
 import BreakableKey from '../../components/BreakableKey.tsx';
@@ -45,29 +45,6 @@ function liveTags(osm: OsmElementState): Record<string, string> | undefined {
 // kind of place it is.
 function title(record: EditRecord, after: Record<string, string>): string {
   return after.name ?? after.brand ?? after.operator ?? CLASS_LABELS[record.class];
-}
-
-function Evidence({ sources }: { sources: EditSource[] }) {
-  const urls = [...new Set(sources.flatMap((s) => (s.sourceUrl ? [s.sourceUrl] : [])))];
-  return (
-    <>
-      {urls.map((url) => {
-        const { domain, rest } = splitUrl(url);
-        return (
-          <a key={url} className="evidence" href={url} target="_blank" rel="noreferrer">
-            <span className="evidence__icon" aria-hidden="true">
-              ↗
-            </span>
-            <span className="evidence__text">
-              <b>Store page on {domain}</b>
-              <span>{rest}</span>
-            </span>
-            <span className="evidence__open">Open</span>
-          </a>
-        );
-      })}
-    </>
-  );
 }
 
 // The brand, operator and network of the place after the edit, each a
@@ -106,11 +83,12 @@ interface FactsProps {
   labelOf: LabelOf;
 }
 
-// The element itself is named in the head of the tag sheet.
+// The element itself is named in the head of the tag sheet, and a
+// modify's brand links to its edits there; this is for a new place.
 function Facts({ record, after, keyIndex, labelOf }: FactsProps) {
   return (
     <dl className="edit__facts">
-      <KeyRows after={after} keyIndex={keyIndex} labelOf={labelOf} />
+      {record.action === 'create' && <KeyRows after={after} keyIndex={keyIndex} labelOf={labelOf} />}
       {record.host && (
         <>
           <dt>Inside</dt>
@@ -147,59 +125,37 @@ function NewTags({ rows, labelOf }: { rows: TagRow[]; labelOf: LabelOf }) {
   );
 }
 
+// Where the edit comes from, one line per source; how it matched is the
+// line's tooltip.
 function Sources({ sources, keyIndex }: { sources: EditSource[]; keyIndex: KeyIndex | undefined }) {
   if (sources.length === 0) return null;
   return (
-    <section className="edit__section">
-      <h3 className="edit__section-title">
-        <span>{sources.length === 1 ? 'Source' : 'Sources'}</span>
-      </h3>
+    <div className="edit__sources">
       {sources.map((s, i) => (
-        <dl key={i} className="edit__source">
-          <dt>Spider</dt>
-          <dd>
-            <Link to={toSpider(s.spider)}>{s.spider}</Link>
-            {s.fetched && <>, fetched {s.fetched}</>}
-            {keyIndex?.spider[s.spider] && (
-              <>
-                {' · '}
-                <KeyEditsLink kind="spider" keyId={s.spider} index={keyIndex} short />
-              </>
-            )}
-          </dd>
-          {(s.relation || s.distanceM !== undefined) && (
+        <p
+          key={i}
+          title={
+            [
+              s.relation && relationLabel(s.relation),
+              s.distanceM !== undefined && `${formatMeters(s.distanceM)} apart`,
+              s.rule && `by ${plain(s.rule)}`,
+              s.atpRef && `ref ${s.atpRef}`,
+            ]
+              .filter(Boolean)
+              .join(', ') || undefined
+          }
+        >
+          From <Link to={toSpider(s.spider)}>{s.spider}</Link>
+          {s.fetched && <>, {formatFetched(s.fetched)}</>}
+          {keyIndex?.spider[s.spider] && (
             <>
-              <dt>Match</dt>
-              <dd>
-                {[
-                  s.relation && relationLabel(s.relation),
-                  s.distanceM !== undefined && `${formatMeters(s.distanceM)} apart`,
-                  s.rule && `by ${plain(s.rule)}`,
-                ]
-                  .filter(Boolean)
-                  .join(', ')}
-              </dd>
+              {' · '}
+              <KeyEditsLink kind="spider" keyId={s.spider} index={keyIndex} short />
             </>
           )}
-          {s.atpRef && (
-            <>
-              <dt>Ref</dt>
-              <dd>{s.atpRef}</dd>
-            </>
-          )}
-          {s.sourceUrl && (
-            <>
-              <dt>Page</dt>
-              <dd>
-                <a href={s.sourceUrl} target="_blank" rel="noreferrer">
-                  {splitUrl(s.sourceUrl).rest}
-                </a>
-              </dd>
-            </>
-          )}
-        </dl>
+        </p>
       ))}
-    </section>
+    </div>
   );
 }
 
@@ -231,6 +187,24 @@ function atpHead(record: EditRecord, source: EditSource): SourceHead {
     title: 'This spot on the AllThePlaces map',
     note,
   };
+}
+
+// After the brand, operator and network, a link to all of their edits
+// (osmdiffs-app#54).
+function keyEditLinks(after: Record<string, string>, keyIndex: KeyIndex | undefined): Record<string, ReactNode> {
+  const links: Record<string, ReactNode> = {};
+  if (!keyIndex) return links;
+  for (const [role] of KEY_ROLES) {
+    const qid = qidsIn(after[`${role}:wikidata`]).find((q) => keyIndex.wikidata[q]);
+    if (qid) links[role] = <KeyEditsLink kind="wikidata" keyId={qid} index={keyIndex} short />;
+  }
+  return links;
+}
+
+// "28 Nov" for "2026-11-28", in the reader's language.
+function formatFetched(date: string): string {
+  const d = new Date(`${date}T00:00:00Z`);
+  return Number.isNaN(d.getTime()) ? date : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' });
 }
 
 export default function EditDetail({ detail, osm, wide, keyIndex, conflated }: EditDetailProps) {
@@ -275,7 +249,6 @@ export default function EditDetail({ detail, osm, wide, keyIndex, conflated }: E
         <h2 className="edit__title">{title(record, after)}</h2>
       </header>
       <StatusBox lines={editStatus(record, osm)} />
-      <Evidence sources={record.sources} />
       <Facts record={record} after={after} keyIndex={keyIndex} labelOf={labelOf} />
       {record.osm && osm.status === 'loading' && <p className="edit__status">Checking OpenStreetMap…</p>}
       {create && (
@@ -303,6 +276,7 @@ export default function EditDetail({ detail, osm, wide, keyIndex, conflated }: E
             labelOf={labelOf}
             warnedKeys={warned}
             wide={wide}
+            extras={keyEditLinks(after, keyIndex)}
           />
         </section>
       )}
