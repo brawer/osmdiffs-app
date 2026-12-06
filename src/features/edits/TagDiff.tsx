@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: MIT
 
 // Tag values in the detail panels: Wikidata IDs as links with their
-// labels, and the two sides of a changed value with what differs marked.
+// labels, web addresses as links, and the two sides of a changed value with what differs marked.
 
 import { Fragment, type ReactNode } from 'react';
-import { diffValues, QID, type Segment } from './tagDiff.ts';
+import { diffValues, QID, URL_LIKE, type Segment } from './tagDiff.ts';
 
 export type LabelOf = (qid: string) => string | undefined;
 
@@ -21,19 +21,35 @@ function qidLink(qid: string, labelOf: LabelOf): ReactNode {
   );
 }
 
-// A value that holds Wikidata IDs, such as "Q1;Q2": each one a link,
-// with its label once known.
-function hasQids(value: string): boolean {
-  return value.split(';').some((part) => QID.test(part.trim()));
+function linkPart(part: string, labelOf: LabelOf): ReactNode {
+  const trimmed = part.trim();
+  if (QID.test(trimmed)) return qidLink(trimmed, labelOf);
+  if (URL_LIKE.test(trimmed)) {
+    return (
+      <>
+        {part.slice(0, part.indexOf(trimmed))}
+        <a className="tag-url" href={trimmed} target="_blank" rel="noreferrer">
+          {trimmed}
+        </a>
+      </>
+    );
+  }
+  return part;
 }
 
-function QidValue({ value, labelOf }: { value: string; labelOf: LabelOf }) {
+// A value that holds Wikidata IDs or web addresses, such as "Q1;Q2":
+// each one a link, Wikidata IDs with their label once known.
+function hasLinks(value: string): boolean {
+  return value.split(';').some((part) => QID.test(part.trim()) || URL_LIKE.test(part.trim()));
+}
+
+function LinkedValue({ value, labelOf }: { value: string; labelOf: LabelOf }) {
   const parts = value.split(';');
   return (
     <>
       {parts.map((part, i) => (
         <Fragment key={i}>
-          {QID.test(part.trim()) ? qidLink(part.trim(), labelOf) : part}
+          {linkPart(part, labelOf)}
           {i < parts.length - 1 && ';'}
         </Fragment>
       ))}
@@ -43,7 +59,7 @@ function QidValue({ value, labelOf }: { value: string; labelOf: LabelOf }) {
 
 // A plain value, for the unchanged tags and the tags of a new place.
 export function TagValue({ value, labelOf }: { value: string; labelOf: LabelOf }) {
-  return hasQids(value) ? <QidValue value={value} labelOf={labelOf} /> : <>{value}</>;
+  return hasLinks(value) ? <LinkedValue value={value} labelOf={labelOf} /> : <>{value}</>;
 }
 
 function Marked({ segments, mark }: { segments: Segment[]; mark: 'del' | 'ins' }) {
@@ -57,7 +73,7 @@ function Marked({ segments, mark }: { segments: Segment[]; mark: 'del' | 'ins' }
 
 // One side of a changed value: OpenStreetMap's (`before`), with what goes
 // away marked, or the new one (`after`), with what comes in marked.
-// Wikidata IDs are marked as a whole.
+// Values with links are marked as a whole.
 export function DiffSide({
   before,
   after,
@@ -69,14 +85,14 @@ export function DiffSide({
   side: 'before' | 'after';
   labelOf: LabelOf;
 }) {
-  if (hasQids(before) || hasQids(after)) {
+  if (hasLinks(before) || hasLinks(after)) {
     return side === 'before' ? (
       <del>
-        <QidValue value={before} labelOf={labelOf} />
+        <LinkedValue value={before} labelOf={labelOf} />
       </del>
     ) : (
       <ins>
-        <QidValue value={after} labelOf={labelOf} />
+        <LinkedValue value={after} labelOf={labelOf} />
       </ins>
     );
   }

@@ -152,6 +152,9 @@ export function diffValues(before: string, after: string): { before: Segment[]; 
 
 export const QID = /^Q[1-9][0-9]*$/;
 
+// A value, or one part of a ;-list, that is a web address.
+export const URL_LIKE = /^https?:\/\/[^\s/]+\.[^\s]*$/i;
+
 // The Wikidata IDs in a value, such as "Q1;Q2".
 export function qidsIn(value: string | null | undefined): string[] {
   return value ? value.split(';').map((v) => v.trim()).filter((v) => QID.test(v)) : [];
