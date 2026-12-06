@@ -59,6 +59,7 @@ describe('verifyPages', () => {
         { spider: 'hyundai_ch', sourceUrl: 'https://hyundai.ch/d/42' },
         { spider: 'toyota_ch_2', sourceUrl: 'https://www.toyota.ch/haendler/zuerich' },
       ],
+      warnings: [],
       changes: [
         { key: 'website', old: null, new: 'https://example.ch/', reason: 'x', atp: 'https://example.ch/' },
         { key: 'opening_hours', old: null, new: 'Mo-Fr 08:00-18:00', reason: 'x' },
@@ -76,6 +77,22 @@ describe('verifyPages', () => {
       ['example.ch', 'website'],
       ['denkmal.example.org', 'heritage:website'],
       ['example.ch', 'website:en'],
+    ]);
+  });
+});
+
+describe('verifyPages for street-level checks', () => {
+  it('offers photos nearby first', () => {
+    const record = {
+      position: [8.5538435, 47.3705417],
+      warnings: ['needs_street_level_verification'],
+      sources: [{ spider: 'stadt_zuerich_ch', sourceUrl: 'https://www.stadt-zuerich.ch/brunnen/322' }],
+      changes: [],
+    } as unknown as EditRecord;
+    expect(verifyPages(record).map((p) => p.url)).toEqual([
+      'https://www.mapillary.com/app/?lat=47.3705417&lng=8.5538435&z=19',
+      'https://api.panoramax.xyz/#focus=map&map=19/47.3705417/8.5538435',
+      'https://www.stadt-zuerich.ch/brunnen/322',
     ]);
   });
 });
