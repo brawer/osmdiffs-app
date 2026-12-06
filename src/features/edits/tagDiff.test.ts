@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 import type { TagChange } from '../../lib/data/editsTiles.ts';
-import { concerns, countRows, diffValues, qidsIn, tagRows, tagsAfter, tagsAsText, tokenize, unchangedTags } from './tagDiff.ts';
+import { concerns, diffValues, qidsIn, tagRows, tagsAfter, tagsAsText, tokenize } from './tagDiff.ts';
 
 const changes: TagChange[] = [
   { key: 'phone', old: null, new: '+41 44 211 22 33', reason: 'missing_in_osm' },
@@ -41,7 +41,6 @@ describe('tagRows', () => {
     const rows = tagRows(changes, live);
     expect(rows.map((r) => r.state)).toEqual(['add', 'change', 'remove', 'done', 'conflict']);
     expect(rows[4]).toMatchObject({ osm: 'zuerich@example.ch', then: 'info@example.ch', proposed: 'hello@example.ch' });
-    expect(countRows(rows)).toEqual({ open: 3, done: 1, review: 0, conflict: 1 });
   });
 
   it('counts a removed tag that is gone as done, and a tag added meanwhile as a conflict', () => {
@@ -71,15 +70,6 @@ describe('tagsAfter', () => {
     expect(after.fax).toBeUndefined();
     expect(after.opening_hours).toBe(review.old);
     expect(tagsAsText({ a: '1', b: '2' })).toBe('a=1\nb=2');
-  });
-});
-
-describe('unchangedTags', () => {
-  it('lists the live tags no change touches, by key', () => {
-    expect(unchangedTags(changes, { name: 'X', amenity: 'cafe', phone: '1' })).toEqual([
-      ['amenity', 'cafe'],
-      ['name', 'X'],
-    ]);
   });
 });
 

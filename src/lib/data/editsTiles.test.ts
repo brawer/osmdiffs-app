@@ -58,7 +58,7 @@ describe('parseEdit and findEdit', () => {
     changes:
       '[{"key":"brand:wikidata","new":"Q791136","old":null,"reason":"missing_in_osm"},{"key":"opening_hours","new":"Mo-Fr 08:00-18:00","old":"Mo-Fr 08:00-18:00","reason":"needs_review","atp":"Mo-Fr 07:30-18:00"}]',
     sources:
-      '[{"atp_ref":"zr9","distance_m":7.4,"fetched":"2026-11-21","relation":"same","rule":"brand_name","source_url":"https://www.avis.com/zr9","spider":"avis"}]',
+      '[{"fid":4711,"atp_ref":"zr9","distance_m":7.4,"fetched":"2026-11-21","relation":"same","rule":"brand_name","source_url":"https://www.avis.com/zr9","spider":"avis"}]',
     warnings: 'sources_disagree:phone',
   };
   const point = (p: Record<string, string | number>, at: [number, number]) => ({
@@ -85,6 +85,7 @@ describe('parseEdit and findEdit', () => {
       sources: [
         {
           spider: 'avis',
+          fid: 4711,
           fetched: '2026-11-21',
           relation: 'same',
           atpRef: 'zr9',

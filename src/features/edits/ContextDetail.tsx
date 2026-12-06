@@ -14,12 +14,10 @@
 // source's name in the table's head links to the place there, with the
 // element's version or the distance under it.
 
-import type { ReactNode } from 'react';
 import BreakableKey from '../../components/BreakableKey.tsx';
 import Link from '../../components/Link.tsx';
 import { toSpider } from '../../components/linkTo.ts';
 import type { KeyIndex } from '../../lib/data/editsByKey.ts';
-import type { ContextRecord } from '../../lib/data/editsTiles.ts';
 import type { CameraCorrection } from '../conflation/cameraCorrection.ts';
 import { compareTags, type TagAgreement } from '../conflation/compareTags.ts';
 import type { OsmElementState } from '../conflation/useOsmElement.ts';
@@ -28,6 +26,8 @@ import { CLASS_LABELS } from './classes.ts';
 import { distanceMeters } from '../../lib/data/editsTiles.ts';
 import { formatMeters } from './format.ts';
 import IconDisc from './IconDisc.tsx';
+import { OsmVersion, SourceHeadCell, SourceLabel, type Mark, type SourceHead } from './SourceLabel.tsx';
+import { atpMapUrl, osmLink, osmUrl } from './sourceLinks.ts';
 import KeyEditsLink from './KeyEditsLink.tsx';
 import { TagValue, type LabelOf } from './TagDiff.tsx';
 import { qidsIn } from './tagDiff.ts';
@@ -36,16 +36,6 @@ import { useWikidataLabels } from './useWikidataLabels.ts';
 import { contextStatus } from './status.ts';
 import StatusBox from './StatusBox.tsx';
 import { plain } from './words.ts';
-
-function osmUrl(osm: { type: string; id: number }): string {
-  return `https://www.openstreetmap.org/${osm.type}/${osm.id}`;
-}
-
-// The AllThePlaces map around a place. It can't open the place's own
-// bubble, but shows what else AllThePlaces has around it.
-function atpMapUrl(position: number[]): string {
-  return `https://alltheplaces.xyz/map.html#19/${position[1]!.toFixed(7)}/${position[0]!.toFixed(7)}`;
-}
 
 function spotUrl(position: number[]): string {
   return `https://www.openstreetmap.org/#map=19/${position[1]!.toFixed(6)}/${position[0]!.toFixed(6)}`;
@@ -57,35 +47,6 @@ const AGREEMENT_MARKS: Record<TagAgreement, { mark: string; label: string }> = {
   'atp-only': { mark: '', label: 'Only in AllThePlaces' },
   'osm-only': { mark: '', label: 'Only in OpenStreetMap' },
 };
-
-type Mark = Pick<ContextRecord, 'class'> & { icon?: string | undefined };
-
-// A source's name after its legend mark: a filled dot for
-// OpenStreetMap, a ring for AllThePlaces, as their markers on the map.
-// With `href`, the name links to the place there.
-function SourceLabel({ mark, atp, href }: { mark: Mark; atp: boolean; href?: string | undefined }) {
-  const name = atp ? 'AllThePlaces' : 'OpenStreetMap';
-  return (
-    <span className="source-label">
-      <IconDisc record={mark} atp={atp} small />
-      {href ? (
-        <a className="source-label__link" href={href} target="_blank" rel="noreferrer">
-          {name}
-        </a>
-      ) : (
-        name
-      )}
-    </span>
-  );
-}
-
-// What the head of a compared source's column says: where its name
-// links to, and a short line under it.
-interface SourceHead {
-  href: string;
-  title?: string | undefined;
-  note?: ReactNode;
-}
 
 // The AllThePlaces tags, and for a matched place, the OpenStreetMap
 // element's before them, key by key.
@@ -104,17 +65,9 @@ function TagTable({
 }) {
   const rows = compareTags(atp, osm ?? {});
   const compare = osm !== undefined;
-  const head = (atpSide: boolean) => {
-    const h = atpSide ? heads?.atp : heads?.osm;
-    return (
-      <>
-        <span title={h?.title}>
-          <SourceLabel mark={mark} atp={atpSide} href={h?.href} />
-        </span>
-        {h?.note && <span className="detail__source-note">{h.note}</span>}
-      </>
-    );
-  };
+  const head = (atpSide: boolean) => (
+    <SourceHeadCell mark={mark} atp={atpSide} head={atpSide ? heads?.atp : heads?.osm} />
+  );
   return (
     <table className={`detail__tags ${compare ? 'detail__tags--compare' : ''}`}>
       <thead>
@@ -245,19 +198,8 @@ export default function ContextDetail({ detail, osm, keyIndex, correction }: Con
     compared && record.osm
       ? {
           osm: {
-            href: osmUrl(record.osm),
-            title: `${record.osm.type}/${record.osm.id} on openstreetmap.org`,
-            note:
-              record.osm.version === undefined ? undefined : changed ? (
-                <>
-                  v{record.osm.version} then, v{osm.status === 'found' ? osm.version : ''} now
-                </>
-              ) : (
-                <>
-                  v{record.osm.version}
-                  {osm.status === 'found' && <span className="edit__current"> ✓&nbsp;current</span>}
-                </>
-              ),
+            ...osmLink(record.osm),
+            note: record.osm.version !== undefined && <OsmVersion version={record.osm.version} live={osm} />,
           },
           atp: {
             href: atpMapUrl(row?.atpPosition ?? record.position),
