@@ -1,5 +1,26 @@
 # Changelog
 
+## [1.11.0](https://github.com/brawer/osmdiffs-app/compare/v1.10.0...v1.11.0) (2026-12-06)
+
+
+### 🆕 Features
+
+* drop the edit panel's chips; status box for places with no edit ([#91](https://github.com/brawer/osmdiffs-app/issues/91)) ([94f459d](https://github.com/brawer/osmdiffs-app/commit/94f459d0f273008c8a64a1d28131be4fc4d71d87))
+* name both sources once, in the comparison table's head ([#88](https://github.com/brawer/osmdiffs-app/issues/88)) ([1360ade](https://github.com/brawer/osmdiffs-app/commit/1360adeaf0edb9ea42e14cd9059d14b445bce2cb))
+* put OpenStreetMap first in the comparison panel ([#86](https://github.com/brawer/osmdiffs-app/issues/86)) ([c696625](https://github.com/brawer/osmdiffs-app/commit/c696625ae8711728728775a4ee4d3ccb0d4b1b1f))
+* show the edit panel's warnings and live check in the status box ([#92](https://github.com/brawer/osmdiffs-app/issues/92)) ([0f03b11](https://github.com/brawer/osmdiffs-app/commit/0f03b11eb6f6b73d50aa9a50ad65f5cecfb2bc18))
+* show the tag sheet in the edit panel ([#96](https://github.com/brawer/osmdiffs-app/issues/96)) ([fa27e87](https://github.com/brawer/osmdiffs-app/commit/fa27e872fed88102cd931c5d239d46f21334f204))
+* street-level photos for edits that need a look on site ([#98](https://github.com/brawer/osmdiffs-app/issues/98)) ([11be704](https://github.com/brawer/osmdiffs-app/commit/11be704e437c96272827fd38c6cb8d243b88a52a))
+* title the edit panel without waiting for OpenStreetMap ([#99](https://github.com/brawer/osmdiffs-app/issues/99)) ([eed6355](https://github.com/brawer/osmdiffs-app/commit/eed635582237168e2e30723e1a3270d3d979ae9d))
+* Verify, then Edit in the edit panel's footer ([#97](https://github.com/brawer/osmdiffs-app/issues/97)) ([c8b1923](https://github.com/brawer/osmdiffs-app/commit/c8b19237dfbce4eabbb287d32469d4477e179502))
+
+
+### 🐞 Fixes
+
+* drop the ring around a selected OpenStreetMap node ([#93](https://github.com/brawer/osmdiffs-app/issues/93)) ([a5efa99](https://github.com/brawer/osmdiffs-app/commit/a5efa99d1a6f7901168e808ae44f4d5dab466ef7))
+* link straight to a spider's source file on GitHub ([#94](https://github.com/brawer/osmdiffs-app/issues/94)) ([468a0d1](https://github.com/brawer/osmdiffs-app/commit/468a0d16a37a541df012832a44c588f697c6b0bc))
+* tune the dropped flag on the first weekly pair of files ([#100](https://github.com/brawer/osmdiffs-app/issues/100)) ([afeffc0](https://github.com/brawer/osmdiffs-app/commit/afeffc07e0046928818bdd8dae3041ca7625efad))
+
 ## [1.10.0](https://github.com/brawer/osmdiffs-app/compare/v1.9.0...v1.10.0) (2026-12-05)
 
 
