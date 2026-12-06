@@ -143,6 +143,10 @@ export interface EditRecord {
   sources: EditSource[];
   // For a create inside another place: that place.
   host?: OsmRef & { name?: string };
+  // What to call the place after the edit, such as its name or brand, so
+  // the panel needs no OpenStreetMap fetch for its title. Not in tiles
+  // before brawer/osmdiffs#1148.
+  name?: string;
 }
 
 function str(value: unknown): string | undefined {
@@ -218,6 +222,8 @@ export function parseEdit(props: Properties, position: Position): EditRecord | u
   };
   const icon = iconOf(props);
   if (icon) record.icon = icon;
+  const name = str(props.name);
+  if (name) record.name = name;
   const osm = osmRef(props['osm:type'], props['osm:id']);
   if (osm) {
     record.osm = osm;

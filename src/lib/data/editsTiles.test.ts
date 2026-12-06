@@ -97,6 +97,11 @@ describe('parseEdit and findEdit', () => {
     });
   });
 
+  it('reads the name for the title, once the tiles carry it', () => {
+    expect(parseEdit({ id: 'x', name: 'Burger King' }, [0, 0])?.name).toBe('Burger King');
+    expect(parseEdit({ id: 'x' }, [0, 0])).not.toHaveProperty('name');
+  });
+
   it('survives broken JSON', () => {
     expect(parseEdit({ id: 'x', changes: '[{', sources: 'null' }, [0, 0])).toMatchObject({ changes: [], sources: [] });
   });
