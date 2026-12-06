@@ -7,6 +7,7 @@ import { reasonText, topicLabel, warningText } from './words.ts';
 describe('words', () => {
   it('names topics, and unknown codes plainly', () => {
     expect(topicLabel('opening_hours')).toBe('Opening hours');
+    expect(topicLabel('fountain')).toBe('Fountain');
     expect(topicLabel('some_new_topic')).toBe('some new topic');
   });
 
@@ -21,6 +22,8 @@ describe('words', () => {
       key: 'email',
     });
     expect(warningText('hours_outside_host', 'Sihlcity').text).toContain('when Sihlcity is closed');
+    expect(warningText('needs_street_level_verification', undefined).key).toBeUndefined();
+    expect(warningText('needs_street_level_verification', undefined).text).toContain('street-level photos');
     expect(warningText('odd_thing', undefined).text).toBe('Odd thing.');
   });
 });

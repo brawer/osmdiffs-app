@@ -91,8 +91,23 @@ function sameUrl(url: string): string {
     .toLowerCase();
 }
 
-// The distinct pages that can help verify an edit: its sources' store
-// pages first, in source order, then URL-like tag values from the live
+// Warnings that ask a mapper to look at the place itself; edits with one
+// offer street-level photos around the place first.
+const STREET_LEVEL_WARNINGS = new Set(['needs_street_level_verification', 'former_brand']);
+
+// Street-level photos around a point, in Mapillary's and Panoramax's own
+// viewers. Panoramax needs no account; Mapillary has more coverage.
+export function streetLevelPages([lng = 0, lat = 0]: readonly number[]): VerifyPage[] {
+  const la = lat.toFixed(7);
+  const lo = lng.toFixed(7);
+  return [
+    { url: `https://www.mapillary.com/app/?lat=${la}&lng=${lo}&z=19`, site: 'Mapillary', via: 'photos nearby' },
+    { url: `https://api.panoramax.xyz/#focus=map&map=19/${la}/${lo}`, site: 'Panoramax', via: 'photos nearby' },
+  ];
+}
+
+// The distinct pages that can help verify an edit: street-level photos
+// if a warning asks for them, its sources' store pages, in source order, then URL-like tag values from the live
 // OpenStreetMap tags and the edit's old, new and AllThePlaces values.
 export function verifyPages(record: EditRecord, live?: Readonly<Record<string, string>>): VerifyPage[] {
   const seen = new Set<string>();
@@ -103,6 +118,12 @@ export function verifyPages(record: EditRecord, live?: Readonly<Record<string, s
     seen.add(norm);
     pages.push({ url, site: siteOf(url), via });
   };
+  if (record.warnings.some((w) => STREET_LEVEL_WARNINGS.has(w.split(':')[0]!))) {
+    for (const p of streetLevelPages(record.position)) {
+      seen.add(sameUrl(p.url));
+      pages.push(p);
+    }
+  }
   for (const s of record.sources) if (s.sourceUrl) add(s.sourceUrl, s.spider);
   const tagged: [string, string][] = [];
   const collect = (key: string, value: string | null | undefined) => {

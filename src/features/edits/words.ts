@@ -18,6 +18,7 @@ const TOPIC_LABELS: Record<string, string> = {
   opening_hours: 'Opening hours',
   post_partner: 'Post partner',
   new_poi: 'New place',
+  fountain: 'Fountain',
 };
 
 export function topicLabel(topic: string): string {
@@ -131,6 +132,11 @@ export function warningText(code: string, hostName: string | undefined): Warning
         text: 'This replaces a brand that the new one took over. The place may still carry the old signs; check recent street-level imagery.',
         key: 'brand',
       };
+    case 'needs_street_level_verification':
+      return {
+        lead: 'Check on site first.',
+        text: 'Aerial imagery doesn’t show these details, and few mappers have mapped them. Check on the ground or in street-level photos before applying; Verify opens the photos nearby.',
+      };
     case 'hours_outside_host':
       return {
         lead: 'Hours outside its host.',
@@ -189,4 +195,3 @@ export function noEditReason(reason: string): string {
       return `${plain(reason).replace(/^./, (c) => c.toUpperCase())}.`;
   }
 }
-
