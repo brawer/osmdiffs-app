@@ -13,6 +13,7 @@ function spider(overrides: Partial<SpiderStats> = {}): SpiderStats {
     ...toSpiderStats({ spider: 'test' }),
     atpFeatures: 100,
     atpErrors: 0,
+    atpSourceFile: null,
     dumpFeatures: 100,
     notForOsm: 0,
     rows: 100,

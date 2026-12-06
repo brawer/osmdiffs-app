@@ -103,6 +103,11 @@ export interface SpiderStats {
   spider: string;
   atpFeatures: number | null;
   atpErrors: number | null;
+  // The spider's file in the AllThePlaces repository, such as
+  // `locations/spiders/infrastructure/511_nl_ca.py`. Null in files from
+  // before brawer/osmdiffs added atp_source_file, and for spiders that
+  // AllThePlaces' run statistics don't list.
+  atpSourceFile: string | null;
   dumpFeatures: number | null;
   notForOsm: number | null;
   // Left out because AllThePlaces gives no geometry, because the geometry
@@ -271,6 +276,7 @@ export function toSpiderStats(r: Raw): SpiderStats {
     spider: String(r.spider),
     atpFeatures: num(r.atp_features),
     atpErrors: num(r.atp_errors),
+    atpSourceFile: str(r.atp_source_file),
     dumpFeatures: num(r.dump_features),
     notForOsm: num(r.not_for_osm),
     noGeometry: num(r.no_geometry),
