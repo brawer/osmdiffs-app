@@ -219,10 +219,11 @@ export default function ContextDetail({ detail, osm, keyIndex, correction }: Con
             <dd>{row?.offsetMeters !== undefined ? `${formatMeters(row.offsetMeters)} away` : 'At the same spot'}</dd>
           </>
         )}
-        {!matched && row?.atpPosition && (
+        {!matched && row?.atpPosition && correction?.kind !== 'guessed' && (
           <>
             {/* OpenStreetMap lacks the place here, or it would have
-                matched; photos may show what is there. */}
+                matched; photos may show what is there. A place that may
+                lie elsewhere has them in its warning, for that spot. */}
             <dt>Photos</dt>
             <dd>
               {streetLevelPages(row.atpPosition).map((page, i) => (
