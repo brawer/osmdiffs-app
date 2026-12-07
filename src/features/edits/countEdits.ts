@@ -4,14 +4,14 @@
 // How many edits of each class are in view, for the legend. Below
 // DETAIL_ZOOM, the overview holds only some of the edits: the most
 // important ones at z0–3, and fewer where tiles are dense. So there the
-// legend adds up the edit cells, which count every edit (osmdiffs#1156).
+// legend adds up the edit count cells, which count every edit (osmdiffs#1156).
 // From DETAIL_ZOOM on, and on a map filtered to one key, every edit is
 // drawn, so it counts the dots.
 
 import type * as maplibregl from 'maplibre-gl';
 import { useEffect, useState } from 'react';
 import { classKey, DETAIL_ZOOM } from '../../lib/data/editsTiles.ts';
-import { CELLS_LAYER_ID, DOT_LAYER_ID } from './editsOverlay.ts';
+import { COUNT_CELLS_LAYER_ID, DOT_LAYER_ID } from './editsOverlay.ts';
 
 // What counting needs of a rendered feature.
 type Feature = Pick<maplibregl.MapGeoJSONFeature, 'properties' | 'geometry'>;
@@ -41,7 +41,7 @@ export function countDots(features: Iterable<Feature>): Record<string, number> {
   return counts;
 }
 
-// Adds up the edit cells of the tiles at `tileZoom`. While the map
+// Adds up the edit count cells of the tiles at `tileZoom`. While the map
 // changes zoom, it may still draw tiles of another zoom beside them,
 // whose cells count the same edits again; so only one zoom counts, the
 // one of the tiles in view, or else the one with the most cells. Returns
@@ -75,8 +75,8 @@ export function countCells(features: Iterable<Feature>, tileZoom: number): Recor
 export function countEdits(map: maplibregl.Map): Record<string, number> {
   if (!map.getLayer(DOT_LAYER_ID)) return {};
   const zoom = map.getZoom();
-  if (zoom < DETAIL_ZOOM && map.getLayer(CELLS_LAYER_ID)) {
-    const cells = countCells(map.queryRenderedFeatures({ layers: [CELLS_LAYER_ID] }), Math.floor(zoom));
+  if (zoom < DETAIL_ZOOM && map.getLayer(COUNT_CELLS_LAYER_ID)) {
+    const cells = countCells(map.queryRenderedFeatures({ layers: [COUNT_CELLS_LAYER_ID] }), Math.floor(zoom));
     if (cells) return cells;
   }
   return countDots(map.queryRenderedFeatures({ layers: [DOT_LAYER_ID] }));

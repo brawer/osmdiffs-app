@@ -11,7 +11,7 @@ import {
   ATP_ICON_ZOOM,
   ATP_STREET_ICON_ZOOM,
   classFilter,
-  CELLS_LAYER_ID,
+  COUNT_CELLS_LAYER_ID,
   CONTEXT_ICON_LAYER_IDS,
   CONTEXT_LAYER_IDS,
   DOT_LAYER_ID,
@@ -48,18 +48,18 @@ describe('editsOverlay', () => {
     expect(validateStyleMin(fullStyle(other))).toEqual([]);
   });
 
-  it('draws the edit cells invisibly beneath everything, for counting below the detail', () => {
+  it('draws the edit count cells invisibly beneath everything, for counting below the detail', () => {
     const layers = editsOverlay(options).layers(fallbackMapColors());
-    const cells = layers.find((l) => l.id === CELLS_LAYER_ID);
-    expect(cells).toMatchObject({ source: SOURCE_ID, 'source-layer': 'edit_cells', type: 'circle', maxzoom: 13 });
+    const cells = layers.find((l) => l.id === COUNT_CELLS_LAYER_ID);
+    expect(cells).toMatchObject({ source: SOURCE_ID, 'source-layer': 'edit_count_cells', type: 'circle', maxzoom: 13 });
     expect(cells && 'paint' in cells && cells.paint).toMatchObject({ 'circle-opacity': 0 });
-    expect(layers.findIndex((l) => l.id === CELLS_LAYER_ID)).toBeLessThan(
+    expect(layers.findIndex((l) => l.id === COUNT_CELLS_LAYER_ID)).toBeLessThan(
       layers.findIndex((l) => l.id === CONTEXT_LAYER_IDS[0]),
     );
-    expect(editsOverlay(options).interactiveLayerIds).not.toContain(CELLS_LAYER_ID);
+    expect(editsOverlay(options).interactiveLayerIds).not.toContain(COUNT_CELLS_LAYER_ID);
     // A map filtered to one key has every one of its edits at every zoom.
     const filtered = editsOverlay({ ...options, filter: { data: undefined } }).layers(fallbackMapColors());
-    expect(filtered.map((l) => l.id)).not.toContain(CELLS_LAYER_ID);
+    expect(filtered.map((l) => l.id)).not.toContain(COUNT_CELLS_LAYER_ID);
   });
 
   it('refers to icons in its own sprite', () => {
