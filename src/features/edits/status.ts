@@ -6,8 +6,10 @@
 // yellow for warnings, and for why a place led to no edit; green when a
 // matched place already agrees with OpenStreetMap.
 
-import type { ContextRecord, EditRecord } from '../../lib/data/editsTiles.ts';
+import { distanceMeters, type ContextRecord, type EditRecord } from '../../lib/data/editsTiles.ts';
+import type { CameraCorrection } from '../conflation/cameraCorrection.ts';
 import type { OsmElementState } from '../conflation/useOsmElement.ts';
+import { formatMeters } from './format.ts';
 import { noEditReason, warningText } from './words.ts';
 
 export type StatusLevel = 'ok' | 'warning' | 'error';
@@ -17,6 +19,8 @@ export interface StatusLine {
   // Bold words that start the line, if any.
   title?: string;
   text?: string;
+  // A link after the text, if any.
+  link?: { href: string; label: string };
 }
 
 // The live check of the element an edit or a matched place is for.
@@ -55,7 +59,33 @@ export function editStatus(record: EditRecord, osm: OsmElementState): StatusLine
   return lines;
 }
 
-export function contextStatus(record: ContextRecord, osm: OsmElementState): StatusLine[] {
+// A place of a spider whose positions often look copied from Google
+// Maps (brawer/osmdiffs#973) that matched nothing: it may lie east of
+// where AllThePlaces put it. A place the pipeline already matched at the
+// corrected position gets no line, since it is drawn where it is.
+export function cameraStatus(correction: CameraCorrection | undefined): StatusLine | undefined {
+  if (correction?.kind !== 'guessed') return undefined;
+  const { published, corrected, shiftDeg } = correction;
+  const direction = shiftDeg < 0 ? 'west' : 'east';
+  const [lng, lat] = corrected as [number, number];
+  return {
+    level: 'warning',
+    title: 'Position may be off.',
+    text:
+      'Its spider’s positions often look copied from Google Maps. If this one is too, the place is ' +
+      `${formatMeters(distanceMeters(published, corrected))} ${direction} of here.`,
+    link: {
+      href: `https://www.openstreetmap.org/#map=19/${lat.toFixed(6)}/${lng.toFixed(6)}`,
+      label: 'Open that spot on OpenStreetMap',
+    },
+  };
+}
+
+export function contextStatus(
+  record: ContextRecord,
+  osm: OsmElementState,
+  correction?: CameraCorrection | undefined,
+): StatusLine[] {
   const lines: StatusLine[] = [];
   if (record.osm) {
     const live = liveStatus(record.osm.version, osm, 'Some differences may already be fixed.');
@@ -75,5 +105,7 @@ export function contextStatus(record: ContextRecord, osm: OsmElementState): Stat
     if (record.reason) line.text = noEditReason(record.reason);
     lines.push(line);
   }
+  const camera = cameraStatus(correction);
+  if (camera) lines.push(camera);
   return lines;
 }

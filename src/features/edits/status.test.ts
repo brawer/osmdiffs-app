@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 import type { ContextRecord, EditRecord } from '../../lib/data/editsTiles.ts';
-import { contextStatus, editStatus } from './status.ts';
+import { cameraStatus, contextStatus, editStatus } from './status.ts';
 
 const matched: ContextRecord = {
   kind: 'matched',
@@ -65,5 +65,33 @@ describe('editStatus', () => {
 
   it('is yellow when OpenStreetMap couldn’t be reached', () => {
     expect(editStatus({ ...edit, warnings: [] }, { status: 'error' })[0]!.level).toBe('warning');
+  });
+});
+
+describe('cameraStatus', () => {
+  const published = [7.5883, 47.5555];
+  const corrected = [7.5905, 47.5555];
+
+  it('warns that an unmatched place of a flagged spider may lie east', () => {
+    const line = cameraStatus({ kind: 'guessed', published, corrected, shiftDeg: 0.0022 });
+    expect(line?.level).toBe('warning');
+    expect(line?.title).toBe('Position may be off.');
+    expect(line?.text).toMatch(/165 m east of here\.$/);
+    expect(line?.link?.href).toBe('https://www.openstreetmap.org/#map=19/47.555500/7.590500');
+  });
+
+  it('says nothing for a place already matched at the corrected position', () => {
+    expect(cameraStatus({ kind: 'moved', published, corrected, shiftDeg: 0.0022 })).toBeUndefined();
+    expect(cameraStatus(undefined)).toBeUndefined();
+  });
+
+  it('adds the warning after why the place led to no edit', () => {
+    const unmatched = { ...matched, kind: 'unmatched', reason: 'similar_nearby', osm: undefined } as never;
+    const lines = contextStatus(
+      unmatched,
+      { status: 'idle' },
+      { kind: 'guessed', published, corrected, shiftDeg: 0.0022 },
+    );
+    expect(lines.map((l) => l.title)).toEqual(['Not suggested as a new place.', 'Position may be off.']);
   });
 });
