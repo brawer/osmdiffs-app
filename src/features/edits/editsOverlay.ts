@@ -108,6 +108,10 @@ export interface SelectedEdit {
   // A place from AllThePlaces that isn't in OpenStreetMap and led to no
   // edit: drawn as an AllThePlaces marker rather than an edit's dot.
   atpOnly?: boolean | undefined;
+  // Where such a place likely is, if its spider's positions often look
+  // copied from Google Maps (brawer/osmdiffs#973): drawn as a faint
+  // marker at the end of a dashed line.
+  likelyPosition?: Position | undefined;
   // The live shape of the element it is about, or of the place it lies
   // inside (`host`).
   outline?: { shape: FeatureCollection; host: boolean } | undefined;
@@ -140,6 +144,18 @@ function selectionFeatures(selected: SelectedEdit | undefined): GeoJSON.Feature[
       geometry: { type: 'Point', coordinates: selected.atpPosition },
     });
   }
+  if (selected.likelyPosition) {
+    features.push({
+      type: 'Feature',
+      properties: { ...properties, part: 'link' },
+      geometry: { type: 'LineString', coordinates: [selected.position, selected.likelyPosition] },
+    });
+    features.push({
+      type: 'Feature',
+      properties: { ...properties, part: 'atp', likely: true },
+      geometry: { type: 'Point', coordinates: selected.likelyPosition },
+    });
+  }
   features.push({ type: 'Feature', properties, geometry: { type: 'Point', coordinates: selected.position } });
   return features;
 }
@@ -158,6 +174,9 @@ const isAtpOnly: ExpressionSpecification = ['==', ['get', 'atpOnly'], true];
 const isStreet: ExpressionSpecification = ['==', ['get', 'class'], 'infrastructure'];
 const isPoint: ExpressionSpecification = ['==', ['geometry-type'], 'Point'];
 const isOutline: ExpressionSpecification = ['==', ['get', 'part'], 'outline'];
+// A guess, drawn faint: its outline and icon, on an opaque fill that
+// covers the end of the dashed line.
+const likelyOpacity: ExpressionSpecification = ['case', ['==', ['get', 'likely'], true], 0.5, 1];
 const importance: ExpressionSpecification = ['to-number', ['get', 'importance'], 0];
 
 // Leaves out the classes the legend has switched off; "other" is any
@@ -425,7 +444,9 @@ export function editsOverlay(options: EditsOptions): Overlay {
         // The selected item: a dashed line from where AllThePlaces put
         // it, an AllThePlaces marker there, and a larger dot with its
         // icon, as in the panel's title. A place that isn't in
-        // OpenStreetMap is itself a larger AllThePlaces marker.
+        // OpenStreetMap is itself a larger AllThePlaces marker, with a
+        // faint one where it likely is, if its position may be a Google
+        // Maps camera center.
         {
           ...selection,
           id: 'edit-selection-link',
@@ -444,6 +465,7 @@ export function editsOverlay(options: EditsOptions): Overlay {
             'circle-radius': ['interpolate', ['linear'], ['zoom'], 0, 5, ICON_MIN_ZOOM, 9, 16, 10.5],
             'circle-stroke-color': full,
             'circle-stroke-width': 2,
+            'circle-stroke-opacity': likelyOpacity,
           },
         },
         {
@@ -457,7 +479,7 @@ export function editsOverlay(options: EditsOptions): Overlay {
             'icon-allow-overlap': true,
             'icon-ignore-placement': true,
           },
-          paint: { 'icon-color': full },
+          paint: { 'icon-color': full, 'icon-opacity': likelyOpacity },
         },
         {
           ...selection,

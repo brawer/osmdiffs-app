@@ -6,8 +6,11 @@
 // yellow for warnings, and for why a place led to no edit; green when a
 // matched place already agrees with OpenStreetMap.
 
-import type { ContextRecord, EditRecord } from '../../lib/data/editsTiles.ts';
+import { distanceMeters, type ContextRecord, type EditRecord } from '../../lib/data/editsTiles.ts';
+import type { CameraCorrection } from '../conflation/cameraCorrection.ts';
 import type { OsmElementState } from '../conflation/useOsmElement.ts';
+import { formatMeters } from './format.ts';
+import { streetLevelPages } from './verify.ts';
 import { noEditReason, warningText } from './words.ts';
 
 export type StatusLevel = 'ok' | 'warning' | 'error';
@@ -17,6 +20,8 @@ export interface StatusLine {
   // Bold words that start the line, if any.
   title?: string;
   text?: string;
+  // Links after the text, if any.
+  links?: { href: string; label: string }[];
 }
 
 // The live check of the element an edit or a matched place is for.
@@ -55,7 +60,34 @@ export function editStatus(record: EditRecord, osm: OsmElementState): StatusLine
   return lines;
 }
 
-export function contextStatus(record: ContextRecord, osm: OsmElementState): StatusLine[] {
+// A place from a source whose coordinates often look copied from Google
+// Maps (brawer/osmdiffs#973) that matched nothing: it may lie east of
+// where AllThePlaces put it. OpenStreetMap doesn't have it there either,
+// or it would have matched, so the links are to street-level photos of
+// that spot. A place the pipeline already matched at the corrected
+// position gets no line, since it is drawn where it is. `brand` names
+// the source, which a spider only passes on.
+export function cameraStatus(correction: CameraCorrection | undefined, brand?: string): StatusLine | undefined {
+  if (correction?.kind !== 'guessed') return undefined;
+  const { published, corrected, shiftDeg } = correction;
+  const direction = shiftDeg < 0 ? 'west' : 'east';
+  const whose = brand ? `${brand}’s coordinates` : 'The coordinates';
+  return {
+    level: 'warning',
+    title: 'Position may be off.',
+    text:
+      `${whose} often look copied from Google Maps. If this one is too, the place is ` +
+      `actually ${formatMeters(distanceMeters(published, corrected))} ${direction} of where they put it. Photos there:`,
+    links: streetLevelPages(corrected).map((page) => ({ href: page.url, label: page.site })),
+  };
+}
+
+export function contextStatus(
+  record: ContextRecord,
+  osm: OsmElementState,
+  correction?: CameraCorrection | undefined,
+  brand?: string,
+): StatusLine[] {
   const lines: StatusLine[] = [];
   if (record.osm) {
     const live = liveStatus(record.osm.version, osm, 'Some differences may already be fixed.');
@@ -72,8 +104,10 @@ export function contextStatus(record: ContextRecord, osm: OsmElementState): Stat
     }
   } else {
     const line: StatusLine = { level: 'warning', title: matched ? 'No edit.' : 'Not suggested as a new place.' };
-    if (record.reason) line.text = noEditReason(record.reason);
+    if (record.reason) line.text = noEditReason(record.reason, brand);
     lines.push(line);
   }
+  const camera = cameraStatus(correction, brand);
+  if (camera) lines.push(camera);
   return lines;
 }

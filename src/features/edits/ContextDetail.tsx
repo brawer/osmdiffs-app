@@ -23,11 +23,11 @@ import { compareTags, type TagAgreement } from '../conflation/compareTags.ts';
 import type { OsmElementState } from '../conflation/useOsmElement.ts';
 import { relationLabel } from '../conflation/relations.ts';
 import { CLASS_LABELS } from './classes.ts';
-import { distanceMeters } from '../../lib/data/editsTiles.ts';
 import { formatMeters } from './format.ts';
 import IconDisc from './IconDisc.tsx';
 import { OsmVersion, SourceHeadCell, SourceLabel, type Mark, type SourceHead } from './SourceLabel.tsx';
 import { atpMapUrl, osmLink, osmUrl } from './sourceLinks.ts';
+import { streetLevelPages } from './verify.ts';
 import KeyEditsLink from './KeyEditsLink.tsx';
 import { TagValue, type LabelOf } from './TagDiff.tsx';
 import { qidsIn } from './tagDiff.ts';
@@ -36,10 +36,6 @@ import { useWikidataLabels } from './useWikidataLabels.ts';
 import { contextStatus } from './status.ts';
 import StatusBox from './StatusBox.tsx';
 import { plain } from './words.ts';
-
-function spotUrl(position: number[]): string {
-  return `https://www.openstreetmap.org/#map=19/${position[1]!.toFixed(6)}/${position[0]!.toFixed(6)}`;
-}
 
 const AGREEMENT_MARKS: Record<TagAgreement, { mark: string; label: string }> = {
   same: { mark: '=', label: 'Same in both' },
@@ -107,35 +103,6 @@ function TagTable({
   );
 }
 
-// A place whose position looks copied from a Google Maps URL, the map's
-// camera center west of the place (brawer/osmdiffs#973).
-function CorrectedPosition({ correction }: { correction: CameraCorrection }) {
-  const { kind, published, corrected, shiftDeg } = correction;
-  const amount = `${Math.abs(shiftDeg).toFixed(4)}° (${formatMeters(distanceMeters(published, corrected))})`;
-  const direction = shiftDeg < 0 ? 'west' : 'east';
-  return (
-    <>
-      <dt>Position</dt>
-      {kind === 'moved' ? (
-        <dd>
-          Moved {amount} {direction} from where AllThePlaces put it, which looks like a Google Maps camera center.{' '}
-          <a href={spotUrl(published)} target="_blank" rel="noreferrer">
-            Open the original spot on OpenStreetMap
-          </a>
-        </dd>
-      ) : (
-        <dd>
-          Its spider’s positions often look copied from Google Maps. If this one is too, the place is {amount}{' '}
-          {direction} of where AllThePlaces put it.{' '}
-          <a href={spotUrl(corrected)} target="_blank" rel="noreferrer">
-            Open that spot on OpenStreetMap
-          </a>
-        </dd>
-      )}
-    </>
-  );
-}
-
 // The OpenStreetMap side of a matched place's tags, or why there is none.
 function osmSide(osm: OsmElementState): { tags: Record<string, string> | undefined; note?: string } {
   switch (osm.status) {
@@ -157,7 +124,8 @@ interface ContextDetailProps {
   detail: ContextDetailState;
   osm: OsmElementState;
   keyIndex?: KeyIndex | undefined;
-  // For a place whose position looks copied from Google Maps.
+  // For a place whose position looks copied from Google Maps: a warning
+  // if it may be off, and AllThePlaces's own pin if it was moved.
   correction?: CameraCorrection | undefined;
 }
 
@@ -202,7 +170,10 @@ export default function ContextDetail({ detail, osm, keyIndex, correction }: Con
             note: record.osm.version !== undefined && <OsmVersion version={record.osm.version} live={osm} />,
           },
           atp: {
-            href: atpMapUrl(row?.atpPosition ?? record.position),
+            // AllThePlaces's own pin, before any camera correction.
+            href: atpMapUrl(
+              correction?.kind === 'moved' ? correction.published : (row?.atpPosition ?? record.position),
+            ),
             title: 'This spot on the AllThePlaces map',
             note: row?.offsetMeters !== undefined ? `${formatMeters(row.offsetMeters)} away` : 'At the same spot',
           },
@@ -214,7 +185,7 @@ export default function ContextDetail({ detail, osm, keyIndex, correction }: Con
         <IconDisc record={{ class: record.class, icon: record.icon }} atp={!matched} />
         <h2 className="edit__title">{name}</h2>
       </header>
-      <StatusBox lines={contextStatus(record, osm)} />
+      <StatusBox lines={contextStatus(record, osm, correction, record.brand ?? row?.atpTags.brand ?? atpName)} />
       <dl className="edit__facts">
         {record.osm && !compared && (
           <>
@@ -248,17 +219,24 @@ export default function ContextDetail({ detail, osm, keyIndex, correction }: Con
             <dd>{row?.offsetMeters !== undefined ? `${formatMeters(row.offsetMeters)} away` : 'At the same spot'}</dd>
           </>
         )}
-        {!matched && row?.atpPosition && (
+        {!matched && row?.atpPosition && correction?.kind !== 'guessed' && (
           <>
-            <dt>Location</dt>
+            {/* OpenStreetMap lacks the place here, or it would have
+                matched; photos may show what is there. A place that may
+                lie elsewhere has them in its warning, for that spot. */}
+            <dt>Photos</dt>
             <dd>
-              <a href={spotUrl(row.atpPosition)} target="_blank" rel="noreferrer">
-                Open this spot on OpenStreetMap
-              </a>
+              {streetLevelPages(row.atpPosition).map((page, i) => (
+                <span key={page.url}>
+                  {i > 0 && ' · '}
+                  <a href={page.url} target="_blank" rel="noreferrer">
+                    {page.site}
+                  </a>
+                </span>
+              ))}
             </dd>
           </>
         )}
-        {correction && <CorrectedPosition correction={correction} />}
       </dl>
       <section className="edit__section">
         {!side && (

@@ -92,6 +92,18 @@ describe('editsOverlay', () => {
     expect(data.features.map((f) => f.geometry.type)).toEqual(['LineString', 'Point', 'Point']);
   });
 
+  it('draws a faint marker where a place missing from OpenStreetMap likely is', () => {
+    const selected = { position: [8.54, 47.37], likelyPosition: [8.5422, 47.37], action: 'create', atpOnly: true };
+    const overlay = editsOverlay({ ...options, selected });
+    expect(validateStyleMin(fullStyle(overlay))).toEqual([]);
+    const data = (overlay.sources['edit-selection'] as { data: GeoJSON.FeatureCollection }).data;
+    expect(data.features.map((f) => [f.geometry.type, f.properties?.part, f.properties?.likely])).toEqual([
+      ['LineString', 'link', undefined],
+      ['Point', 'atp', true],
+      ['Point', undefined, undefined],
+    ]);
+  });
+
   const collection = {
     type: 'FeatureCollection' as const,
     features: [

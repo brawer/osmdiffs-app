@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 import type { ContextRecord, EditRecord } from '../../lib/data/editsTiles.ts';
-import { contextStatus, editStatus } from './status.ts';
+import { cameraStatus, contextStatus, editStatus } from './status.ts';
 
 const matched: ContextRecord = {
   kind: 'matched',
@@ -65,5 +65,35 @@ describe('editStatus', () => {
 
   it('is yellow when OpenStreetMap couldn’t be reached', () => {
     expect(editStatus({ ...edit, warnings: [] }, { status: 'error' })[0]!.level).toBe('warning');
+  });
+});
+
+describe('cameraStatus', () => {
+  const published = [7.5883, 47.5555];
+  const corrected = [7.5905, 47.5555];
+
+  it('warns that an unmatched place of a flagged spider may lie east', () => {
+    const line = cameraStatus({ kind: 'guessed', published, corrected, shiftDeg: 0.0022 }, 'HEMA');
+    expect(line?.level).toBe('warning');
+    expect(line?.title).toBe('Position may be off.');
+    expect(line?.text).toMatch(/^HEMA’s coordinates often look copied from Google Maps\./);
+    expect(line?.text).toMatch(/is actually 165 m east of where they put it\. Photos there:$/);
+    expect(line?.links?.map((l) => l.label)).toEqual(['Mapillary', 'Panoramax']);
+    expect(line?.links?.[0]?.href).toBe('https://www.mapillary.com/app/?lat=47.5555000&lng=7.5905000&z=19');
+  });
+
+  it('says nothing for a place already matched at the corrected position', () => {
+    expect(cameraStatus({ kind: 'moved', published, corrected, shiftDeg: 0.0022 })).toBeUndefined();
+    expect(cameraStatus(undefined)).toBeUndefined();
+  });
+
+  it('adds the warning after why the place led to no edit', () => {
+    const unmatched = { ...matched, kind: 'unmatched', reason: 'similar_nearby', osm: undefined } as never;
+    const lines = contextStatus(
+      unmatched,
+      { status: 'idle' },
+      { kind: 'guessed', published, corrected, shiftDeg: 0.0022 },
+    );
+    expect(lines.map((l) => l.title)).toEqual(['Not suggested as a new place.', 'Position may be off.']);
   });
 });

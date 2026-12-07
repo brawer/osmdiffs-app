@@ -3,9 +3,10 @@
 
 // Positions copied from Google Maps place URLs (brawer/osmdiffs#973): the
 // `@lat,lon` of such a URL is the map's camera center, about 0.0022° of
-// longitude west of the place. For a selected place that this affects,
-// the map draws a line between where AllThePlaces put it and where the
-// place is, or likely is.
+// longitude west of the place. For a selected place that matched
+// nothing, the panel warns that the place may lie east of its dot; for
+// one matched at the corrected position, it links to AllThePlaces's own
+// pin, which lies west of the dot.
 
 import type { Position } from 'geojson';
 import type { ConflatedRecord } from '../../lib/data/conflatedTiles.ts';

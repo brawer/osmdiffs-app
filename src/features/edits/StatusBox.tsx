@@ -20,6 +20,14 @@ export default function StatusBox({ lines }: { lines: StatusLine[] }) {
             {line.title && <b>{line.title}</b>}
             {line.title && line.text && ' '}
             {line.text}
+            {line.links?.map((link, j) => (
+              <span key={link.href}>
+                {j === 0 ? ' ' : ' · '}
+                <a href={link.href} target="_blank" rel="noreferrer">
+                  {link.label}
+                </a>
+              </span>
+            ))}
           </span>
         </p>
       ))}
