@@ -332,6 +332,8 @@ export default function App() {
   const statsFile = stats.status === 'ready' ? stats.file : undefined;
   const selStats = contextRecord?.spider ? statsFile?.spiders.find((s) => s.spider === contextRecord.spider) : undefined;
   const correction = cameraCorrection(contextRow, selStats);
+  // Where an unmatched place likely is, drawn when it is selected.
+  const [likelyLng, likelyLat] = correction?.kind === 'guessed' ? correction.corrected : [];
   const searchExtra = useMemo(() => (statsFile ? keysFromStats(statsFile) : undefined), [statsFile]);
   const bom = useBom(datapackage);
   const conflatedUrl = datapackage ? getResource(datapackage, 'conflated')?.url : undefined;
@@ -469,6 +471,8 @@ export default function App() {
                       atpPosition: contextRecord.kind === 'matched' ? contextRow?.atpPosition : undefined,
                       action: contextRecord.kind === 'matched' ? 'modify' : 'create',
                       atpOnly: contextRecord.kind !== 'matched',
+                      likelyPosition:
+                        likelyLng !== undefined && likelyLat !== undefined ? [likelyLng, likelyLat] : undefined,
                       class: contextRecord.class,
                       icon: contextRecord.icon,
                       outline,
@@ -495,6 +499,8 @@ export default function App() {
       filterId,
       keyData,
       outline,
+      likelyLng,
+      likelyLat,
     ],
   );
 
