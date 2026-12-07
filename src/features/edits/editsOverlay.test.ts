@@ -57,9 +57,24 @@ describe('editsOverlay', () => {
       layers.findIndex((l) => l.id === CONTEXT_LAYER_IDS[0]),
     );
     expect(editsOverlay(options).interactiveLayerIds).not.toContain(COUNT_CELLS_LAYER_ID);
-    // A map filtered to one key has every one of its edits at every zoom.
+    // A key that comes as GeoJSON has every one of its edits at every zoom.
     const filtered = editsOverlay({ ...options, filter: { data: undefined } }).layers(fallbackMapColors());
     expect(filtered.map((l) => l.id)).not.toContain(COUNT_CELLS_LAYER_ID);
+  });
+
+  it('counts a key that comes as tiles from its own edit count cells', () => {
+    const data = {
+      format: 'pmtiles' as const,
+      archive: new PMTiles('https://example.org/edits-by-key.zip'),
+      sourceUrl: 'pmtiles://https://example.org/edits-by-key.zip@1234',
+      bbox: undefined,
+    };
+    const layers = editsOverlay({ ...options, filter: { data } }).layers(fallbackMapColors());
+    expect(layers.find((l) => l.id === COUNT_CELLS_LAYER_ID)).toMatchObject({
+      source: KEY_SOURCE_ID,
+      'source-layer': 'edit_count_cells',
+      maxzoom: 13,
+    });
   });
 
   it('refers to icons in its own sprite', () => {
@@ -175,6 +190,7 @@ describe('editsOverlay', () => {
     expect(Object.keys(overlay.sources)).not.toContain(KEY_CONTEXT_SOURCE_ID);
     const layers = overlay.layers(fallbackMapColors()).filter((l) => 'source' in l && l.source === KEY_SOURCE_ID);
     expect(layers.map((l) => [l.id, 'source-layer' in l ? l['source-layer'] : undefined, l.minzoom])).toEqual([
+      [COUNT_CELLS_LAYER_ID, 'edit_count_cells', undefined],
       [CONTEXT_LAYER_IDS[0], 'context', undefined],
       [CONTEXT_LAYER_IDS[1], 'context', undefined],
       [CONTEXT_ICON_LAYER_IDS[0], 'context', ATP_STREET_ICON_ZOOM],
