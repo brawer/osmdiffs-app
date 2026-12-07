@@ -51,6 +51,7 @@ import {
   CONTEXT_LAYER,
   CONTEXT_MIN_ZOOM,
   DETAIL_ZOOM,
+  EDIT_COUNT_CELLS_LAYER,
   EDIT_CLASSES,
   EDITS_LAYER,
   type ClassKey,
@@ -76,6 +77,10 @@ export const ATP_ICON_ZOOM = 16;
 export const ATP_STREET_ICON_ZOOM = 18;
 
 export const DOT_LAYER_ID = 'edits-dot';
+// The edit count cells, drawn invisibly so that the legend can count every edit
+// in view below DETAIL_ZOOM, where the dots are only some of them; see
+// countEdits.ts.
+export const COUNT_CELLS_LAYER_ID = 'edits-count-cells';
 export const ICON_LAYER_ID = 'edits-icon';
 export const CONTEXT_LAYER_IDS = ['context-matched', 'context-unmatched'];
 // The icons on the AllThePlaces markers; a click goes to the marker
@@ -372,7 +377,22 @@ export function editsOverlay(options: EditsOptions): Overlay {
         atpIcon(CONTEXT_ICON_LAYER_IDS[0]!, ATP_STREET_ICON_ZOOM, true),
         atpIcon(CONTEXT_ICON_LAYER_IDS[1]!, ATP_ICON_ZOOM, false),
       ];
+      // Only on the whole map: a map filtered to one key has all of its
+      // edits at every zoom.
+      const cellLayers: LayerSpecification[] = filter
+        ? []
+        : [
+            {
+              id: COUNT_CELLS_LAYER_ID,
+              source: SOURCE_ID,
+              'source-layer': EDIT_COUNT_CELLS_LAYER,
+              type: 'circle',
+              maxzoom: DETAIL_ZOOM,
+              paint: { 'circle-radius': 1, 'circle-opacity': 0, 'circle-stroke-width': 0 },
+            },
+          ];
       return [
+        ...cellLayers,
         ...contextLayers,
         {
           ...base,

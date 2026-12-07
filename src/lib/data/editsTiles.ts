@@ -26,6 +26,12 @@ import { PMTiles } from 'pmtiles';
 
 export const EDITS_LAYER = 'edits';
 export const CONTEXT_LAYER = 'context';
+// How many edits of each class there are in each cell of a 16 × 16 grid
+// on every tile, from z0 to z12, for counting the edits in view where the
+// overview leaves edits out. Each point has its zoom as `z` and a count
+// for each class that the cell has edits of, `other` for those without a
+// class. Not in archives from before osmdiffs#1156.
+export const EDIT_COUNT_CELLS_LAYER = 'edit_count_cells';
 export const SOURCE_LAYERS = [CONTEXT_LAYER, EDITS_LAYER] as const;
 
 // The first zoom with every property; below it, the overview.
