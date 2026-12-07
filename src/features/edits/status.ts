@@ -71,13 +71,13 @@ export function cameraStatus(correction: CameraCorrection | undefined, brand?: s
   if (correction?.kind !== 'guessed') return undefined;
   const { published, corrected, shiftDeg } = correction;
   const direction = shiftDeg < 0 ? 'west' : 'east';
-  const whose = brand ? `${brand}’s coordinates` : 'Its coordinates';
+  const whose = brand ? `${brand}’s coordinates` : 'The coordinates';
   return {
     level: 'warning',
     title: 'Position may be off.',
     text:
       `${whose} often look copied from Google Maps. If this one is too, the place is ` +
-      `${formatMeters(distanceMeters(published, corrected))} ${direction} of here. Photos there:`,
+      `actually ${formatMeters(distanceMeters(published, corrected))} ${direction} of where they put it. Photos there:`,
     links: streetLevelPages(corrected).map((page) => ({ href: page.url, label: page.site })),
   };
 }

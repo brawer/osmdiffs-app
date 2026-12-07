@@ -77,7 +77,7 @@ describe('cameraStatus', () => {
     expect(line?.level).toBe('warning');
     expect(line?.title).toBe('Position may be off.');
     expect(line?.text).toMatch(/^HEMA’s coordinates often look copied from Google Maps\./);
-    expect(line?.text).toMatch(/165 m east of here\. Photos there:$/);
+    expect(line?.text).toMatch(/is actually 165 m east of where they put it\. Photos there:$/);
     expect(line?.links?.map((l) => l.label)).toEqual(['Mapillary', 'Panoramax']);
     expect(line?.links?.[0]?.href).toBe('https://www.mapillary.com/app/?lat=47.5555000&lng=7.5905000&z=19');
   });

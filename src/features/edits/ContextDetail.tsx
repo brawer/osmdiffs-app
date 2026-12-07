@@ -223,7 +223,7 @@ export default function ContextDetail({ detail, osm, keyIndex, correction }: Con
           <>
             {/* OpenStreetMap lacks the place here, or it would have
                 matched; photos may show what is there. */}
-            <dt>Photos here</dt>
+            <dt>Photos</dt>
             <dd>
               {streetLevelPages(row.atpPosition).map((page, i) => (
                 <span key={page.url}>
