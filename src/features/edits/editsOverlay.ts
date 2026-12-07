@@ -377,20 +377,26 @@ export function editsOverlay(options: EditsOptions): Overlay {
         atpIcon(CONTEXT_ICON_LAYER_IDS[0]!, ATP_STREET_ICON_ZOOM, true),
         atpIcon(CONTEXT_ICON_LAYER_IDS[1]!, ATP_ICON_ZOOM, false),
       ];
-      // Only on the whole map: a map filtered to one key has all of its
-      // edits at every zoom.
-      const cellLayers: LayerSpecification[] = filter
-        ? []
-        : [
+      // On the whole map, and on a map filtered to a key large enough to
+      // come as tiles, which thin out its edits too (osmdiffs#1157). A key
+      // that comes as GeoJSON has all of its edits at every zoom.
+      const cellSource = !filter
+        ? SOURCE_ID
+        : tiledKey
+          ? KEY_SOURCE_ID
+          : undefined;
+      const cellLayers: LayerSpecification[] = cellSource
+        ? [
             {
               id: COUNT_CELLS_LAYER_ID,
-              source: SOURCE_ID,
+              source: cellSource,
               'source-layer': EDIT_COUNT_CELLS_LAYER,
               type: 'circle',
               maxzoom: DETAIL_ZOOM,
               paint: { 'circle-radius': 1, 'circle-opacity': 0, 'circle-stroke-width': 0 },
             },
-          ];
+          ]
+        : [];
       return [
         ...cellLayers,
         ...contextLayers,

@@ -4,9 +4,10 @@
 // How many edits of each class are in view, for the legend. Below
 // DETAIL_ZOOM, the overview holds only some of the edits: the most
 // important ones at z0–3, and fewer where tiles are dense. So there the
-// legend adds up the edit count cells, which count every edit (osmdiffs#1156).
-// From DETAIL_ZOOM on, and on a map filtered to one key, every edit is
-// drawn, so it counts the dots.
+// legend adds up the edit count cells, which count every edit (osmdiffs#1156),
+// as do those of a key that comes as tiles (osmdiffs#1157). From
+// DETAIL_ZOOM on, and on a map filtered to a key that comes as GeoJSON,
+// every edit is drawn, so it counts the dots.
 
 import type * as maplibregl from 'maplibre-gl';
 import { useEffect, useState } from 'react';
