@@ -27,6 +27,7 @@ import { formatMeters } from './format.ts';
 import IconDisc from './IconDisc.tsx';
 import { OsmVersion, SourceHeadCell, SourceLabel, type Mark, type SourceHead } from './SourceLabel.tsx';
 import { atpMapUrl, osmLink, osmUrl } from './sourceLinks.ts';
+import { streetLevelPages } from './verify.ts';
 import KeyEditsLink from './KeyEditsLink.tsx';
 import { TagValue, type LabelOf } from './TagDiff.tsx';
 import { qidsIn } from './tagDiff.ts';
@@ -35,10 +36,6 @@ import { useWikidataLabels } from './useWikidataLabels.ts';
 import { contextStatus } from './status.ts';
 import StatusBox from './StatusBox.tsx';
 import { plain } from './words.ts';
-
-function spotUrl(position: number[]): string {
-  return `https://www.openstreetmap.org/#map=19/${position[1]!.toFixed(6)}/${position[0]!.toFixed(6)}`;
-}
 
 const AGREEMENT_MARKS: Record<TagAgreement, { mark: string; label: string }> = {
   same: { mark: '=', label: 'Same in both' },
@@ -224,11 +221,18 @@ export default function ContextDetail({ detail, osm, keyIndex, correction }: Con
         )}
         {!matched && row?.atpPosition && (
           <>
-            <dt>Location</dt>
+            {/* OpenStreetMap lacks the place here, or it would have
+                matched; photos may show what is there. */}
+            <dt>Photos here</dt>
             <dd>
-              <a href={spotUrl(row.atpPosition)} target="_blank" rel="noreferrer">
-                Open this spot on OpenStreetMap
-              </a>
+              {streetLevelPages(row.atpPosition).map((page, i) => (
+                <span key={page.url}>
+                  {i > 0 && ' · '}
+                  <a href={page.url} target="_blank" rel="noreferrer">
+                    {page.site}
+                  </a>
+                </span>
+              ))}
             </dd>
           </>
         )}

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from 'vitest';
-import { reasonText, topicLabel, warningText } from './words.ts';
+import { noEditReason, reasonText, topicLabel, warningText } from './words.ts';
 
 describe('words', () => {
   it('names topics, and unknown codes plainly', () => {
@@ -25,5 +25,15 @@ describe('words', () => {
     expect(warningText('needs_street_level_verification', undefined).key).toBeUndefined();
     expect(warningText('needs_street_level_verification', undefined).text).toContain('street-level photos');
     expect(warningText('odd_thing', undefined).text).toBe('Odd thing.');
+  });
+});
+
+describe('noEditReason', () => {
+  it('blames the coordinates of the brand, not the spider that passes them on', () => {
+    expect(noEditReason('spider_position', 'HEMA')).toBe('HEMA’s coordinates aren’t precise enough to place a new node.');
+    expect(noEditReason('spider_country_position')).toBe(
+      'Its coordinates aren’t precise enough in this country to place a new node.',
+    );
+    expect(noEditReason('shared_position', 'HEMA')).toBe('Several HEMA places share these coordinates.');
   });
 });

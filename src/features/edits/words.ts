@@ -152,8 +152,10 @@ export function warningText(code: string, hostName: string | undefined): Warning
 export const WARNING_HINT = 'See the warning above.';
 
 // Why a place from AllThePlaces led to no edit (the `context` layer's
-// `reason`), as one sentence.
-export function noEditReason(reason: string): string {
+// `reason`), as one sentence. `brand` names the source of the place's
+// coordinates, which a spider only passes on.
+export function noEditReason(reason: string, brand?: string): string {
+  const whose = brand ? `${brand}’s coordinates` : 'Its coordinates';
   switch (reason) {
     case 'no_change':
       return 'OpenStreetMap already agrees, or the differences are ones we don’t suggest edits for.';
@@ -170,11 +172,11 @@ export function noEditReason(reason: string): string {
     case 'similar_nearby':
       return 'OpenStreetMap has a similar place nearby, which may be this one.';
     case 'spider_position':
-      return 'Its spider’s positions aren’t good enough to place a new node.';
+      return `${whose} aren’t precise enough to place a new node.`;
     case 'spider_country_position':
-      return 'Its spider’s positions aren’t good enough in this country to place a new node.';
+      return `${whose} aren’t precise enough in this country to place a new node.`;
     case 'shared_position':
-      return 'Several of its spider’s places share this position.';
+      return brand ? `Several ${brand} places share these coordinates.` : 'Several places share these coordinates.';
     case 'twin':
       return 'The spider lists this place twice; the other one counts.';
     case 'moved':

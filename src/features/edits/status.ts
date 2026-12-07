@@ -104,7 +104,7 @@ export function contextStatus(
     }
   } else {
     const line: StatusLine = { level: 'warning', title: matched ? 'No edit.' : 'Not suggested as a new place.' };
-    if (record.reason) line.text = noEditReason(record.reason);
+    if (record.reason) line.text = noEditReason(record.reason, brand);
     lines.push(line);
   }
   const camera = cameraStatus(correction, brand);
