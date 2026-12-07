@@ -188,7 +188,7 @@ export default function ContextDetail({ detail, osm, keyIndex, correction }: Con
         <IconDisc record={{ class: record.class, icon: record.icon }} atp={!matched} />
         <h2 className="edit__title">{name}</h2>
       </header>
-      <StatusBox lines={contextStatus(record, osm, correction)} />
+      <StatusBox lines={contextStatus(record, osm, correction, record.brand ?? row?.atpTags.brand ?? atpName)} />
       <dl className="edit__facts">
         {record.osm && !compared && (
           <>

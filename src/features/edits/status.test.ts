@@ -73,11 +73,13 @@ describe('cameraStatus', () => {
   const corrected = [7.5905, 47.5555];
 
   it('warns that an unmatched place of a flagged spider may lie east', () => {
-    const line = cameraStatus({ kind: 'guessed', published, corrected, shiftDeg: 0.0022 });
+    const line = cameraStatus({ kind: 'guessed', published, corrected, shiftDeg: 0.0022 }, 'HEMA');
     expect(line?.level).toBe('warning');
     expect(line?.title).toBe('Position may be off.');
-    expect(line?.text).toMatch(/165 m east of here\.$/);
-    expect(line?.link?.href).toBe('https://www.openstreetmap.org/#map=19/47.555500/7.590500');
+    expect(line?.text).toMatch(/^HEMA’s coordinates often look copied from Google Maps\./);
+    expect(line?.text).toMatch(/165 m east of here\. Photos there:$/);
+    expect(line?.links?.map((l) => l.label)).toEqual(['Mapillary', 'Panoramax']);
+    expect(line?.links?.[0]?.href).toBe('https://www.mapillary.com/app/?lat=47.5555000&lng=7.5905000&z=19');
   });
 
   it('says nothing for a place already matched at the corrected position', () => {

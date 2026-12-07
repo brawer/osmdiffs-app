@@ -174,7 +174,8 @@ const isAtpOnly: ExpressionSpecification = ['==', ['get', 'atpOnly'], true];
 const isStreet: ExpressionSpecification = ['==', ['get', 'class'], 'infrastructure'];
 const isPoint: ExpressionSpecification = ['==', ['geometry-type'], 'Point'];
 const isOutline: ExpressionSpecification = ['==', ['get', 'part'], 'outline'];
-// A guess, drawn faint.
+// A guess, drawn faint: its outline and icon, on an opaque fill that
+// covers the end of the dashed line.
 const likelyOpacity: ExpressionSpecification = ['case', ['==', ['get', 'likely'], true], 0.5, 1];
 const importance: ExpressionSpecification = ['to-number', ['get', 'importance'], 0];
 
@@ -464,7 +465,6 @@ export function editsOverlay(options: EditsOptions): Overlay {
             'circle-radius': ['interpolate', ['linear'], ['zoom'], 0, 5, ICON_MIN_ZOOM, 9, 16, 10.5],
             'circle-stroke-color': full,
             'circle-stroke-width': 2,
-            'circle-opacity': likelyOpacity,
             'circle-stroke-opacity': likelyOpacity,
           },
         },
