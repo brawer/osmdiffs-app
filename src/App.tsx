@@ -22,6 +22,7 @@ import { rememberContextFid, useContextDetail } from './features/edits/useContex
 import { outlineTarget, useOsmShape } from './features/edits/useOsmShape.ts';
 import { rememberEdit, useEditDetail } from './features/edits/useEditDetail.ts';
 import { useLegacySelection, type LegacySelectionState } from './features/edits/useLegacySelection.ts';
+import AboutPage from './features/about/AboutPage.tsx';
 import DataAge from './features/sources/DataAge.tsx';
 import SourcesPage from './features/sources/SourcesPage.tsx';
 import { useBom } from './features/sources/useBom.ts';
@@ -324,7 +325,7 @@ export default function App() {
   // it (osmdiffs-app#67).
   const stats = useSpiderStats(
     datapackage,
-    (view.kind !== 'map' && view.kind !== 'sources') ||
+    (view.kind !== 'map' && view.kind !== 'sources' && view.kind !== 'about') ||
       contextRow?.relation === 'missing_in_osm' ||
       (searchUsed && keyIndex.status !== 'idle' && keyIndex.status !== 'loading'),
     view.kind === 'spiders' || view.kind === 'spider',
@@ -555,7 +556,9 @@ export default function App() {
                 ? 'Legend'
                 : view.kind === 'sources'
                   ? 'Sources'
-                  : filter
+                  : view.kind === 'about'
+                    ? 'About OSMDiffs'
+                    : filter
                     ? `${filterLabel} on the map`
                     : 'Spider statistics'
         }
@@ -563,6 +566,7 @@ export default function App() {
         collapsed={collapsed}
         onToggleCollapsed={() => setCollapsed((c) => !c)}
         footer={selection?.kind === 'edit' && editRecord ? <EditActions record={editRecord} osm={editOsm} /> : undefined}
+        openHeight={!selection && (view.kind === 'about' || view.kind === 'sources') ? 'full' : 'half'}
       >
         {selection?.kind === 'edit' ? (
           <>
@@ -594,6 +598,8 @@ export default function App() {
           </>
         ) : view.kind === 'sources' ? (
           <SourcesPage state={bom} buildVersion={datapackage?.version} />
+        ) : view.kind === 'about' ? (
+          <AboutPage />
         ) : (
           <SpiderViews
             view={view}

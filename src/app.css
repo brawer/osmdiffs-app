@@ -156,61 +156,6 @@
   border-radius: 8px;
 }
 
-.drawer__section {
-  margin: 0 0 24px 0;
-}
-
-.drawer__section h3 {
-  margin: 0 0 8px 0;
-  font-size: 0.95rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--ink-faint);
-}
-
-.drawer__section p {
-  margin: 0 0 8px 0;
-  color: var(--ink-soft);
-  font-size: 0.92rem;
-  line-height: 1.5;
-}
-
-.drawer__section a {
-  display: block;
-  color: var(--accent);
-  text-decoration: none;
-  font-size: 0.92rem;
-  margin-bottom: 4px;
-}
-
-.drawer__section a:hover {
-  text-decoration: underline;
-}
-
-/* The author line's link sits inline within a sentence (name, then a
-   middle dot, then the plain-text email) rather than as its own block row. */
-.drawer__section p a {
-  display: inline;
-  margin-bottom: 0;
-}
-
-/* Icon + label links (GitHub repo, CC0 badge): icon and text on one line. */
-.drawer__section a.drawer__icon-link {
-  display: flex;
-  width: fit-content;
-  align-items: center;
-  gap: 6px;
-}
-
-.drawer__icon-link img {
-  display: block;
-}
-
-.drawer__section--license a {
-  font-size: 0.8rem;
-  color: var(--ink-faint);
-}
-
 /* ---- Update banner ---- */
 
 .update-banner {
@@ -880,6 +825,59 @@ button.legend-card__row:hover {
 .drawer__nav-link--active {
   background: var(--accent-soft);
   color: var(--accent);
+}
+
+/* ---- About page ---- */
+
+.about__lead,
+.about__text {
+  margin: 0 0 12px;
+  color: var(--ink-soft);
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+
+.about a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.about a:hover {
+  text-decoration: underline;
+}
+
+/* The main repository, as a card like the drawer's menu lines. */
+.about a.about__repo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 4px 0 16px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+
+.about a.about__repo:hover {
+  text-decoration: none;
+  background: color-mix(in srgb, var(--accent-soft) 70%, var(--accent) 30%);
+}
+
+.about__repo img {
+  display: block;
+  flex: none;
+}
+
+.about__repo-name {
+  display: block;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.about__repo-note {
+  display: block;
+  font-size: 0.82rem;
+  color: var(--ink-faint);
 }
 
 /* ---- Spider statistics ---- */
