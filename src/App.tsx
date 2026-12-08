@@ -566,6 +566,7 @@ export default function App() {
         collapsed={collapsed}
         onToggleCollapsed={() => setCollapsed((c) => !c)}
         footer={selection?.kind === 'edit' && editRecord ? <EditActions record={editRecord} osm={editOsm} /> : undefined}
+        openHeight={!selection && view.kind === 'about' ? 'full' : 'half'}
       >
         {selection?.kind === 'edit' ? (
           <>

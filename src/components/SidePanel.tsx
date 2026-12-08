@@ -11,7 +11,8 @@
 // On narrower screens it is a bottom sheet over the map, with three
 // heights: peek, half and full. At rest (nothing selected, no view open)
 // it stays at peek, just tall enough for its content. Once something is
-// shown it opens to half; tap the handle to step through the heights, or
+// shown it opens to half, or to `openHeight` for a page that has nothing
+// to do with the map, such as About; tap the handle to step through the heights, or
 // drag it.
 
 import { forwardRef, useRef, useState, type PointerEvent, type ReactNode } from 'react';
@@ -38,25 +39,28 @@ interface SidePanelProps {
   onToggleCollapsed: () => void;
   // Pinned to the panel's bottom, under the scrolling body.
   footer?: ReactNode;
+  // Narrow screens: how far the sheet opens when something is shown.
+  openHeight?: SheetHeight;
   children: ReactNode;
 }
 
 const SidePanel = forwardRef<HTMLElement, SidePanelProps>(function SidePanel(
-  { label, onClose, collapsed, onToggleCollapsed, footer, children },
+  { label, onClose, collapsed, onToggleCollapsed, footer, openHeight = 'half', children },
   ref,
 ) {
   const resting = onClose === undefined;
-  const [height, setHeight] = useState<SheetHeight>(resting ? 'peek' : 'half');
+  const startHeight: SheetHeight = resting ? 'peek' : openHeight;
+  const [height, setHeight] = useState<SheetHeight>(startHeight);
   // The sheet's height in pixels while it is being dragged.
   const [dragHeight, setDragHeight] = useState<number | null>(null);
   const drag = useRef<{ startY: number; startHeight: number } | null>(null);
   const panelRef = useRef<HTMLElement | null>(null);
 
   // Something to show opens the sheet; back at rest, it shrinks again.
-  const [wasResting, setWasResting] = useState(resting);
-  if (wasResting !== resting) {
-    setWasResting(resting);
-    setHeight(resting ? 'peek' : 'half');
+  const [lastStart, setLastStart] = useState(startHeight);
+  if (lastStart !== startHeight) {
+    setLastStart(startHeight);
+    setHeight(startHeight);
   }
 
   const setRefs = (element: HTMLElement | null) => {
