@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.12.0](https://github.com/brawer/osmdiffs-app/compare/v1.11.0...v1.12.0) (2026-12-08)
+
+
+### 🆕 Features
+
+* About OSMDiffs panel in place of the drawer's sections ([#106](https://github.com/brawer/osmdiffs-app/issues/106)) ([7d1669f](https://github.com/brawer/osmdiffs-app/commit/7d1669f96fe040377762becef37d1f9812a2e075))
+* count a large key's edits in view from its edit count cells ([#104](https://github.com/brawer/osmdiffs-app/issues/104)) ([5b8b01c](https://github.com/brawer/osmdiffs-app/commit/5b8b01ca5c68d94b09759999caa5b6f09b0b0eed))
+* count every edit in view below z13 from the edit cells ([#103](https://github.com/brawer/osmdiffs-app/issues/103)) ([626798d](https://github.com/brawer/osmdiffs-app/commit/626798df1cd9a773a7ceaeabdb2f87d73f4dec8e))
+* warn in the status box when a position may be a Google Maps camera center ([#101](https://github.com/brawer/osmdiffs-app/issues/101)) ([827817d](https://github.com/brawer/osmdiffs-app/commit/827817d7f356fd9aeb9bc3dae24804bf05ccc889))
+
 ## [1.11.0](https://github.com/brawer/osmdiffs-app/compare/v1.10.0...v1.11.0) (2026-12-06)
 
 
