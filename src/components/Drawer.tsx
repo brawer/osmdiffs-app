@@ -3,7 +3,6 @@
 
 import { formatShortDate } from '../features/sources/format.ts';
 import { versionDate } from '../lib/data/bom.ts';
-import { githubIconDataUri } from '../lib/icons.ts';
 import type { View } from '../lib/route.ts';
 import Link from './Link.tsx';
 import { toView } from './linkTo.ts';
@@ -24,6 +23,7 @@ const NAV: { label: string; view: View; active: (v: View) => boolean }[] = [
     active: (v) => v.kind === 'spiders' || v.kind === 'spider' || v.kind === 'wikidata',
   },
   { label: 'Sources', view: { kind: 'sources' }, active: (v) => v.kind === 'sources' },
+  { label: 'About OSMDiffs', view: { kind: 'about' }, active: (v) => v.kind === 'about' },
 ];
 
 export default function Drawer({ open, onClose, buildVersion, view }: DrawerProps) {
@@ -54,50 +54,13 @@ export default function Drawer({ open, onClose, buildVersion, view }: DrawerProp
                     {build ? `Data from ${formatShortDate(build)}, licences, credits` : 'Licences and credits'}
                   </small>
                 )}
+                {item.view.kind === 'about' && (
+                  <small className="drawer__nav-note">What it is, code, downloads</small>
+                )}
               </Link>
             </li>
           ))}
         </ul>
-
-        <section className="drawer__section">
-          <h3>About</h3>
-          <p>
-            OSMDiffs compares the shops, restaurants, transit stops and other places that AllThePlaces collects from
-            official websites with OpenStreetMap, to find places that OpenStreetMap is missing or has out of date.
-          </p>
-          <a href="https://github.com/brawer/osmdiffs" target="_blank" rel="noreferrer" className="drawer__icon-link">
-            <img src={githubIconDataUri()} alt="" width="16" height="16" />
-            brawer/osmdiffs
-          </a>
-          <a
-            href="https://github.com/brawer/osmdiffs-app"
-            target="_blank"
-            rel="noreferrer"
-            className="drawer__icon-link"
-          >
-            <img src={githubIconDataUri()} alt="" width="16" height="16" />
-            brawer/osmdiffs-app
-          </a>
-        </section>
-
-        <section className="drawer__section">
-          <h3>Download</h3>
-          <p>The weekly output files, what is in them, and how to read them.</p>
-          <a href="https://github.com/brawer/osmdiffs/tree/main/docs/outputs" target="_blank" rel="noreferrer">
-            Output files &amp; download docs
-          </a>
-        </section>
-
-        <section className="drawer__section">
-          <h3>Author</h3>
-          <p className="drawer__author">
-            <a href="https://brawer.ch/" target="_blank" rel="noreferrer">
-              Sascha Brawer
-            </a>
-            <span aria-hidden="true"> · </span>
-            sascha@brawer.ch
-          </p>
-        </section>
       </nav>
     </>
   );

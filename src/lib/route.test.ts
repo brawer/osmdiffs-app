@@ -114,6 +114,8 @@ describe('routeToUrl', () => {
       },
       { view: { kind: 'sources' } },
       { view: { kind: 'sources' }, camera: { zoom: 9, lat: 46.9, lng: 7.4 } },
+      { view: { kind: 'about' } },
+      { view: { kind: 'about' }, camera: { zoom: 5, lat: 50, lng: 10 } },
     ];
     for (const route of routes) {
       const url = new URL(routeToUrl(route), 'https://osmdiffs.brawer.ch');

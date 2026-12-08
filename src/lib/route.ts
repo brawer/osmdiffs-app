@@ -11,6 +11,7 @@
 //   /spiders/denner_ch                  one spider
 //   /wikidata/Q379911                   one brand, operator or network
 //   /sources                            where the data comes from
+//   /about                              what OSMDiffs is
 //   /spiders/denner_ch/14/47.37/8.54    any view, plus a camera
 //   ...?sel=edit/80285b256d962caf/47.3700412/8.5401123
 //                                       any of the above, plus a selection
@@ -35,7 +36,8 @@ export type View =
   | { kind: 'spiders' }
   | { kind: 'spider'; spider: string }
   | { kind: 'wikidata'; qid: string }
-  | { kind: 'sources' };
+  | { kind: 'sources' }
+  | { kind: 'about' };
 
 export interface Camera {
   zoom: number;
@@ -79,6 +81,7 @@ const VIEW_PATTERNS: [RegExp, (m: RegExpMatchArray) => View][] = [
   [new RegExp(`^/spiders/(${SPIDER})${CAMERA}/?$`), (m) => ({ kind: 'spider', spider: m[1]! })],
   [new RegExp(`^/wikidata/(${QID})${CAMERA}/?$`), (m) => ({ kind: 'wikidata', qid: m[1]! })],
   [new RegExp(`^/sources${CAMERA}/?$`), () => ({ kind: 'sources' })],
+  [new RegExp(`^/about${CAMERA}/?$`), () => ({ kind: 'about' })],
 ];
 
 function parseCamera(zoom?: string, lat?: string, lng?: string): Camera | undefined {
@@ -165,6 +168,8 @@ function viewToPath(view: View): string {
       return `/wikidata/${view.qid}`;
     case 'sources':
       return '/sources';
+    case 'about':
+      return '/about';
   }
 }
 
