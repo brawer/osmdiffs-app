@@ -12,7 +12,7 @@
 // heights: peek, half and full. At rest (nothing selected, no view open)
 // it stays at peek, just tall enough for its content. Once something is
 // shown it opens to half, or to `openHeight` for a page that has nothing
-// to do with the map, such as About; tap the handle to step through the heights, or
+// to do with the map, such as About or Sources; tap the handle to step through the heights, or
 // drag it.
 
 import { forwardRef, useRef, useState, type PointerEvent, type ReactNode } from 'react';
