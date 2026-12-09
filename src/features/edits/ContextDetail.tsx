@@ -28,7 +28,7 @@ import IconDisc from './IconDisc.tsx';
 import { OsmVersion, SourceLabel } from './SourceLabel.tsx';
 import { atpMapUrl, osmLink, osmUrl, spiderNames } from './sourceLinks.ts';
 import EditSheet from './EditSheet.tsx';
-import type { Decisions } from './plan.ts';
+import type { SheetDraft } from './useSheetDraft.ts';
 import { sheetRows } from './sheetRows.ts';
 import { streetLevelPages } from './verify.ts';
 import KeyEditsLink from './KeyEditsLink.tsx';
@@ -40,7 +40,7 @@ import { contextStatus } from './status.ts';
 import StatusBox from './StatusBox.tsx';
 import { plain } from './words.ts';
 
-const NO_DECISIONS: Decisions = {};
+const NO_DECISIONS = {};
 const NO_KEYS: ReadonlySet<string> = new Set();
 
 // The AllThePlaces tags of a place whose OpenStreetMap tags aren't
@@ -97,9 +97,12 @@ interface ContextDetailProps {
   // For a place whose position looks copied from Google Maps: a warning
   // if it may be off, and AllThePlaces's own pin if it was moved.
   correction?: CameraCorrection | undefined;
+  // The mapper's decisions on the tag sheet; without them, it can't be
+  // edited.
+  draft?: SheetDraft | undefined;
 }
 
-export default function ContextDetail({ detail, osm, keyIndex, correction }: ContextDetailProps) {
+export default function ContextDetail({ detail, osm, keyIndex, correction, draft }: ContextDetailProps) {
   const record = detail.status === 'ready' ? detail.record : undefined;
   const row = detail.status === 'ready' ? detail.row : undefined;
   const atpTags = row?.atpTags ?? {};
@@ -220,7 +223,10 @@ export default function ContextDetail({ detail, osm, keyIndex, correction }: Con
         {Object.keys(atpTags).length > 0 && heads && side?.tags ? (
           <EditSheet
             rows={sheetRows([], side.tags, atpTags)}
-            decisions={NO_DECISIONS}
+            decisions={draft?.decisions ?? NO_DECISIONS}
+            open={draft?.open}
+            onOpen={draft?.setOpen}
+            onDecide={draft?.decide}
             mark={mark}
             osmHead={heads.osm}
             atpHead={heads.atp}

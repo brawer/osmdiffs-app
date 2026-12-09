@@ -1719,7 +1719,7 @@ button.legend-card__row:hover {
 }
 
 .sheet__card--osm-only {
-  grid-template-columns: var(--sheet-key) 1fr;
+  grid-template-columns: var(--sheet-key) 1fr var(--sheet-mark);
 }
 
 .sheet__card > span {
@@ -1777,6 +1777,283 @@ button.legend-card__row:hover {
 
 .edit__sources p {
   margin: 0 0 2px;
+}
+
+/* Lines open for editing on a click; the mark is their one control,
+   and turns into a pencil on hover. */
+.sheet__line:has(.sheet__edit-button) {
+  cursor: pointer;
+}
+
+.sheet__edit-button {
+  display: inline-grid;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+  margin: -2px 0;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.sheet__edit-button > * {
+  grid-area: 1 / 1;
+}
+
+.sheet__pencil {
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--paper-raised);
+  font-size: 0.78rem;
+  visibility: hidden;
+}
+
+.sheet__line:hover .sheet__pencil,
+.sheet__edit-button:focus-visible .sheet__pencil {
+  visibility: visible;
+}
+
+.sheet__line:hover .sheet__mark,
+.sheet__edit-button:focus-visible .sheet__mark {
+  visibility: hidden;
+}
+
+/* While the pointer is over the sheet, the other marks step back. */
+.sheet:hover .sheet__line:not(:hover) .sheet__mark {
+  opacity: 0.4;
+}
+
+.sheet__line--same:hover > *,
+.sheet__line--different:hover > * {
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+}
+
+@media (hover: none) {
+  .sheet__pencil {
+    display: none;
+  }
+
+  .sheet__line:hover .sheet__mark {
+    visibility: visible;
+  }
+
+  .sheet__line--same:hover > *,
+  .sheet__line--different:hover > * {
+    background: none;
+  }
+}
+
+/* Focus mode: one line is open, and the rest steps back without
+   blocking anything. */
+.sheet--focus tbody tr:not(.sheet__line--open) > * {
+  opacity: 0.38;
+}
+
+.sheet--focus .sheet__mark {
+  visibility: hidden;
+}
+
+.sheet .sheet__line--open > td {
+  padding: 8px 0;
+  border-bottom: none;
+}
+
+.sheet__card--open {
+  --line-accent: var(--accent);
+  padding: 4px 0 10px;
+  box-shadow: var(--card-shadow-open);
+}
+
+.sheet__card--open .sheet__card-key {
+  padding-top: 22px;
+}
+
+.sheet__card > .sheet__note {
+  grid-column: 2 / -1;
+  margin: 0;
+  padding: 6px 8px 2px 0;
+  color: var(--ink-soft);
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+
+.sheet__card--open .sheet__card-key:has(+ .sheet__note) {
+  padding-top: 6px;
+}
+
+.sheet__picks {
+  grid-column: 2 / -1;
+  display: grid;
+  grid-template-columns: 1fr var(--sheet-mark) 1fr;
+  row-gap: 4px;
+  padding: 6px 8px 0 0;
+}
+
+.sheet__card--osm-only .sheet__picks {
+  grid-template-columns: 1fr;
+}
+
+.sheet__pick-head {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-faint);
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.sheet__picks > :nth-child(1),
+.sheet__picks > :nth-child(3) {
+  grid-column: 1;
+}
+
+.sheet__picks > :nth-child(2),
+.sheet__picks > :nth-child(4) {
+  grid-column: 3;
+}
+
+.sheet__card--osm-only .sheet__picks > * {
+  grid-column: 1;
+}
+
+.sheet__tile {
+  display: flex;
+  align-items: flex-start;
+  min-width: 0;
+  padding: 6px 8px;
+  border: none;
+  border-radius: 7px;
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 14%, transparent);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .sheet__tile:hover {
+    box-shadow: inset 0 0 0 1px var(--ink-soft);
+  }
+}
+
+.sheet__tile--none {
+  color: var(--ink-faint);
+  font-style: italic;
+}
+
+.sheet__tile--on,
+.sheet__tile--on:hover {
+  box-shadow: inset 0 0 0 2px var(--line-accent);
+}
+
+.sheet__picks .sheet__pick-hint {
+  grid-column: 1 / -1;
+  padding-top: 4px;
+  color: var(--ink-faint);
+  font-size: 0.72rem;
+  text-align: center;
+}
+
+.sheet__card--open .sheet__card-arrow {
+  padding-top: 14px;
+}
+
+.sheet__edit {
+  grid-column: 2 / -1;
+  padding: 6px 8px 0 0;
+}
+
+.sheet__field {
+  display: block;
+  width: 100%;
+  min-height: 2.2em;
+  padding: 6px 8px;
+  resize: none;
+  overflow: hidden;
+  border: 1.5px solid var(--line-accent);
+  border-radius: 7px;
+  outline: none;
+  background: var(--paper-raised);
+  color: var(--ink);
+  font: inherit;
+  line-height: 1.35;
+}
+
+.sheet__field::placeholder {
+  color: var(--ink-faint);
+  font-style: italic;
+  opacity: 1;
+}
+
+.sheet__buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.sheet__button {
+  padding: 5px 12px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--paper-raised);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.sheet__button--done {
+  border-color: transparent;
+  background: var(--line-accent);
+  color: var(--edit-paper);
+}
+
+.sheet__button:focus-visible,
+.sheet__tile:focus-visible,
+.sheet__edit-button:focus-visible {
+  outline: 2px solid var(--line-accent, var(--accent));
+  outline-offset: 2px;
+}
+
+/* The one-time hint on a touch screen. */
+.sheet .sheet__hint td {
+  position: relative;
+  padding: 7px 32px 7px 10px;
+  border-bottom: none;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--ink-soft);
+  font-size: 0.78rem;
+}
+
+.sheet__hint-close {
+  position: absolute;
+  top: 3px;
+  right: 6px;
+  padding: 2px 6px;
+  border: none;
+  background: none;
+  color: var(--ink-faint);
+  font: inherit;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+/* While a line is open, the footer waits for Done or Cancel. */
+.edit-actions--disabled {
+  opacity: 0.35;
 }
 
 .sheet__key-edits {

@@ -21,6 +21,7 @@ import EditDetail from './features/edits/EditDetail.tsx';
 import { rememberContextFid, useContextDetail } from './features/edits/useContextDetail.ts';
 import { outlineTarget, useOsmShape } from './features/edits/useOsmShape.ts';
 import { rememberEdit, useEditDetail } from './features/edits/useEditDetail.ts';
+import { useSheetDraft } from './features/edits/useSheetDraft.ts';
 import { useLegacySelection, type LegacySelectionState } from './features/edits/useLegacySelection.ts';
 import AboutPage from './features/about/AboutPage.tsx';
 import DataAge from './features/sources/DataAge.tsx';
@@ -305,6 +306,8 @@ export default function App() {
   const contextRecord = contextDetail.status === 'ready' ? contextDetail.record : undefined;
   const contextRow = contextDetail.status === 'ready' ? contextDetail.row : undefined;
   const editOsm = useOsmObject(editRecord?.osm ?? contextRecord?.osm);
+  // What the mapper decides on the selected place's tag sheet.
+  const draft = useSheetDraft(selectionKey);
   // The element the selected item is about, or the place it lies inside,
   // outlined with its live shape (osmdiffs-app#60).
   const outlined = outlineTarget(editRecord ?? contextRecord);
@@ -565,7 +568,11 @@ export default function App() {
         onClose={selection ? () => select(undefined) : view.kind === 'map' ? undefined : closeView}
         collapsed={collapsed}
         onToggleCollapsed={() => setCollapsed((c) => !c)}
-        footer={selection?.kind === 'edit' && editRecord ? <EditActions record={editRecord} osm={editOsm} /> : undefined}
+        footer={
+          selection?.kind === 'edit' && editRecord ? (
+            <EditActions record={editRecord} osm={editOsm} disabled={draft.open !== undefined} />
+          ) : undefined
+        }
         openHeight={!selection && (view.kind === 'about' || view.kind === 'sources') ? 'full' : 'half'}
       >
         {selection?.kind === 'edit' ? (
@@ -577,6 +584,7 @@ export default function App() {
               osm={editOsm}
               keyIndex={loadedIndex}
               conflated={conflatedTiles}
+              draft={draft}
             />
           </>
         ) : selection?.kind === 'osm' ? (
@@ -584,7 +592,13 @@ export default function App() {
         ) : selection ? (
           <>
             {filter && <BackToKey label={filterLabel} edits={keyCollection?.features.length ?? filterEntry?.edits} />}
-            <ContextDetail detail={contextDetail} osm={editOsm} keyIndex={loadedIndex} correction={correction} />
+            <ContextDetail
+              detail={contextDetail}
+              osm={editOsm}
+              keyIndex={loadedIndex}
+              correction={correction}
+              draft={draft}
+            />
           </>
         ) : view.kind === 'map' ? (
           <>

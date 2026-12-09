@@ -81,7 +81,7 @@ describe('EditSheet', () => {
   });
 
   it('marks = and ≠ where the source has the key', () => {
-    const marks = [...render({}).querySelectorAll('tbody tr')].map((tr) => tr.querySelector('.sheet__mark [aria-hidden]')?.textContent ?? '');
+    const marks = [...render({}).querySelectorAll('tbody tr')].map((tr) => tr.querySelector('.sheet__mark')?.textContent ?? '');
     expect(marks).toEqual(['=', '≠', '≠', '', '', '', '']);
   });
 
@@ -102,7 +102,8 @@ describe('EditSheet', () => {
 
   it('has no source column for a place inside the element', () => {
     const host = render({}, false);
-    expect(host.querySelectorAll('thead th')).toHaveLength(2);
+    // Key, OpenStreetMap, and the column of the lines' edit buttons.
+    expect(host.querySelectorAll('thead th')).toHaveLength(3);
     expect(host.querySelectorAll('.sheet__mark')).toHaveLength(0);
   });
 });

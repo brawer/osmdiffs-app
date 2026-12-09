@@ -24,7 +24,7 @@ import IconDisc from './IconDisc.tsx';
 import KeyEditsLink from './KeyEditsLink.tsx';
 import BreakableKey from '../../components/BreakableKey.tsx';
 import EditSheet from './EditSheet.tsx';
-import type { Decisions } from './plan.ts';
+import type { SheetDraft } from './useSheetDraft.ts';
 import { atpFromChanges, osmFromChanges, sheetRows } from './sheetRows.ts';
 import { OsmVersion, type SourceHead } from './SourceLabel.tsx';
 import { atpMapUrl, osmLink, osmUrl, spiderNames } from './sourceLinks.ts';
@@ -37,7 +37,7 @@ import { editStatus } from './status.ts';
 import { useWikidataLabels } from './useWikidataLabels.ts';
 import { plain, warningText } from './words.ts';
 
-const NO_DECISIONS: Decisions = {};
+const NO_DECISIONS = {};
 
 // The live tags, if the element has been fetched.
 function liveTags(osm: OsmElementState): Record<string, string> | undefined {
@@ -184,6 +184,9 @@ interface EditDetailProps {
   keyIndex?: KeyIndex | undefined;
   // conflated.pmtiles, for all AllThePlaces tags of the edit's place.
   conflated?: ConflatedTiles | null | undefined;
+  // The mapper's decisions on the tag sheet; without them, it can't be
+  // edited.
+  draft?: SheetDraft | undefined;
 }
 
 // The head of the AllThePlaces column: a link to the AllThePlaces map
@@ -226,7 +229,7 @@ function formatFetched(date: string): string {
   return Number.isNaN(d.getTime()) ? date : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' });
 }
 
-export default function EditDetail({ detail, osm, keyIndex, conflated }: EditDetailProps) {
+export default function EditDetail({ detail, osm, keyIndex, conflated, draft }: EditDetailProps) {
   const record = detail.status === 'ready' ? detail.record : undefined;
   const atp = useEditAtp(conflated ?? null, record);
   const atpTags = atp.status === 'done' ? atp.row?.atpTags : undefined;
@@ -285,7 +288,10 @@ export default function EditDetail({ detail, osm, keyIndex, conflated }: EditDet
         <section className="edit__section">
           <EditSheet
             rows={rowsOfSheet}
-            decisions={NO_DECISIONS}
+            decisions={draft?.decisions ?? NO_DECISIONS}
+            open={draft?.open}
+            onOpen={draft?.setOpen}
+            onDecide={draft?.decide}
             mark={record}
             osmHead={{
               ...osmLink(record.osm),
