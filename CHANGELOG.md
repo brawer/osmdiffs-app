@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.13.0](https://github.com/brawer/osmdiffs-app/compare/v1.12.0...v1.13.0) (2026-12-09)
+
+
+### 🆕 Features
+
+* pre-fill suggested tags and changeset fields in Edit in JOSM ([#108](https://github.com/brawer/osmdiffs-app/issues/108)) ([4191018](https://github.com/brawer/osmdiffs-app/commit/41910187e4ffc48d9454ec084ece4bd0fdf28850))
+
 ## [1.12.0](https://github.com/brawer/osmdiffs-app/compare/v1.11.0...v1.12.0) (2026-12-08)
 
 
