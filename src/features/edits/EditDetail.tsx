@@ -24,9 +24,10 @@ import IconDisc from './IconDisc.tsx';
 import KeyEditsLink from './KeyEditsLink.tsx';
 import BreakableKey from '../../components/BreakableKey.tsx';
 import EditSheet from './EditSheet.tsx';
+import type { Decisions } from './plan.ts';
 import { atpFromChanges, osmFromChanges, sheetRows } from './sheetRows.ts';
 import { OsmVersion, type SourceHead } from './SourceLabel.tsx';
-import { atpMapUrl, osmLink, osmUrl } from './sourceLinks.ts';
+import { atpMapUrl, osmLink, osmUrl, spiderNames } from './sourceLinks.ts';
 import { TagValue, type LabelOf } from './TagDiff.tsx';
 import { qidsIn, tagRows, tagsAfter, type TagRow } from './tagDiff.ts';
 import { samePlaceSource, useEditAtp } from './useEditAtp.ts';
@@ -35,6 +36,8 @@ import StatusBox from './StatusBox.tsx';
 import { editStatus } from './status.ts';
 import { useWikidataLabels } from './useWikidataLabels.ts';
 import { plain, warningText } from './words.ts';
+
+const NO_DECISIONS: Decisions = {};
 
 // The live tags, if the element has been fetched.
 function liveTags(osm: OsmElementState): Record<string, string> | undefined {
@@ -176,7 +179,6 @@ interface EditDetailProps {
   detail: EditDetailState;
   // The element as it is now, for a modify.
   osm: OsmElementState;
-  wide: boolean;
   // The index of edits-by-key.zip, for links to more edits of the same
   // brand or spider.
   keyIndex?: KeyIndex | undefined;
@@ -187,7 +189,7 @@ interface EditDetailProps {
 // The head of the AllThePlaces column: a link to the AllThePlaces map
 // where the place is, and how far it is from the element, or how many
 // places there are when several sources make the edit.
-function atpHead(record: EditRecord, source: EditSource): SourceHead {
+function atpHead(record: EditRecord, source: EditSource, keyIndex: KeyIndex | undefined): SourceHead {
   const same = record.sources.filter((s) => s.relation !== 'located_in');
   const note =
     same.length > 1
@@ -198,6 +200,10 @@ function atpHead(record: EditRecord, source: EditSource): SourceHead {
   return {
     href: atpMapUrl(record.atpPosition ?? record.position),
     title: 'This spot on the AllThePlaces map',
+    name: spiderNames(
+      same.map((s) => s.spider),
+      keyIndex?.spider,
+    ),
     note,
   };
 }
@@ -220,7 +226,7 @@ function formatFetched(date: string): string {
   return Number.isNaN(d.getTime()) ? date : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' });
 }
 
-export default function EditDetail({ detail, osm, wide, keyIndex, conflated }: EditDetailProps) {
+export default function EditDetail({ detail, osm, keyIndex, conflated }: EditDetailProps) {
   const record = detail.status === 'ready' ? detail.record : undefined;
   const atp = useEditAtp(conflated ?? null, record);
   const atpTags = atp.status === 'done' ? atp.row?.atpTags : undefined;
@@ -279,16 +285,16 @@ export default function EditDetail({ detail, osm, wide, keyIndex, conflated }: E
         <section className="edit__section">
           <EditSheet
             rows={rowsOfSheet}
+            decisions={NO_DECISIONS}
             mark={record}
             osmHead={{
               ...osmLink(record.osm),
               note: record.osm.version !== undefined && <OsmVersion version={record.osm.version} live={osm} />,
             }}
-            atpHead={source ? atpHead(record, source) : undefined}
+            atpHead={source ? atpHead(record, source, keyIndex) : undefined}
             version={record.osm.version}
             labelOf={labelOf}
             warnedKeys={warned}
-            wide={wide}
             extras={keyEditLinks(after, keyIndex)}
           />
         </section>

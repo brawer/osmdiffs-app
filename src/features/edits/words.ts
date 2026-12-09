@@ -6,7 +6,7 @@
 // brawer/osmdiffs' docs/outputs/EDITS_PARQUET.md. A code the app doesn't
 // know yet is shown with its underscores as spaces.
 
-import type { TagState } from './tagDiff.ts';
+import type { TagRow, TagState } from './tagDiff.ts';
 
 export function plain(code: string): string {
   return code.replaceAll('_', ' ');
@@ -80,14 +80,13 @@ export function stateNote(state: TagState): string | undefined {
   }
 }
 
-export const STATE_LABELS: Record<TagState, { glyph: string; label: string }> = {
-  add: { glyph: '+', label: 'Add' },
-  change: { glyph: '~', label: 'Change' },
-  remove: { glyph: '−', label: 'Remove' },
-  review: { glyph: '?', label: 'Needs a person' },
-  done: { glyph: '✓', label: 'Already in OSM' },
-  conflict: { glyph: '!', label: 'OSM changed since' },
-};
+// Why a line of the tag sheet is as it is: what a live check found, or
+// the reason of the edit's change, and a pointer to the warning that
+// concerns it.
+export function lineNote(plan: TagRow | undefined, key: string, warned: boolean): string {
+  const note = plan ? (stateNote(plan.state) ?? reasonText(plan.reason, key)) : '';
+  return [note, warned ? WARNING_HINT : ''].filter(Boolean).join(' ');
+}
 
 export interface Warning {
   // Bold words that start the paragraph, if any.

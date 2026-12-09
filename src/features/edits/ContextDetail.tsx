@@ -19,14 +19,17 @@ import Link from '../../components/Link.tsx';
 import { toSpider } from '../../components/linkTo.ts';
 import type { KeyIndex } from '../../lib/data/editsByKey.ts';
 import type { CameraCorrection } from '../conflation/cameraCorrection.ts';
-import { compareTags, type TagAgreement } from '../conflation/compareTags.ts';
+import { keyOrder } from '../conflation/compareTags.ts';
 import type { OsmElementState } from '../conflation/useOsmElement.ts';
 import { relationLabel } from '../conflation/relations.ts';
 import { CLASS_LABELS } from './classes.ts';
 import { formatMeters } from './format.ts';
 import IconDisc from './IconDisc.tsx';
-import { OsmVersion, SourceHeadCell, SourceLabel, type Mark, type SourceHead } from './SourceLabel.tsx';
-import { atpMapUrl, osmLink, osmUrl } from './sourceLinks.ts';
+import { OsmVersion, SourceLabel } from './SourceLabel.tsx';
+import { atpMapUrl, osmLink, osmUrl, spiderNames } from './sourceLinks.ts';
+import EditSheet from './EditSheet.tsx';
+import type { Decisions } from './plan.ts';
+import { sheetRows } from './sheetRows.ts';
 import { streetLevelPages } from './verify.ts';
 import KeyEditsLink from './KeyEditsLink.tsx';
 import { TagValue, type LabelOf } from './TagDiff.tsx';
@@ -37,67 +40,34 @@ import { contextStatus } from './status.ts';
 import StatusBox from './StatusBox.tsx';
 import { plain } from './words.ts';
 
-const AGREEMENT_MARKS: Record<TagAgreement, { mark: string; label: string }> = {
-  same: { mark: '=', label: 'Same in both' },
-  differ: { mark: '≠', label: 'Differs' },
-  'atp-only': { mark: '', label: 'Only in AllThePlaces' },
-  'osm-only': { mark: '', label: 'Only in OpenStreetMap' },
-};
+const NO_DECISIONS: Decisions = {};
+const NO_KEYS: ReadonlySet<string> = new Set();
 
-// The AllThePlaces tags, and for a matched place, the OpenStreetMap
-// element's before them, key by key.
-function TagTable({
-  atp,
-  osm,
-  mark,
-  labelOf,
-  heads,
-}: {
-  atp: Record<string, string>;
-  osm: Record<string, string> | undefined;
-  mark: Mark;
-  labelOf: LabelOf;
-  heads?: { osm: SourceHead; atp: SourceHead } | undefined;
-}) {
-  const rows = compareTags(atp, osm ?? {});
-  const compare = osm !== undefined;
-  const head = (atpSide: boolean) => (
-    <SourceHeadCell mark={mark} atp={atpSide} head={atpSide ? heads?.atp : heads?.osm} />
-  );
+// The AllThePlaces tags of a place whose OpenStreetMap tags aren't
+// there to compare with; a matched place's are compared in a tag sheet
+// (EditSheet).
+function TagTable({ atp, labelOf }: { atp: Record<string, string>; labelOf: LabelOf }) {
   return (
-    <table className={`detail__tags ${compare ? 'detail__tags--compare' : ''}`}>
+    <table className="detail__tags">
       <thead>
         <tr>
-          <th scope="col">{compare ? <span className="visually-hidden">Key</span> : 'Key'}</th>
-          {compare && (
-            <>
-              <th scope="col">{head(false)}</th>
-              <th scope="col" className="detail__mark">
-                <span className="visually-hidden">Agreement</span>
-              </th>
-            </>
-          )}
-          <th scope="col">{compare ? head(true) : 'AllThePlaces'}</th>
+          <th scope="col">Key</th>
+          <th scope="col">AllThePlaces</th>
         </tr>
       </thead>
       <tbody>
-        {rows.map((row) => (
-          <tr key={row.key} className={`detail__tag detail__tag--${row.agreement}`}>
-            <th scope="row">
-              <BreakableKey text={row.key} />
-            </th>
-            {compare && (
-              <>
-                <td>{row.osm !== undefined && <TagValue value={row.osm} labelOf={labelOf} />}</td>
-                <td className="detail__mark" title={AGREEMENT_MARKS[row.agreement].label}>
-                  {AGREEMENT_MARKS[row.agreement].mark}
-                  <span className="visually-hidden">{AGREEMENT_MARKS[row.agreement].label}</span>
-                </td>
-              </>
-            )}
-            <td>{row.atp !== undefined && <TagValue value={row.atp} labelOf={labelOf} />}</td>
-          </tr>
-        ))}
+        {Object.keys(atp)
+          .sort(keyOrder)
+          .map((key) => (
+            <tr key={key} className="detail__tag">
+              <th scope="row">
+                <BreakableKey text={key} />
+              </th>
+              <td>
+                <TagValue value={atp[key]!} labelOf={labelOf} />
+              </td>
+            </tr>
+          ))}
       </tbody>
     </table>
   );
@@ -170,6 +140,7 @@ export default function ContextDetail({ detail, osm, keyIndex, correction }: Con
             note: record.osm.version !== undefined && <OsmVersion version={record.osm.version} live={osm} />,
           },
           atp: {
+            name: spiderNames(record.spider ? [record.spider] : [], keyIndex?.spider),
             // AllThePlaces's own pin, before any camera correction.
             href: atpMapUrl(
               correction?.kind === 'moved' ? correction.published : (row?.atpPosition ?? record.position),
@@ -246,8 +217,19 @@ export default function ContextDetail({ detail, osm, keyIndex, correction }: Con
           </h3>
         )}
         {side?.note && <p className="edit__status">{side.note}</p>}
-        {Object.keys(atpTags).length > 0 ? (
-          <TagTable atp={atpTags} osm={side?.tags} mark={mark} labelOf={labelOf} heads={heads} />
+        {Object.keys(atpTags).length > 0 && heads && side?.tags ? (
+          <EditSheet
+            rows={sheetRows([], side.tags, atpTags)}
+            decisions={NO_DECISIONS}
+            mark={mark}
+            osmHead={heads.osm}
+            atpHead={heads.atp}
+            version={record.osm?.version}
+            labelOf={labelOf}
+            warnedKeys={NO_KEYS}
+          />
+        ) : Object.keys(atpTags).length > 0 ? (
+          <TagTable atp={atpTags} labelOf={labelOf} />
         ) : (
           <p className="edit__status">
             {detail.status === 'ready' && detail.rowStatus === 'loading'

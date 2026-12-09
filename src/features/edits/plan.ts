@@ -17,7 +17,7 @@
 //   or removes the tag, because the pipeline pre-approved the change and
 //   the mapper kept it, or because the mapper said so;
 // - different: nothing is edited, but OpenStreetMap's value and the
-//   source's differ as strings;
+//   source's differ as strings, or only the source has the key;
 // - same: everything else, including a value set back to OpenStreetMap's.
 
 import type { SheetRow } from './sheetRows.ts';
@@ -94,8 +94,10 @@ export function valueAfter(row: SheetRow, decision: LineDecision | undefined): s
 
 export function lineState(row: SheetRow, decision: LineDecision | undefined): LineState {
   if (valueAfter(row, decision) !== (row.osm ?? null)) return 'edited';
+  // A key that only the source has differs too; one that only
+  // OpenStreetMap has doesn't, since the source just doesn't know it.
   const source = sourceValue(row);
-  return row.osm !== undefined && source !== undefined && source !== row.osm ? 'different' : 'same';
+  return source !== undefined && source !== row.osm ? 'different' : 'same';
 }
 
 // The decision that gives a line `value` (null for no tag), or undefined

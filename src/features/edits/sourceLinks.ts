@@ -18,3 +18,11 @@ export function atpMapUrl(position: number[]): string {
 export function osmLink(osm: { type: string; id: number }): { href: string; title: string } {
   return { href: osmUrl(osm), title: `${osm.type}/${osm.id} on openstreetmap.org` };
 }
+
+// What to call the AllThePlaces side of a place: the display names of
+// its spiders, such as "Lidl" or "Hyundai · Toyota", from the index of
+// edits-by-key.zip, or a spider's ID where the index has no name.
+export function spiderNames(spiders: readonly string[], names: Readonly<Record<string, { name?: string }>> | undefined): string | undefined {
+  const unique = [...new Set(spiders.map((s) => names?.[s]?.name ?? s))];
+  return unique.length > 0 ? unique.join(' · ') : undefined;
+}

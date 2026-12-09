@@ -1628,121 +1628,145 @@ button.legend-card__row:hover {
   font-weight: 400;
 }
 
-.edit__more {
-  padding: 4px 0;
-  border: none;
-  background: none;
-  color: var(--accent);
-  font: inherit;
-  cursor: pointer;
-}
-
 /* One tag change: a coloured rule on the left, the key and its state on
    top, then OpenStreetMap's value above the suggested one. */
 .tag-card__label {
   color: var(--ink-faint);
 }
 
-/* ---- The edit panel's tag sheet (EditSheet) ---- */
+/* ---- A place's tag sheet (EditSheet) ----
+   Three looks, one per line state (plan.ts): same lines are quiet;
+   different lines have a ≠ in white on dark grey and no frame; edited
+   lines are raised cards in darker paper, with the new value under
+   OpenStreetMap's after a →. The card's grid has the table's columns,
+   so its values line up with those of the other lines. */
 
-.sheet thead th.sheet__edge,
-.sheet .sheet__edge {
-  width: 24px;
-  padding: 0;
+.sheet {
+  --sheet-key: 28%;
+  --sheet-mark: 30px;
 }
 
-.sheet thead th:nth-child(2) {
-  width: 28%;
+.sheet thead th:first-child {
+  width: var(--sheet-key);
+  padding-left: 8px;
+}
+
+.sheet thead th.sheet__mark-cell {
+  width: var(--sheet-mark);
 }
 
 .sheet tbody th {
   width: auto;
-  padding-left: 4px;
+  padding-left: 8px;
 }
 
-/* Colour means what the edit does, so rows that merely differ get no
-   tint here, only their ≠. */
-.sheet .detail__tag--differ td {
-  background: none;
+.sheet .sheet__mark-cell {
+  padding: 1px 4px 0 2px;
+  text-align: center;
 }
 
-.sheet__row--add {
-  --state: var(--add);
-}
-
-.sheet__row--change {
-  --state: var(--change);
-}
-
-.sheet__row--remove,
-.sheet__row--conflict {
-  --state: var(--remove);
-}
-
-.sheet__row--review {
-  --state: var(--review);
-}
-
-.sheet__row--done {
-  --state: var(--done);
-}
-
-.sheet .sheet__row:not(.sheet__row--done) > * {
-  background: color-mix(in srgb, var(--state) calc(var(--tint) * 0.7), transparent);
-}
-
-.sheet__row[class*='sheet__row--'] {
-  cursor: pointer;
-}
-
-.sheet .sheet__row > .sheet__edge {
-  box-shadow: inset 4px 0 0 var(--state);
-}
-
-.sheet__glyph {
-  display: grid;
-  place-items: center;
-  width: 17px;
-  height: 17px;
-  margin: 1px 0 0 7px;
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  background: var(--state);
-  color: var(--edit-paper);
-  font: inherit;
-  font-size: 0.72rem;
-  font-weight: 800;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.sheet__row--done .sheet__glyph {
-  background: transparent;
-  box-shadow: inset 0 0 0 1.5px var(--state);
-  color: var(--state);
-}
-
-.sheet__row--done > td,
-.sheet__row--done > th {
+.sheet__line--same > th {
   color: var(--ink-faint);
 }
 
-.sheet__to {
-  display: block;
-  margin-top: 2px;
+.sheet__line--same > td {
+  color: var(--ink-soft);
 }
 
-.sheet__to::before {
-  content: '→ ';
-  color: var(--state);
+.sheet__line--different > th {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.sheet__mark {
+  display: inline-grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  font-size: 0.74rem;
+  line-height: 1;
+}
+
+.sheet__mark--same {
+  color: var(--ink-faint);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 18%, transparent);
+}
+
+.sheet__mark--different {
+  background: var(--mark-different);
+  color: var(--paper-raised);
+  font-weight: 800;
+}
+
+/* An edited line: one cell holding the card, with no rule of its own. */
+.sheet .sheet__line--edited > td {
+  padding: 5px 0;
+  border-bottom: none;
+}
+
+.sheet__line--edited + tr > * {
+  border-top: none;
+}
+
+.sheet__card {
+  display: grid;
+  grid-template-columns: var(--sheet-key) 1fr var(--sheet-mark) 1fr;
+  padding: 2px 0 6px;
+  border-radius: 12px;
+  background: var(--card);
+  box-shadow: var(--card-shadow);
+}
+
+.sheet__card--osm-only {
+  grid-template-columns: var(--sheet-key) 1fr;
+}
+
+.sheet__card > span {
+  min-width: 0;
+  padding: 4px 6px 4px 0;
+  overflow-wrap: break-word;
+}
+
+.sheet__card .sheet__card-key {
+  padding-left: 8px;
+  color: var(--ink);
   font-weight: 700;
 }
 
-.sheet__then {
-  display: block;
+.sheet__card .sheet__card-arrow {
+  grid-column: 1;
+  padding-right: 6px;
+  padding-top: 7px;
+  color: var(--ink-soft);
+  font-weight: 800;
+  text-align: right;
+}
+
+.sheet__card .sheet__card-new {
+  grid-column: 2 / -1;
+  margin-right: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+  color: var(--ink);
+}
+
+.sheet__none,
+.sheet__removed {
   color: var(--ink-faint);
-  font-size: 0.76rem;
+  font-style: italic;
+}
+
+/* In a card, what differs is marked in grey: colour is for the place's
+   category, and the → line says what changes. */
+.edit .sheet__card del {
+  background: none;
+  color: var(--ink-soft);
+  text-decoration-color: color-mix(in srgb, var(--ink) 45%, transparent);
+}
+
+.edit .sheet__card ins {
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
 }
 
 .edit__sources {
@@ -1764,20 +1788,10 @@ button.legend-card__row:hover {
   color: var(--change);
 }
 
-.sheet__row--open > td,
-.sheet__row--open > th {
-  border-bottom: none;
-}
-
-.sheet__why td {
-  padding-top: 0;
+.sheet__then {
+  display: block;
   color: var(--ink-faint);
-  font-size: 0.78rem;
-}
-
-.sheet__more td {
-  border-bottom: none;
-  padding-top: 6px;
+  font-size: 0.76rem;
 }
 
 .edit del,
@@ -1839,14 +1853,14 @@ button.legend-card__row:hover {
 }
 
 /* Verify and Edit, from the tag sheet's OpenStreetMap column to its
-   right edge, in two equal halves: the sheet's first two columns are
-   24 px and 28% of its width (EditSheet), and the footer has the same
+   right edge, in two equal halves: the sheet's key column is 28% of its
+   width (EditSheet), and the footer has the same
    side padding as the panel's body, so the same width. On a narrow
    phone the two take the whole width. */
 .edit-actions {
   position: relative;
   display: grid;
-  grid-template-columns: calc(24px + 28% - 8px) 1fr 1fr;
+  grid-template-columns: calc(28% - 8px) 1fr 1fr;
   gap: 8px;
   align-items: stretch;
 }
