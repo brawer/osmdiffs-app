@@ -38,9 +38,10 @@ function Key({ row, warned }: { row: SheetRow; warned: boolean }) {
   );
 }
 
-// The = or ≠ between two values, when both sources have the key.
+// The = or ≠ between the two values; a key that only the source has
+// differs too.
 function AgreementMark({ osm, source }: { osm: string | undefined; source: string | undefined }) {
-  if (osm === undefined || source === undefined) return null;
+  if (source === undefined) return null;
   const same = osm === source;
   const label = same ? 'Same in both' : 'Differs';
   return (

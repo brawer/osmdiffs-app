@@ -91,8 +91,13 @@ describe('lineState', () => {
     expect(lineState(row('fax'), undefined)).toBe('different');
     expect(lineState(row('name'), undefined)).toBe('same');
     expect(lineState(row('contact:email'), undefined)).toBe('same');
-    // Only one side has the key.
+    // Only OpenStreetMap has the key: the source just doesn't know it.
     expect(lineState(row('check_date'), undefined)).toBe('same');
+  });
+
+  it('counts a key that only the source has as different', () => {
+    const only = sheetRows([], { name: 'Burger King' }, { name: 'Burger King', operator: 'Dripfaff GmbH' });
+    expect(only.map((r) => lineState(r, undefined))).toEqual(['same', 'different']);
   });
 
   it('follows the mapper’s decision', () => {
@@ -101,7 +106,7 @@ describe('lineState', () => {
     expect(lineState(row('addr:street'), { kind: 'set', value: 'Bahnhofplatz' })).toBe('different');
     expect(lineState(row('name'), { kind: 'set', value: 'Burger King' })).toBe('same');
     expect(lineState(row('check_date'), { kind: 'remove' })).toBe('edited');
-    expect(lineState(row('phone'), { kind: 'remove' })).toBe('same');
+    expect(lineState(row('phone'), { kind: 'remove' })).toBe('different');
   });
 });
 

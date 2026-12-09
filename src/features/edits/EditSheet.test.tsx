@@ -22,7 +22,7 @@ const live = {
   opening_hours: 'Mo-Sa 09:00-24:00',
   'opening_hours:covid19': 'off',
 };
-const atp = { name: 'Burger King', 'addr:street': 'Bahnhofpl.', opening_hours: 'Mo-Su 09:00-23:00', phone: '044 211 06 60' };
+const atp = { name: 'Burger King', 'addr:street': 'Bahnhofpl.', opening_hours: 'Mo-Su 09:00-23:00', phone: '044 211 06 60', operator: 'Dripfaff GmbH' };
 
 function render(decisions: Decisions, source = true): HTMLElement {
   const host = document.createElement('div');
@@ -54,6 +54,7 @@ describe('EditSheet', () => {
   it('draws each line in its state', () => {
     expect(states(render({}))).toEqual([
       'name: same',
+      'operator: different',
       'addr:street: different',
       'check_date: same',
       'opening_hours: edited',
@@ -70,6 +71,7 @@ describe('EditSheet', () => {
     });
     expect(states(host)).toEqual([
       'name: same',
+      'operator: different',
       'addr:street: edited',
       'check_date: edited',
       'opening_hours: different',
@@ -78,9 +80,9 @@ describe('EditSheet', () => {
     ]);
   });
 
-  it('marks = and ≠ only where both sources have the key', () => {
+  it('marks = and ≠ where the source has the key', () => {
     const marks = [...render({}).querySelectorAll('tbody tr')].map((tr) => tr.querySelector('.sheet__mark [aria-hidden]')?.textContent ?? '');
-    expect(marks).toEqual(['=', '≠', '', '', '', '']);
+    expect(marks).toEqual(['=', '≠', '≠', '', '', '', '']);
   });
 
   it('writes the new value under OpenStreetMap’s, or says the tag goes', () => {
