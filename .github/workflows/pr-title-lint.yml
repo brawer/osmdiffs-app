@@ -18,6 +18,13 @@
 # its new head SHA, so branch protection's required-status-check waits on it
 # forever -- the title didn't change, but the required check is evaluated
 # per commit, and this workflow just never reported anything for the new one.
+#
+# No `concurrency` group with `cancel-in-progress`: release-please force-pushes
+# its release PR and rewrites its title in the same second, so `synchronize`
+# and `edited` arrive together for one head SHA, and the group cancelled one
+# of the two runs. The other passed, but the cancelled run still showed as a
+# red X on the PR. The check takes seconds, so every event simply gets its
+# own run; for required checks GitHub uses the newest run per commit.
 
 name: Lint PR title
 
@@ -26,10 +33,6 @@ on:
     types: [opened, edited, reopened, synchronize]
 
 permissions: {}
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
 
 jobs:
   lint-pr-title:
