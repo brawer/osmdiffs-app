@@ -5,7 +5,8 @@
 // opens the store page the edit rests on; until someone has done so for
 // this edit, it carries the accent colour, and after that Edit does,
 // since a mapper should check a claim before editing. Edit opens the
-// place in the editor picked last (iD unless JOSM was picked); its menu
+// place in the editor picked last (iD unless JOSM was picked, which also
+// gets the suggested tags to review, osmdiffs-app#105); its menu
 // picks the other editor, which opens it and becomes the default, or
 // copies the tags after the edit. Nothing here edits OpenStreetMap; a
 // mapper does that in the editor.
@@ -21,11 +22,11 @@
 import { useEffect, useRef, useState } from 'react';
 import type { EditRecord } from '../../lib/data/editsTiles.ts';
 import type { OsmElementState } from '../conflation/useOsmElement.ts';
-import { idUrl, josmUrl } from './editorLinks.ts';
+import { idUrl, josmRequests } from './editorLinks.ts';
 import { tagRows, tagsAfter, tagsAsText } from './tagDiff.ts';
 import { isVerified, markVerified, preferredEditor, setPreferredEditor, verifyPages, type Editor } from './verify.ts';
 
-type Status = '' | 'copied' | 'josm-failed' | 'copy-failed';
+type Status = '' | 'copied' | 'josm-failed' | 'josm-skipped' | 'copy-failed';
 
 type Menu = '' | 'verify' | 'edit';
 
@@ -33,6 +34,7 @@ const EDITOR_NAMES: Record<Editor, string> = { id: 'iD', josm: 'JOSM' };
 
 export default function EditActions({ record, osm }: { record: EditRecord; osm: OsmElementState }) {
   const [status, setStatus] = useState<Status>('');
+  const [skipped, setSkipped] = useState<string[]>([]);
   const [editor, setEditor] = useState<Editor>(preferredEditor);
   const [verified, setVerified] = useState(() => isVerified(record.id));
   const [menu, setMenu] = useState<Menu>('');
@@ -65,17 +67,24 @@ export default function EditActions({ record, osm }: { record: EditRecord; osm: 
       () => setStatus('copy-failed'),
     );
   };
-  const josm = () => {
+  const josm = async () => {
     // JOSM answers without CORS headers, so the answer can't be read;
-    // a refused connection means it isn't running.
-    fetch(josmUrl(record), { mode: 'no-cors' }).then(
-      () => setStatus(''),
-      () => setStatus('josm-failed'),
-    );
+    // a refused connection means it isn't running. Each request needs
+    // the one before to have been handled, which JOSM does before it
+    // answers.
+    const { urls, skipped } = josmRequests(record, tagRows(record.changes, live));
+    try {
+      for (const url of urls) await fetch(url, { mode: 'no-cors' });
+    } catch {
+      setStatus('josm-failed');
+      return;
+    }
+    setSkipped(skipped);
+    setStatus(skipped.length > 0 ? 'josm-skipped' : '');
   };
   const open = (e: Editor) => {
     if (e === 'id') window.open(idUrl(record), '_blank', 'noopener');
-    else josm();
+    else void josm();
   };
   const pick = (e: Editor) => {
     setEditor(e);
@@ -168,7 +177,7 @@ export default function EditActions({ record, osm }: { record: EditRecord; osm: 
           <button
             type="button"
             className={`edit-actions__button edit-actions__main ${editLeads ? 'edit-actions__button--lead' : ''}`}
-            onClick={josm}
+            onClick={() => void josm()}
           >
             Edit <small>JOSM</small>
           </button>
@@ -220,6 +229,11 @@ export default function EditActions({ record, osm }: { record: EditRecord; osm: 
       {status === 'josm-failed' && (
         <p className="edit-actions__note" role="status">
           JOSM didn’t answer. Is it running, with remote control on?
+        </p>
+      )}
+      {status === 'josm-skipped' && (
+        <p className="edit-actions__note" role="status">
+          JOSM can’t take {skipped.join(', ')} from a link. Copy tags has {skipped.length > 1 ? 'them' : 'it'}.
         </p>
       )}
       {status === 'copy-failed' && (
