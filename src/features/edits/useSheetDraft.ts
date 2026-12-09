@@ -8,6 +8,7 @@
 
 import { useCallback, useState } from 'react';
 import type { Decisions, LineDecision } from './plan.ts';
+import type { SheetRow } from './sheetRows.ts';
 
 export interface SheetDraft {
   decisions: Decisions;
@@ -16,12 +17,17 @@ export interface SheetDraft {
   setOpen: (key: string | undefined) => void;
   // Sets one line's decision; undefined takes it back to the default.
   decide: (key: string, decision: LineDecision | undefined) => void;
+  // The sheet's lines, as the panel last drew them, for the footer;
+  // undefined before the panel has drawn a sheet.
+  rows: readonly SheetRow[] | undefined;
+  setRows: (rows: readonly SheetRow[] | undefined) => void;
 }
 
 interface State {
   place: string;
   decisions: Decisions;
   open: string | undefined;
+  rows?: readonly SheetRow[] | undefined;
 }
 
 const NONE: Decisions = {};
@@ -29,7 +35,7 @@ const NONE: Decisions = {};
 export function useSheetDraft(place: string): SheetDraft {
   const [state, setState] = useState<State>({ place, decisions: NONE, open: undefined });
   // Another place drops the last one's draft.
-  const current = state.place === place ? state : { place, decisions: NONE, open: undefined };
+  const current: State = state.place === place ? state : { place, decisions: NONE, open: undefined };
   const setOpen = useCallback(
     (key: string | undefined) =>
       setState((s) => (s.place === place ? { ...s, open: key } : { place, decisions: NONE, open: key })),
@@ -41,9 +47,14 @@ export function useSheetDraft(place: string): SheetDraft {
         const decisions: Record<string, LineDecision> = s.place === place ? { ...s.decisions } : {};
         if (decision) decisions[key] = decision;
         else delete decisions[key];
-        return { place, decisions, open: s.place === place ? s.open : undefined };
+        return s.place === place ? { ...s, decisions } : { place, decisions, open: undefined };
       }),
     [place],
   );
-  return { decisions: current.decisions, open: current.open, setOpen, decide };
+  const setRows = useCallback(
+    (rows: readonly SheetRow[] | undefined) =>
+      setState((s) => (s.place === place ? { ...s, rows } : { place, decisions: NONE, open: undefined, rows })),
+    [place],
+  );
+  return { decisions: current.decisions, open: current.open, setOpen, decide, rows: current.rows, setRows };
 }

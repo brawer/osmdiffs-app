@@ -2287,6 +2287,16 @@ a.edit-actions__item {
   color: var(--ink-faint);
 }
 
+.edit-actions__item small.edit-actions__sub {
+  display: block;
+  font-size: 0.76rem;
+}
+
+.edit-actions__item:disabled {
+  color: var(--ink-faint);
+  cursor: default;
+}
+
 .edit-actions__item--opened::after {
   content: '✓';
   color: var(--add);

@@ -22,6 +22,8 @@ import { rememberContextFid, useContextDetail } from './features/edits/useContex
 import { outlineTarget, useOsmShape } from './features/edits/useOsmShape.ts';
 import { rememberEdit, useEditDetail } from './features/edits/useEditDetail.ts';
 import { useSheetDraft } from './features/edits/useSheetDraft.ts';
+import { contextAsEdit } from './features/edits/editorLinks.ts';
+import { planOf } from './features/edits/plan.ts';
 import { useLegacySelection, type LegacySelectionState } from './features/edits/useLegacySelection.ts';
 import AboutPage from './features/about/AboutPage.tsx';
 import DataAge from './features/sources/DataAge.tsx';
@@ -308,6 +310,15 @@ export default function App() {
   const editOsm = useOsmObject(editRecord?.osm ?? contextRecord?.osm);
   // What the mapper decides on the selected place's tag sheet.
   const draft = useSheetDraft(selectionKey);
+  const plan = useMemo(() => (draft.rows ? planOf(draft.rows, draft.decisions) : undefined), [draft.rows, draft.decisions]);
+  // The footer opens an edit, or a matched place with no edit, in an
+  // editor, with the changes chosen on its tag sheet.
+  const footerRecord =
+    selection?.kind === 'edit'
+      ? editRecord
+      : selection && selection.kind !== 'osm' && contextRecord
+        ? contextAsEdit(contextRecord)
+        : undefined;
   // The element the selected item is about, or the place it lies inside,
   // outlined with its live shape (osmdiffs-app#60).
   const outlined = outlineTarget(editRecord ?? contextRecord);
@@ -569,8 +580,8 @@ export default function App() {
         collapsed={collapsed}
         onToggleCollapsed={() => setCollapsed((c) => !c)}
         footer={
-          selection?.kind === 'edit' && editRecord ? (
-            <EditActions record={editRecord} osm={editOsm} disabled={draft.open !== undefined} />
+          footerRecord ? (
+            <EditActions key={footerRecord.id} record={footerRecord} osm={editOsm} plan={plan} disabled={draft.open !== undefined} />
           ) : undefined
         }
         openHeight={!selection && (view.kind === 'about' || view.kind === 'sources') ? 'full' : 'half'}

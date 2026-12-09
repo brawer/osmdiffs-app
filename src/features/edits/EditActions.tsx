@@ -6,9 +6,11 @@
 // this edit, it carries the accent colour, and after that Edit does,
 // since a mapper should check a claim before editing. Edit opens the
 // place in the editor picked last (iD unless JOSM was picked, which also
-// gets the suggested tags to review, osmdiffs-app#105); its menu
-// picks the other editor, which opens it and becomes the default, or
-// copies the tags after the edit. Nothing here edits OpenStreetMap; a
+// gets the changes to review, osmdiffs-app#105); its menu picks the
+// other editor, which opens it and becomes the default, or copies the
+// changes. The changes are the ones the mapper chose on the tag sheet
+// (planOf in plan.ts, osmdiffs-app#110), so that the sheet, JOSM and
+// the clipboard can't disagree. Nothing here edits OpenStreetMap; a
 // mapper does that in the editor.
 //
 // When more than one page can help verify an edit (the store pages of
@@ -22,7 +24,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { EditRecord } from '../../lib/data/editsTiles.ts';
 import type { OsmElementState } from '../conflation/useOsmElement.ts';
-import { idUrl, josmRequests } from './editorLinks.ts';
+import { changesAsText, idUrl, josmRequests } from './editorLinks.ts';
+import type { PlannedChange } from './plan.ts';
 import { tagRows, tagsAfter, tagsAsText } from './tagDiff.ts';
 import { isVerified, markVerified, preferredEditor, setPreferredEditor, verifyPages, type Editor } from './verify.ts';
 
@@ -32,13 +35,22 @@ type Menu = '' | 'verify' | 'edit';
 
 const EDITOR_NAMES: Record<Editor, string> = { id: 'iD', josm: 'JOSM' };
 
+const NO_CHANGES: readonly PlannedChange[] = [];
+
+function changes(n: number): string {
+  return n === 1 ? '1 change' : `${n} changes`;
+}
+
 export default function EditActions({
   record,
   osm,
+  plan = NO_CHANGES,
   disabled = false,
 }: {
   record: EditRecord;
   osm: OsmElementState;
+  // The changes chosen on the tag sheet, for a modify.
+  plan?: readonly PlannedChange[] | undefined;
   // While a line of the tag sheet is open, the footer waits for Done or
   // Cancel.
   disabled?: boolean;
@@ -51,7 +63,7 @@ export default function EditActions({
   const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set());
   const rootRef = useRef<HTMLDivElement>(null);
   const menuOpen = menu !== '';
-  const live = record.action === 'create' || osm.status !== 'found' ? undefined : osm.tags;
+  const create = record.action === 'create';
   const pages = verifyPages(record, osm.status === 'found' ? osm.tags : undefined);
   const page = pages[0]?.url;
 
@@ -70,8 +82,9 @@ export default function EditActions({
     };
   }, [menuOpen]);
 
+  // For a new place, all of its tags; otherwise the chosen changes.
   const copy = () => {
-    const text = tagsAsText(tagsAfter(tagRows(record.changes, live), live));
+    const text = create ? tagsAsText(tagsAfter(tagRows(record.changes, undefined), undefined)) : changesAsText(plan);
     navigator.clipboard.writeText(text).then(
       () => setStatus('copied'),
       () => setStatus('copy-failed'),
@@ -82,7 +95,7 @@ export default function EditActions({
     // a refused connection means it isn't running. Each request needs
     // the one before to have been handled, which JOSM does before it
     // answers.
-    const { urls, skipped } = josmRequests(record, tagRows(record.changes, live));
+    const { urls, skipped } = josmRequests(record, plan);
     try {
       for (const url of urls) await fetch(url, { mode: 'no-cors' });
     } catch {
@@ -213,7 +226,20 @@ export default function EditActions({
                 className="edit-actions__item"
                 onClick={() => pick(e)}
               >
-                Edit in {EDITOR_NAMES[e]}
+                <span>
+                  Edit in {EDITOR_NAMES[e]}
+                  {!create && plan.length > 0 && (
+                    <small className="edit-actions__sub">
+                      {e === 'josm'
+                        ? plan.length === 1
+                          ? 'With this change'
+                          : `With these ${changes(plan.length)}`
+                        : plan.length === 1
+                          ? 'Opens the element; type the change'
+                          : `Opens the element; type the ${changes(plan.length)}`}
+                    </small>
+                  )}
+                </span>
               </button>
             ))}
             <hr />
@@ -221,19 +247,25 @@ export default function EditActions({
               type="button"
               role="menuitem"
               className="edit-actions__item"
+              disabled={!create && plan.length === 0}
               onClick={() => {
                 setMenu('');
                 copy();
               }}
             >
-              Copy tags
+              <span>
+                {create ? 'Copy tags' : 'Copy changes'}
+                {!create && (
+                  <small className="edit-actions__sub">{plan.length === 0 ? 'Nothing to copy' : plan.length === 1 ? '1 change, as a key=value line' : `${changes(plan.length)}, as key=value lines`}</small>
+                )}
+              </span>
             </button>
           </div>
         )}
       </div>
       {status === 'copied' && (
         <p className="edit-actions__note" role="status">
-          Copied the tags after the edit.
+          {create ? 'Copied the tags of the new place.' : `Copied ${changes(plan.length)}.`}
         </p>
       )}
       {status === 'josm-failed' && (
@@ -243,7 +275,7 @@ export default function EditActions({
       )}
       {status === 'josm-skipped' && (
         <p className="edit-actions__note" role="status">
-          JOSM can’t take {skipped.join(', ')} from a link. Copy tags has {skipped.length > 1 ? 'them' : 'it'}.
+          JOSM can’t take {skipped.join(', ')} from a link. Copy changes has {skipped.length > 1 ? 'them' : 'it'}.
         </p>
       )}
       {status === 'copy-failed' && (
