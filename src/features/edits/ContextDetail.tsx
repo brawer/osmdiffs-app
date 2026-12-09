@@ -14,6 +14,7 @@
 // source's name in the table's head links to the place there, with the
 // element's version or the distance under it.
 
+import { useEffect } from 'react';
 import BreakableKey from '../../components/BreakableKey.tsx';
 import Link from '../../components/Link.tsx';
 import { toSpider } from '../../components/linkTo.ts';
@@ -111,6 +112,18 @@ export default function ContextDetail({ detail, osm, keyIndex, correction, draft
     [...Object.values(atpTags), ...Object.values(side?.tags ?? {})].flatMap(qidsIn),
     keyIndex,
   );
+
+  // A matched place's tags side by side, which the mapper can edit; the
+  // footer plans from the same lines.
+  const rowsOfSheet =
+    record?.kind === 'matched' && record.osm && side?.tags && Object.keys(atpTags).length > 0
+      ? sheetRows([], side.tags, atpTags)
+      : undefined;
+  const setRows = draft?.setRows;
+  const signature = JSON.stringify(rowsOfSheet ?? null);
+  useEffect(() => {
+    setRows?.(JSON.parse(signature) ?? undefined);
+  }, [setRows, signature]);
 
   if (!record) {
     return (
@@ -220,9 +233,9 @@ export default function ContextDetail({ detail, osm, keyIndex, correction, draft
           </h3>
         )}
         {side?.note && <p className="edit__status">{side.note}</p>}
-        {Object.keys(atpTags).length > 0 && heads && side?.tags ? (
+        {rowsOfSheet && heads ? (
           <EditSheet
-            rows={sheetRows([], side.tags, atpTags)}
+            rows={rowsOfSheet}
             decisions={draft?.decisions ?? NO_DECISIONS}
             open={draft?.open}
             onOpen={draft?.setOpen}

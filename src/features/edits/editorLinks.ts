@@ -3,8 +3,8 @@
 
 // Where the edit panel's footer opens an edit in an editor.
 
-import type { EditRecord } from '../../lib/data/editsTiles.ts';
-import type { TagRow } from './tagDiff.ts';
+import type { ContextRecord, EditRecord } from '../../lib/data/editsTiles.ts';
+import type { PlannedChange } from './plan.ts';
 
 const JOSM = 'http://127.0.0.1:8111';
 
@@ -38,34 +38,58 @@ function query(params: [string, string][]): string {
   return params.map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
 }
 
-// The `addtags` value for an edit's open suggestions: what to add or
-// change, and for a removal, the key with an empty value, which JOSM
-// removes once the mapper ticks it. Reviews suggest nothing, and done or
-// conflicting tags are left as they are, as in tagsAfter. JOSM splits
-// tags at "|", so a key or value with one can't be passed.
-export function josmAddTags(rows: readonly TagRow[]): { addtags: string; skipped: string[] } {
+// The `addtags` value for the changes the mapper chose on the tag sheet
+// (planOf in plan.ts): what to add or change, and for a removal, the
+// key with an empty value, which JOSM removes once the mapper ticks it.
+// JOSM splits tags at "|", so a key or value with one can't be passed.
+export function josmAddTags(plan: readonly PlannedChange[]): { addtags: string; skipped: string[] } {
   const tags: string[] = [];
   const skipped: string[] = [];
-  for (const row of rows) {
-    if (row.state !== 'add' && row.state !== 'change' && row.state !== 'remove') continue;
-    if (row.proposed === undefined) continue;
-    const value = row.proposed ?? '';
+  for (const change of plan) {
+    const value = change.to ?? '';
     // JOSM trims values, and treats an empty one as a removal.
-    if (/[|=]/.test(row.key) || value.includes('|') || (row.proposed !== null && value.trim() !== value)) {
-      skipped.push(row.key);
+    if (/[|=]/.test(change.key) || value.includes('|') || (change.to !== null && value.trim() !== value)) {
+      skipped.push(change.key);
       continue;
     }
-    tags.push(`${row.key}=${value}`);
+    tags.push(`${change.key}=${value}`);
   }
   return { addtags: tags.join('|'), skipped };
 }
 
-// For a modify, load the element with the suggested tags, which JOSM
+// The changes as "key=value" lines, as JOSM and iD's text view take
+// them; a removal as "key=", which both read as removing the tag.
+export function changesAsText(plan: readonly PlannedChange[]): string {
+  return plan.map((c) => `${c.key}=${c.to ?? ''}`).join('\n');
+}
+
+// A matched place that led to no edit, as an edit with no changes, so
+// that the footer can open it in an editor too (osmdiffs-app#110).
+// Undefined for a place that OpenStreetMap lacks.
+export function contextAsEdit(record: ContextRecord): EditRecord | undefined {
+  if (record.kind !== 'matched' || !record.osm) return undefined;
+  const edit: EditRecord = {
+    id: `context/${record.osm.type}/${record.osm.id}`,
+    action: 'modify',
+    topics: [],
+    class: record.class,
+    importance: 0,
+    position: record.position,
+    osm: record.osm,
+    changes: [],
+    warnings: [],
+    sources: record.spider ? [{ spider: record.spider }] : [],
+  };
+  if (record.icon) edit.icon = record.icon;
+  return edit;
+}
+
+// For a modify, load the element with the chosen changes, which JOSM
 // shows in a dialog for the mapper to review before it applies any;
 // then set the changeset tags, which only load_and_zoom and zoom take,
 // and which need the data layer the first request makes. For a new
 // place, load the area around it; its tags are for the mapper to add.
-export function josmRequests(record: EditRecord, rows: readonly TagRow[]): JosmRequests {
+export function josmRequests(record: EditRecord, plan: readonly PlannedChange[]): JosmRequests {
   const [lng, lat] = record.position as [number, number];
   const d = 0.0005;
   const bbox: [string, string][] = [
@@ -83,7 +107,7 @@ export function josmRequests(record: EditRecord, rows: readonly TagRow[]): JosmR
     return { urls: [`${JOSM}/load_and_zoom?${query([...bbox, ...changeset])}`], skipped: [] };
   }
   const object = `${record.osm.type[0]}${record.osm.id}`;
-  const { addtags, skipped } = josmAddTags(rows);
+  const { addtags, skipped } = josmAddTags(plan);
   const load: [string, string][] = [
     ['new_layer', 'false'],
     ['objects', object],

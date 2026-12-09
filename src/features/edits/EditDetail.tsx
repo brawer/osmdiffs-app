@@ -10,7 +10,7 @@
 // for a new place its tags; and where the edit comes from. The footer with the editor links is rendered by the side
 // panel, pinned to its bottom (EditActions).
 
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, useEffect, type ReactNode } from 'react';
 import Link from '../../components/Link.tsx';
 import { toSpider } from '../../components/linkTo.ts';
 import type { KeyIndex } from '../../lib/data/editsByKey.ts';
@@ -25,6 +25,7 @@ import KeyEditsLink from './KeyEditsLink.tsx';
 import BreakableKey from '../../components/BreakableKey.tsx';
 import EditSheet from './EditSheet.tsx';
 import type { SheetDraft } from './useSheetDraft.ts';
+import { applyPlan, planOf, type Decisions } from './plan.ts';
 import { atpFromChanges, osmFromChanges, sheetRows } from './sheetRows.ts';
 import { OsmVersion, type SourceHead } from './SourceLabel.tsx';
 import { atpMapUrl, osmLink, osmUrl, spiderNames } from './sourceLinks.ts';
@@ -37,7 +38,7 @@ import { editStatus } from './status.ts';
 import { useWikidataLabels } from './useWikidataLabels.ts';
 import { plain, warningText } from './words.ts';
 
-const NO_DECISIONS = {};
+const NO_DECISIONS: Decisions = {};
 
 // The live tags, if the element has been fetched.
 function liveTags(osm: OsmElementState): Record<string, string> | undefined {
@@ -243,6 +244,18 @@ export default function EditDetail({ detail, osm, keyIndex, conflated, draft }: 
       ]
     : [];
   const labelOf = useWikidataLabels(qids, keyIndex);
+  const source = record && record.action !== 'create' ? samePlaceSource(record) : undefined;
+  const rowsOfSheet =
+    record && record.action !== 'create' && record.osm
+      ? sheetRows(rows, live ?? osmFromChanges(record.changes), source ? (atpTags ?? atpFromChanges(record.changes)) : undefined)
+      : undefined;
+  const decisions = draft?.decisions ?? NO_DECISIONS;
+  // The footer plans from the same lines.
+  const setRows = draft?.setRows;
+  const signature = JSON.stringify(rowsOfSheet ?? null);
+  useEffect(() => {
+    setRows?.(JSON.parse(signature) ?? undefined);
+  }, [setRows, signature]);
 
   if (!record) {
     return (
@@ -257,12 +270,7 @@ export default function EditDetail({ detail, osm, keyIndex, conflated, draft }: 
   }
 
   const create = record.action === 'create';
-  const after = tagsAfter(rows, create ? undefined : live);
-  const source = create ? undefined : samePlaceSource(record);
-  const rowsOfSheet =
-    !create && record.osm
-      ? sheetRows(rows, live ?? osmFromChanges(record.changes), source ? (atpTags ?? atpFromChanges(record.changes)) : undefined)
-      : [];
+  const after = create || !record.osm ? tagsAfter(rows, undefined) : applyPlan(live ?? osmFromChanges(record.changes), planOf(rowsOfSheet ?? [], decisions));
   const warned = new Set(record.warnings.flatMap((code) => warningText(code, undefined).key ?? []));
   return (
     <article className="edit">
@@ -287,8 +295,8 @@ export default function EditDetail({ detail, osm, keyIndex, conflated, draft }: 
       {!create && record.osm && osm.status !== 'deleted' && (
         <section className="edit__section">
           <EditSheet
-            rows={rowsOfSheet}
-            decisions={draft?.decisions ?? NO_DECISIONS}
+            rows={rowsOfSheet ?? []}
+            decisions={decisions}
             open={draft?.open}
             onOpen={draft?.setOpen}
             onDecide={draft?.decide}
