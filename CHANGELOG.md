@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.14.0](https://github.com/brawer/osmdiffs-app/compare/v1.13.0...v1.14.0) (2026-12-09)
+
+
+### 🆕 Features
+
+* draw the tag sheet's lines as same, different and edited ([#113](https://github.com/brawer/osmdiffs-app/issues/113)) ([4742e30](https://github.com/brawer/osmdiffs-app/commit/4742e30c64debc2300986075e133e18554fcb52a))
+* edit a line of the tag sheet in a focus card ([#114](https://github.com/brawer/osmdiffs-app/issues/114)) ([fb85c91](https://github.com/brawer/osmdiffs-app/commit/fb85c91f4efa87731c03ffcb5cbfdac1ed4e4d0e))
+* open and copy only the changes chosen on the tag sheet ([#115](https://github.com/brawer/osmdiffs-app/issues/115)) ([4d0da42](https://github.com/brawer/osmdiffs-app/commit/4d0da42b87f606871528605a037f6a1750439f9a))
+* plan a place's tag changes from the sheet's lines and decisions ([#111](https://github.com/brawer/osmdiffs-app/issues/111)) ([8fe0e3d](https://github.com/brawer/osmdiffs-app/commit/8fe0e3d6243ae37f476c99aae02cc487a8a6439d))
+
 ## [1.13.0](https://github.com/brawer/osmdiffs-app/compare/v1.12.0...v1.13.0) (2026-12-09)
 
 
