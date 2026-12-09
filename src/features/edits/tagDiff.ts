@@ -37,6 +37,9 @@ export interface TagRow {
   // For a review: AllThePlaces' value.
   atp?: string;
   reason: string;
+  // False when the pipeline doesn't pre-approve the change
+  // (brawer/osmdiffs#1175); see plan.ts.
+  approved?: false;
 }
 
 // The live tags, when the element was fetched from the OpenStreetMap API.
@@ -45,15 +48,19 @@ export function tagRows(changes: readonly TagChange[], live: Record<string, stri
     const { key, reason } = change;
     const then = change.old;
     const now = live ? (live[key] ?? null) : then;
-    if (reason === 'needs_review') {
-      const row: TagRow = { key, state: 'review', osm: now, reason };
-      if (change.atp !== undefined) row.atp = change.atp;
-      return row;
-    }
-    if (live && now === change.new) return { key, state: 'done', osm: now, reason };
-    const base: TagState = then === null ? 'add' : change.new === null ? 'remove' : 'change';
-    if (live && now !== then) return { key, state: 'conflict', osm: now, then, proposed: change.new, reason };
-    return { key, state: base, osm: now, proposed: change.new, reason };
+    const row = ((): TagRow => {
+      if (reason === 'needs_review') {
+        const row: TagRow = { key, state: 'review', osm: now, reason };
+        if (change.atp !== undefined) row.atp = change.atp;
+        return row;
+      }
+      if (live && now === change.new) return { key, state: 'done', osm: now, proposed: change.new, reason };
+      const base: TagState = then === null ? 'add' : change.new === null ? 'remove' : 'change';
+      if (live && now !== then) return { key, state: 'conflict', osm: now, then, proposed: change.new, reason };
+      return { key, state: base, osm: now, proposed: change.new, reason };
+    })();
+    if (change.approved === false) row.approved = false;
+    return row;
   });
 }
 

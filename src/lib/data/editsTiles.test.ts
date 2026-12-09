@@ -3,7 +3,7 @@
 
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { CLASS_KEYS, classKey, decodeTile, EDITS_LAYER, findByOsm, findEdit, iconOf, parseEdit } from './editsTiles.ts';
+import { CLASS_KEYS, classKey, decodeTile, EDITS_LAYER, findByOsm, findEdit, iconOf, parseChanges, parseEdit } from './editsTiles.ts';
 
 // One edit of every icon in the z2 tiles of the 2026-11-23 planet's
 // edits.pmtiles, with its overview properties, drawn into one z0 tile.
@@ -152,5 +152,18 @@ describe('parseEdit and findEdit', () => {
     expect(place?.record).toMatchObject({ fid: 9, spider: 'valora', position: [8.53, 47.36] });
     expect(findByOsm(features, { type: 'way', id: 5 })).toBeUndefined();
     expect(findByOsm(features, { type: 'way', id: 12417377393 })).toBeUndefined();
+  });
+});
+
+describe('parseChanges', () => {
+  it('reads whether the pipeline pre-approves a change, when the file says so', () => {
+    const changes = parseChanges(
+      JSON.stringify([
+        { key: 'phone', old: null, new: '+41 44 000 00 00', reason: 'missing_in_osm', approved: true },
+        { key: 'email', old: 'a@a.ch', new: 'b@a.ch', reason: 'differs', approved: false },
+        { key: 'fax', old: '1', new: null, reason: 'differs' },
+      ]),
+    );
+    expect(changes.map((c) => c.approved)).toEqual([true, false, undefined]);
   });
 });
