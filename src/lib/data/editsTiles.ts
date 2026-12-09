@@ -107,6 +107,10 @@ export interface TagChange {
   new: string | null;
   reason: string;
   atp?: string;
+  // Whether the pipeline pre-approves the change, so that it starts as
+  // edited in the tag sheet (brawer/osmdiffs#1175). Missing in older
+  // files, where every change counts as approved.
+  approved?: boolean;
 }
 
 // One entry of an edit's `sources`: the AllThePlaces feature it rests on.
@@ -187,6 +191,7 @@ export function parseChanges(value: unknown): TagChange[] {
       reason: typeof c.reason === 'string' ? c.reason : '',
     };
     if (typeof c.atp === 'string') change.atp = c.atp;
+    if (typeof c.approved === 'boolean') change.approved = c.approved;
     return [change];
   });
 }
