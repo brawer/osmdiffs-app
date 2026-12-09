@@ -131,3 +131,18 @@ export function applyPlan(tags: Readonly<Record<string, string>>, plan: readonly
   }
   return after;
 }
+
+// The value the field starts with: for a different line, the source's,
+// so that Done takes it; otherwise the line's value as it stands. Empty
+// for no tag.
+export function initialText(row: SheetRow, decision: LineDecision | undefined, state: LineState): string {
+  const value = state === 'different' ? (sourceValue(row) ?? null) : valueAfter(row, decision);
+  return value ?? '';
+}
+
+// What the field says, as a tag value: null for no tag. Values in
+// OpenStreetMap have no line breaks, nor spaces at either end.
+export function fieldValue(text: string): string | null {
+  const value = text.replace(/\s*[\r\n]+\s*/g, ' ').trim();
+  return value === '' ? null : value;
+}

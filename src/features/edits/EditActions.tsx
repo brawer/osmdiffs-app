@@ -32,7 +32,17 @@ type Menu = '' | 'verify' | 'edit';
 
 const EDITOR_NAMES: Record<Editor, string> = { id: 'iD', josm: 'JOSM' };
 
-export default function EditActions({ record, osm }: { record: EditRecord; osm: OsmElementState }) {
+export default function EditActions({
+  record,
+  osm,
+  disabled = false,
+}: {
+  record: EditRecord;
+  osm: OsmElementState;
+  // While a line of the tag sheet is open, the footer waits for Done or
+  // Cancel.
+  disabled?: boolean;
+}) {
   const [status, setStatus] = useState<Status>('');
   const [skipped, setSkipped] = useState<string[]>([]);
   const [editor, setEditor] = useState<Editor>(preferredEditor);
@@ -102,7 +112,7 @@ export default function EditActions({ record, osm }: { record: EditRecord; osm: 
   // Without a store page, there's nothing to verify, and Edit leads.
   const editLeads = verified || !page;
   return (
-    <div className="edit-actions" ref={rootRef}>
+    <div className={`edit-actions ${disabled ? 'edit-actions--disabled' : ''}`} ref={rootRef} inert={disabled || undefined}>
       <span className="edit-actions__spacer" aria-hidden="true" />
       {page && (
         <div className="edit-actions__split">
