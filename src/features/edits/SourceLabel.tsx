@@ -13,9 +13,20 @@ export type Mark = { class: ClassKey; icon?: string | undefined };
 
 // A source's name after its legend mark: a filled dot for
 // OpenStreetMap, a ring for AllThePlaces, as their markers on the map.
-// With `href`, the name links to the place there.
-export function SourceLabel({ mark, atp, href }: { mark: Mark; atp: boolean; href?: string | undefined }) {
-  const name = atp ? 'AllThePlaces' : 'OpenStreetMap';
+// With `href`, the name links to the place there. `name` replaces the
+// source's, such as the names of the spiders that found a place.
+export function SourceLabel({
+  mark,
+  atp,
+  href,
+  name: given,
+}: {
+  mark: Mark;
+  atp: boolean;
+  href?: string | undefined;
+  name?: string | undefined;
+}) {
+  const name = given ?? (atp ? 'AllThePlaces' : 'OpenStreetMap');
   return (
     <span className="source-label">
       <IconDisc record={mark} atp={atp} small />
@@ -34,6 +45,8 @@ export function SourceLabel({ mark, atp, href }: { mark: Mark; atp: boolean; hre
 // a short line under it.
 export interface SourceHead {
   href: string;
+  // What to call the source, if not by its own name.
+  name?: string | undefined;
   title?: string | undefined;
   note?: ReactNode;
 }
@@ -42,7 +55,7 @@ export function SourceHeadCell({ mark, atp, head }: { mark: Mark; atp: boolean; 
   return (
     <>
       <span title={head?.title}>
-        <SourceLabel mark={mark} atp={atp} href={head?.href} />
+        <SourceLabel mark={mark} atp={atp} href={head?.href} name={head?.name} />
       </span>
       {head?.note && <span className="detail__source-note">{head.note}</span>}
     </>

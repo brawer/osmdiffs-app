@@ -575,7 +575,6 @@ export default function App() {
               key={selection.id}
               detail={editDetail}
               osm={editOsm}
-              wide={wide}
               keyIndex={loadedIndex}
               conflated={conflatedTiles}
             />

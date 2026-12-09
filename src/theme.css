@@ -64,6 +64,15 @@
   --done: #6a6454;
   --tint: 12%;
 
+  /* The tag sheet (osmdiffs-app#110): an edited line is a card in a
+     darker paper than the panel, lifted by a soft shadow, as content
+     cards on brawer.ch; the open line, a stronger one. A ≠ is white on
+     this grey. */
+  --card: var(--paper-dim);
+  --card-shadow: 0 1px 2px rgba(36, 32, 25, 0.06), 0 4px 14px rgba(36, 32, 25, 0.09);
+  --card-shadow-open: 0 3px 6px rgba(36, 32, 25, 0.11), 0 16px 36px rgba(36, 32, 25, 0.21);
+  --mark-different: #8a8374;
+
   /* The basemap is only background, painted in faint paper tones so that
      the data on top of it is the one saturated thing on screen. */
   --map-land: #f4f2ec;
@@ -116,6 +125,10 @@
     --review: #b5a8ef;
     --done: #a0947d;
     --tint: 18%;
+
+    --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.18), 0 4px 14px rgba(0, 0, 0, 0.26);
+    --card-shadow-open: 0 3px 6px rgba(0, 0, 0, 0.34), 0 16px 36px rgba(0, 0, 0, 0.6);
+    --mark-different: #968a74;
 
     --map-land: #221d18;
     --map-water: #1a2226;
