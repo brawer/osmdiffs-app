@@ -6,7 +6,8 @@
 // this edit, it carries the accent colour, and after that Edit does,
 // since a mapper should check a claim before editing. The accent is the
 // colour of the kind of place (classToken), as in the rest of the panel,
-// such as the tag sheet's open line (--line-accent). Edit opens the
+// such as the tag sheet's open line (--line-accent), with dark text on
+// it where white would be too faint (--line-accent-ink). Edit opens the
 // place in the editor picked last (iD unless JOSM was picked, which also
 // gets the changes to review, osmdiffs-app#105); its menu picks the
 // other editor, which opens it and becomes the default, or copies the
@@ -26,7 +27,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { EditRecord } from '../../lib/data/editsTiles.ts';
 import type { OsmElementState } from '../conflation/useOsmElement.ts';
-import { classToken } from './classes.ts';
+import { classAccent } from './classes.ts';
 import { changesAsText, idUrl, josmRequests } from './editorLinks.ts';
 import type { PlannedChange } from './plan.ts';
 import { tagRows, tagsAfter, tagsAsText } from './tagDiff.ts';
@@ -132,7 +133,7 @@ export default function EditActions({
   return (
     <div
       className={`edit-actions ${disabled ? 'edit-actions--disabled' : ''}`}
-      style={{ '--line-accent': classToken(record.class) } as CSSProperties}
+      style={classAccent(record.class) as CSSProperties}
       ref={rootRef}
       inert={disabled || undefined}
     >

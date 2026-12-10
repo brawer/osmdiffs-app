@@ -22,3 +22,15 @@ export const CLASS_LABELS: Record<ClassKey, string> = {
 export function classToken(key: ClassKey): string {
   return `var(--class-${key})`;
 }
+
+// The text colour on a fill of classToken(key): --edit-paper, or dark ink
+// where that has too little contrast (see theme.css).
+export function classInkToken(key: ClassKey): string {
+  return `var(--class-${key}-ink, var(--edit-paper))`;
+}
+
+// The panel's accent for a kind of place, and the text on it, as custom
+// properties for a style attribute.
+export function classAccent(key: ClassKey): Record<'--line-accent' | '--line-accent-ink', string> {
+  return { '--line-accent': classToken(key), '--line-accent-ink': classInkToken(key) };
+}

@@ -2099,7 +2099,7 @@ button.legend-card__row:hover {
 .sheet__button--done {
   border-color: transparent;
   background: var(--line-accent);
-  color: var(--edit-paper);
+  color: var(--line-accent-ink, var(--edit-paper));
 }
 
 .sheet__button:focus-visible,
@@ -2297,7 +2297,7 @@ button.legend-card__row:hover {
 .edit-actions__button--lead {
   border-color: transparent;
   background: var(--line-accent, var(--accent));
-  color: var(--edit-paper);
+  color: var(--line-accent-ink, var(--edit-paper));
 }
 
 .edit-actions__button--lead:hover {
