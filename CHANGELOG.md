@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.15.0](https://github.com/brawer/osmdiffs-app/compare/v1.14.0...v1.15.0) (2026-12-10)
+
+
+### 🆕 Features
+
+* close the open tag line with Back on phones ([#119](https://github.com/brawer/osmdiffs-app/issues/119)) ([e574fa4](https://github.com/brawer/osmdiffs-app/commit/e574fa45fbddb6c1cecb3744feacde86d5db9aee))
+* colour Verify and Edit by the kind of place ([#120](https://github.com/brawer/osmdiffs-app/issues/120)) ([d63b45e](https://github.com/brawer/osmdiffs-app/commit/d63b45eaaeb956db17052fdb55182527565663ad))
+* pick a source's value with a ↓ button under its card ([#117](https://github.com/brawer/osmdiffs-app/issues/117)) ([707cb4a](https://github.com/brawer/osmdiffs-app/commit/707cb4aadd90587a1b6c7fe98da703f149e44da9))
+
 ## [1.14.0](https://github.com/brawer/osmdiffs-app/compare/v1.13.0...v1.14.0) (2026-12-09)
 
 
