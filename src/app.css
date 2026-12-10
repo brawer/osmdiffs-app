@@ -1872,8 +1872,12 @@ button.legend-card__row:hover {
   box-shadow: var(--card-shadow-open);
 }
 
+/* The open card has the whole width: its key is a heading on a line of
+   its own, so that a long key such as opening_hours needn't wrap, and
+   the values and the field below it get the key column's room too. */
 .sheet__card--open .sheet__card-key {
-  padding-top: 22px;
+  grid-column: 1 / -1;
+  padding: 8px 10px 0;
 }
 
 .sheet__card > .sheet__note {
@@ -1885,16 +1889,17 @@ button.legend-card__row:hover {
   line-height: 1.4;
 }
 
-.sheet__card--open .sheet__card-key:has(+ .sheet__note) {
-  padding-top: 6px;
+.sheet__card--open > .sheet__note {
+  grid-column: 1 / -1;
+  padding: 2px 10px 2px;
 }
 
 .sheet__picks {
-  grid-column: 2 / -1;
+  grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: 1fr var(--sheet-mark) 1fr;
+  grid-template-columns: 1fr 14px 1fr;
   row-gap: 4px;
-  padding: 6px 8px 0 0;
+  padding: 8px 10px 0;
 }
 
 .sheet__card--osm-only .sheet__picks {
@@ -2043,12 +2048,12 @@ button.legend-card__row:hover {
 }
 
 .sheet__card--open .sheet__card-arrow {
-  padding-top: 14px;
+  display: none;
 }
 
 .sheet__edit {
-  grid-column: 2 / -1;
-  padding: 6px 8px 0 0;
+  grid-column: 1 / -1;
+  padding: 6px 10px 0;
 }
 
 .sheet__field {
