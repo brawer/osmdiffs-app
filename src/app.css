@@ -1979,14 +1979,14 @@ button.legend-card__row:hover {
   }
 }
 
-/* A value the field holds is joined to the field: the field's accent
-   line runs up from its top edge to the value's card, which is outlined
-   the same way, so card and field read as one. */
+/* A value the field holds is joined to the field by a stem of the
+   card's own paper, as if the card ran on into the field. No colour:
+   the accent stays the field's, the one thing being edited. */
 .sheet__join {
   grid-row: 3;
   position: relative;
   justify-self: center;
-  width: 1.5px;
+  width: 14px;
   min-height: 28px;
 }
 
@@ -2005,15 +2005,11 @@ button.legend-card__row:hover {
 .sheet__join::before {
   content: '';
   position: absolute;
-  top: -4px;
+  top: -5px;
   bottom: -6px;
   left: 0;
   right: 0;
-  background: var(--line-accent);
-}
-
-.sheet__value--same {
-  box-shadow: inset 0 0 0 1.5px var(--line-accent);
+  background: var(--card-deep);
 }
 
 .sheet__card--open .sheet__card-arrow {

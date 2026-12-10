@@ -36,9 +36,9 @@ interface EditBoxProps {
 
 // One source's value: a card in darker paper that can only be read,
 // with "↓ Use" under it, which copies the value into the field. When the
-// field already holds it, the card is outlined like the field and joined
-// to it by a line instead; OpenStreetMap's and the source's can both be
-// joined at once, when they agree.
+// field already holds it, a stem of the card's paper runs down from the
+// card to the field instead; OpenStreetMap's and the source's can both
+// be joined at once, when they agree.
 function Pick({
   value,
   same,
