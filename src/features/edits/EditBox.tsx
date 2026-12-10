@@ -36,8 +36,9 @@ interface EditBoxProps {
 
 // One source's value: a card in darker paper that can only be read,
 // with "↓ Use" under it, which copies the value into the field. When the
-// field already holds it, the button reads "= Same"; OpenStreetMap's and
-// the source's can both do so at once, when they agree.
+// field already holds it, the card is outlined like the field and joined
+// to it by a line instead; OpenStreetMap's and the source's can both be
+// joined at once, when they agree.
 function Pick({
   value,
   same,
@@ -58,16 +59,21 @@ function Pick({
       >
         {value ?? 'no tag'}
       </span>
-      <button
-        type="button"
-        className={`sheet__take sheet__take--${column} ${same ? 'sheet__take--same' : ''}`}
-        aria-pressed={same}
-        aria-label={same ? `The field has ${label}’s value` : `Use ${label}’s value: ${value ?? 'no tag'}`}
-        title={same ? `The field has ${label}’s value` : `Use ${label}’s value`}
-        onClick={onPick}
-      >
-        <span aria-hidden="true">{same ? '= Same' : '↓ Use'}</span>
-      </button>
+      {same ? (
+        <span className={`sheet__join sheet__join--${column}`}>
+          <span className="visually-hidden">The field has {label}’s value</span>
+        </span>
+      ) : (
+        <button
+          type="button"
+          className={`sheet__take sheet__take--${column}`}
+          aria-label={`Use ${label}’s value: ${value ?? 'no tag'}`}
+          title={`Use ${label}’s value`}
+          onClick={onPick}
+        >
+          <span aria-hidden="true">↓ Use</span>
+        </button>
+      )}
     </>
   );
 }

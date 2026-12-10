@@ -1955,49 +1955,65 @@ button.legend-card__row:hover {
   font-style: italic;
 }
 
-/* The button under a value that copies it into the field. */
+/* "↓ Use", the pill under a value that copies it into the field. */
 .sheet__take {
   justify-self: center;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
+  min-height: 28px;
+  padding: 5px 12px;
   border: none;
-  background: none;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 25%, transparent);
+  background: var(--paper-raised);
   color: var(--ink);
   font: inherit;
+  font-size: 0.8rem;
   font-weight: 800;
   line-height: 1;
   cursor: pointer;
 }
 
-/* "↓ Use" is a pill button; once the field holds the value, the pill
-   reads "= Same" and it and the value take a tint of the category's
-   colour. Both pills can say "= Same" when the two sources agree. */
-.sheet__take {
-  padding: 5px 12px;
-  border-radius: 999px;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 25%, transparent);
-  background: var(--paper-raised);
-  font-size: 0.8rem;
-}
-
 @media (hover: hover) {
-  .sheet__take:not(.sheet__take--same):hover {
+  .sheet__take:hover {
     background: var(--ink);
     color: var(--paper-raised);
   }
 }
 
-.sheet__take--same {
-  cursor: default;
+/* A value the field holds is joined to the field: the field's accent
+   line runs up from its top edge to the value's card, which is outlined
+   the same way, so card and field read as one. */
+.sheet__join {
+  grid-row: 3;
+  position: relative;
+  justify-self: center;
+  width: 1.5px;
+  min-height: 28px;
 }
 
-.sheet__take--same,
+.sheet__join--osm {
+  grid-column: 1;
+}
+
+.sheet__join--src {
+  grid-column: 3;
+}
+
+.sheet__card--osm-only .sheet__join {
+  grid-column: 1;
+}
+
+.sheet__join::before {
+  content: '';
+  position: absolute;
+  top: -4px;
+  bottom: -6px;
+  left: 0;
+  right: 0;
+  background: var(--line-accent);
+}
+
 .sheet__value--same {
-  box-shadow: none;
-  background: color-mix(in srgb, var(--line-accent) 20%, var(--card));
-  color: var(--ink);
+  box-shadow: inset 0 0 0 1.5px var(--line-accent);
 }
 
 .sheet__card--open .sheet__card-arrow {
