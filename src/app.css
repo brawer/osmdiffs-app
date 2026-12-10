@@ -1969,8 +1969,8 @@ button.legend-card__row:hover {
 /* The round ↓ under a value copies it into the field, as a click on
    the card does. A short stem of the card's paper joins it to the
    card, so the value seems to come down when it is pressed. Once the
-   field holds the value, the ↓ turns into = in the colours of the ≠
-   mark, and the stem runs on down to the field. Neither has colour:
+   field holds the value, the ↓ turns into a quiet = in the ≠ mark's
+   grey on the card's paper, and the stem runs on down to the field. Neither has colour:
    the accent stays the field's, the one thing being edited. */
 .sheet__picks {
   --stem: 6px;
@@ -2024,8 +2024,8 @@ button.legend-card__row:hover {
 
 .sheet__take--same .sheet__disc {
   box-shadow: none;
-  background: var(--mark-different);
-  color: var(--paper-raised);
+  background: var(--card-deep);
+  color: var(--mark-different);
   font-size: 0.9rem;
 }
 
