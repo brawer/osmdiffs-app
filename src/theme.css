@@ -40,16 +40,16 @@
   /* The suggested edits on the edits map, coloured by the broad kind of
      place they are (edits.pmtiles' `class`), as consumer maps such as
      Google's and Apple's do (osmdiffs-app#52): food orange, shopping blue,
-     and street furniture a muted grey that recedes. A modify is a filled
-     dot, a create a ring around --edit-paper, which is also the halo
-     around the dots and the colour of an icon on a filled dot. */
+     and street furniture a muted brown. A modify is a filled dot, a
+     create a ring around --edit-paper, which is also the halo around the
+     dots and the colour of an icon on a filled dot. */
   --class-food: #e8710a;
   --class-shopping: #1a73e8;
   --class-lodging: #d01884;
   --class-health: #d93025;
   --class-leisure: #12a4af;
   --class-services: #7b61c9;
-  --class-infrastructure: #7c8a93;
+  --class-infrastructure: #8d6e56;
   --class-tree: #188038;
   --class-other: #9aa0a6;
   --edit-paper: #ffffff;
@@ -57,11 +57,9 @@
   /* Text on a button filled with a class colour, such as Verify or Edit
      in the edit panel's footer: --edit-paper, except where that would be
      below WCAG's 4.5:1 and dark ink reads better (food 3.1:1 in white,
-     5.3:1 in ink; leisure 3.0 / 5.4; infrastructure 3.6 / 4.6; other
-     2.6 / 6.1). */
+     5.3:1 in ink; leisure 3.0 / 5.4; other 2.6 / 6.1). */
   --class-food-ink: var(--ink);
   --class-leisure-ink: var(--ink);
-  --class-infrastructure-ink: var(--ink);
   --class-other-ink: var(--ink);
 
   /* The states of a tag in the edit panel (osmdiffs-app#52): added,
@@ -125,7 +123,7 @@
     --class-health: #ec6d63;
     --class-leisure: #45c1ca;
     --class-services: #a08ae0;
-    --class-infrastructure: #9aa6ad;
+    --class-infrastructure: #b08d6e;
     --class-tree: #4caf6a;
     --class-other: #b0b5ba;
     --edit-paper: #221d18;
@@ -133,7 +131,6 @@
     /* The dark paper is 5:1 or more on every class colour here. */
     --class-food-ink: var(--edit-paper);
     --class-leisure-ink: var(--edit-paper);
-    --class-infrastructure-ink: var(--edit-paper);
     --class-other-ink: var(--edit-paper);
 
     --add: #86c99c;
