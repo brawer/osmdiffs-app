@@ -1913,15 +1913,13 @@ button.legend-card__row:hover {
 
 .sheet__pick-head--osm,
 .sheet__value--osm,
-.sheet__take--osm,
-.sheet__join--osm {
+.sheet__take--osm {
   grid-column: 1;
 }
 
 .sheet__pick-head--src,
 .sheet__value--src,
-.sheet__take--src,
-.sheet__join--src {
+.sheet__take--src {
   grid-column: 3;
 }
 
@@ -1937,20 +1935,30 @@ button.legend-card__row:hover {
   grid-row: 2;
 }
 
-.sheet__take,
-.sheet__join {
+.sheet__take {
   grid-row: 3;
 }
 
 /* A source's value: read-only content in a darker paper than the card,
    so it doesn't look like the white field the mapper types in. */
 .sheet__value {
+  display: flex;
+  align-items: flex-start;
   min-width: 0;
   padding: 6px 8px;
+  border: none;
   border-radius: 7px;
   background: var(--card-deep);
   color: var(--ink);
+  font: inherit;
+  line-height: inherit;
+  text-align: left;
   overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.sheet__value--same {
+  cursor: default;
 }
 
 .sheet__value--none {
@@ -1958,80 +1966,80 @@ button.legend-card__row:hover {
   font-style: italic;
 }
 
-/* The round ↓ under a value copies it into the field. A short stem of
-   the card's paper joins it to the card, so the value seems to come
-   down when it is pressed. */
+/* The round ↓ under a value copies it into the field, as a click on
+   the card does. A short stem of the card's paper joins it to the
+   card, so the value seems to come down when it is pressed. Once the
+   field holds the value, the ↓ turns into = in the colours of the ≠
+   mark, and the stem runs on down to the field. Neither has colour:
+   the accent stays the field's, the one thing being edited. */
+.sheet__picks {
+  --stem: 6px;
+  --disc: 22px;
+}
+
 .sheet__take {
   position: relative;
-  justify-self: center;
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 28%, transparent);
-  background: var(--paper-raised);
-  color: var(--ink);
-  font: inherit;
-  font-weight: 800;
-  line-height: 1;
+  justify-self: center;
+  width: var(--disc);
+  min-height: 26px;
   cursor: pointer;
 }
 
-.sheet__take::before,
-.sheet__join::before {
+.sheet__take--same {
+  cursor: default;
+}
+
+.sheet__take::before {
   content: '';
   position: absolute;
+  top: -5px;
+  height: calc(50% + 5px);
   left: 50%;
   width: var(--stem);
   margin-left: calc(var(--stem) / -2);
   background: var(--card-deep);
 }
 
-.sheet__take::before {
-  bottom: 100%;
-  height: 5px;
-}
-
-@media (hover: hover) {
-  .sheet__take:hover {
-    background: var(--ink);
-    color: var(--paper-raised);
-  }
-}
-
-/* A value the field holds is joined to the field by a stem of the
-   card's own paper, as if the card ran on into the field, with "same"
-   beside it. No colour: the accent stays the field's. */
-.sheet__join {
-  position: relative;
-  justify-self: center;
-  width: 28px;
-  min-height: 28px;
-}
-
-.sheet__join::before {
-  top: -5px;
+.sheet__take--same::before {
+  height: auto;
   bottom: -6px;
 }
 
-.sheet__same {
-  position: absolute;
-  top: 50%;
-  left: calc(50% + var(--stem) / 2 + 5px);
-  color: var(--ink-faint);
-  font-size: 0.68rem;
-  font-weight: 600;
+.sheet__disc {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--disc);
+  height: var(--disc);
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 28%, transparent);
+  background: var(--paper-raised);
+  color: var(--ink);
+  font-size: 0.78rem;
+  font-weight: 800;
   line-height: 1;
-  white-space: nowrap;
-  writing-mode: vertical-rl;
-  transform: translateY(-50%);
 }
 
-.sheet__picks {
-  --stem: 6px;
+.sheet__take--same .sheet__disc {
+  box-shadow: none;
+  background: var(--mark-different);
+  color: var(--paper-raised);
+  font-size: 0.9rem;
+}
+
+@media (hover: hover) {
+  .sheet__value:not(.sheet__value--same):hover,
+  .sheet__value:not(.sheet__value--same):has(+ .sheet__take:hover) {
+    background: color-mix(in srgb, var(--ink) 7%, var(--card-deep));
+  }
+
+  .sheet__value:not(.sheet__value--same):hover + .sheet__take .sheet__disc,
+  .sheet__take:not(.sheet__take--same):hover .sheet__disc {
+    background: var(--ink);
+    color: var(--paper-raised);
+  }
 }
 
 .sheet__card--open .sheet__card-arrow {
@@ -2090,7 +2098,7 @@ button.legend-card__row:hover {
 }
 
 .sheet__button:focus-visible,
-.sheet__take:focus-visible,
+.sheet__value:focus-visible,
 .sheet__edit-button:focus-visible {
   outline: 2px solid var(--line-accent, var(--accent));
   outline-offset: 2px;

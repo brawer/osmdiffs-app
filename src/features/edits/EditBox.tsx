@@ -5,7 +5,7 @@
 // the dimmed sheet, with the place category's colour as its accent. It
 // shows why the line is as it is (the reason of the edit's change, or a
 // warning), OpenStreetMap's and the source's values as read-only cards
-// with a ↓ button under each (which copies the value into the
+// with a ↓ under each (a click on either copies the value into the
 // field; for "no tag" it empties it, which removes the tag), and a field
 // with Cancel and Done. Enter is Done, Esc is
 // Cancel; both restore nothing else. Until the mapper touches it, a tap
@@ -35,10 +35,11 @@ interface EditBoxProps {
 }
 
 // One source's value: a card in darker paper that can only be read,
-// with a round ↓ under it, joined to it by a short stem, which copies the
-// value into the field. When the field already holds it, the stem runs on
-// down to the field instead, with "same" beside it; OpenStreetMap's and
-// the source's can both be joined at once, when they agree.
+// with a round ↓ under it, joined to it by a short stem; a click on
+// either copies the value into the field. When the field already holds
+// it, the ↓ turns into a dark =, and the stem runs on down to the field;
+// OpenStreetMap's and the source's can both do so at once, when they
+// agree.
 function Pick({
   value,
   same,
@@ -52,31 +53,27 @@ function Pick({
   label: string;
   column: 'osm' | 'src';
 }) {
+  // The card is the control; the round ↓ or = under it is a larger
+  // target for the same click, so it stays out of the accessibility tree.
   return (
     <>
-      <span
+      <button
+        type="button"
         className={`sheet__value sheet__value--${column} ${same ? 'sheet__value--same' : ''} ${value === undefined ? 'sheet__value--none' : ''}`}
+        aria-pressed={same}
+        aria-label={`Use ${label}’s value: ${value ?? 'no tag'}`}
+        title={same ? `The field has ${label}’s value` : `Use ${label}’s value`}
+        onClick={onPick}
       >
         {value ?? 'no tag'}
+      </button>
+      <span
+        className={`sheet__take sheet__take--${column} ${same ? 'sheet__take--same' : ''}`}
+        aria-hidden="true"
+        onClick={onPick}
+      >
+        <span className="sheet__disc">{same ? '=' : '↓'}</span>
       </span>
-      {same ? (
-        <span className={`sheet__join sheet__join--${column}`}>
-          <span className="visually-hidden">The field has {label}’s value</span>
-          <span className="sheet__same" aria-hidden="true">
-            same
-          </span>
-        </span>
-      ) : (
-        <button
-          type="button"
-          className={`sheet__take sheet__take--${column}`}
-          aria-label={`Use ${label}’s value: ${value ?? 'no tag'}`}
-          title={`Use ${label}’s value`}
-          onClick={onPick}
-        >
-          <span aria-hidden="true">↓</span>
-        </button>
-      )}
     </>
   );
 }
