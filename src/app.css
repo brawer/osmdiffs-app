@@ -1913,13 +1913,15 @@ button.legend-card__row:hover {
 
 .sheet__pick-head--osm,
 .sheet__value--osm,
-.sheet__take--osm {
+.sheet__take--osm,
+.sheet__join--osm {
   grid-column: 1;
 }
 
 .sheet__pick-head--src,
 .sheet__value--src,
-.sheet__take--src {
+.sheet__take--src,
+.sheet__join--src {
   grid-column: 3;
 }
 
@@ -1935,7 +1937,8 @@ button.legend-card__row:hover {
   grid-row: 2;
 }
 
-.sheet__take {
+.sheet__take,
+.sheet__join {
   grid-row: 3;
 }
 
@@ -1955,21 +1958,41 @@ button.legend-card__row:hover {
   font-style: italic;
 }
 
-/* "↓ Use", the pill under a value that copies it into the field. */
+/* The round ↓ under a value copies it into the field. A short stem of
+   the card's paper joins it to the card, so the value seems to come
+   down when it is pressed. */
 .sheet__take {
+  position: relative;
   justify-self: center;
-  min-height: 28px;
-  padding: 5px 12px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
   border: none;
-  border-radius: 999px;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 25%, transparent);
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 28%, transparent);
   background: var(--paper-raised);
   color: var(--ink);
   font: inherit;
-  font-size: 0.8rem;
   font-weight: 800;
   line-height: 1;
   cursor: pointer;
+}
+
+.sheet__take::before,
+.sheet__join::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  width: var(--stem);
+  margin-left: calc(var(--stem) / -2);
+  background: var(--card-deep);
+}
+
+.sheet__take::before {
+  bottom: 100%;
+  height: 5px;
 }
 
 @media (hover: hover) {
@@ -1980,36 +2003,35 @@ button.legend-card__row:hover {
 }
 
 /* A value the field holds is joined to the field by a stem of the
-   card's own paper, as if the card ran on into the field. No colour:
-   the accent stays the field's, the one thing being edited. */
+   card's own paper, as if the card ran on into the field, with "same"
+   beside it. No colour: the accent stays the field's. */
 .sheet__join {
-  grid-row: 3;
   position: relative;
   justify-self: center;
-  width: 14px;
+  width: 28px;
   min-height: 28px;
 }
 
-.sheet__join--osm {
-  grid-column: 1;
-}
-
-.sheet__join--src {
-  grid-column: 3;
-}
-
-.sheet__card--osm-only .sheet__join {
-  grid-column: 1;
-}
-
 .sheet__join::before {
-  content: '';
-  position: absolute;
   top: -5px;
   bottom: -6px;
-  left: 0;
-  right: 0;
-  background: var(--card-deep);
+}
+
+.sheet__same {
+  position: absolute;
+  top: 50%;
+  left: calc(50% + var(--stem) / 2 + 5px);
+  color: var(--ink-faint);
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+  transform: translateY(-50%);
+}
+
+.sheet__picks {
+  --stem: 6px;
 }
 
 .sheet__card--open .sheet__card-arrow {

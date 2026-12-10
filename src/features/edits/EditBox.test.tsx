@@ -82,7 +82,7 @@ describe('editing a line of the tag sheet', () => {
   const field = () => container.querySelector<HTMLTextAreaElement>('.sheet__field')!;
   const button = (name: string) =>
     [...container.querySelectorAll<HTMLButtonElement>('.sheet__line--open button')].find((b) => b.textContent === name)!;
-  // The "↓ Use" button under the value card that reads `text`.
+  // The ↓ button under the value card that reads `text`.
   const tile = (text: string) => {
     const card = [...container.querySelectorAll<HTMLElement>('.sheet__value')].find((v) => v.textContent === text)!;
     const column = card.classList.contains('sheet__value--osm') ? 'osm' : 'src';
@@ -115,17 +115,17 @@ describe('editing a line of the tag sheet', () => {
   it('opens an edited line with its new value', () => {
     click(line('phone'));
     expect(field().value).toBe('+41 44 211 06 60');
-    expect(tile('no tag').textContent).toBe('↓ Use');
+    expect(tile('no tag').textContent).toBe('↓');
   });
 
   it('joins the values the field holds to it, both at once when the sources agree', () => {
     click(line('name'));
     expect(sameness()).toEqual([true, true]);
     expect(container.querySelectorAll('.sheet__take')).toHaveLength(0);
-    expect(container.querySelector('.sheet__join')!.textContent).toBe('The field has OpenStreetMap’s value');
+    expect(container.querySelector('.sheet__join .visually-hidden')!.textContent).toBe('The field has OpenStreetMap’s value');
     type('Burger King Bahnhofplatz');
     expect(sameness()).toEqual([false, false]);
-    expect([...container.querySelectorAll('.sheet__take')].map((b) => b.textContent)).toEqual(['↓ Use', '↓ Use']);
+    expect([...container.querySelectorAll('.sheet__take')].map((b) => b.textContent)).toEqual(['↓', '↓']);
     click(button('Cancel'));
     click(line('opening_hours'));
     expect(sameness()).toEqual([false, true]);

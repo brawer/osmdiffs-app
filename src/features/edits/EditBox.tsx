@@ -5,7 +5,7 @@
 // the dimmed sheet, with the place category's colour as its accent. It
 // shows why the line is as it is (the reason of the edit's change, or a
 // warning), OpenStreetMap's and the source's values as read-only cards
-// with a "↓ Use" button under each (which copies the value into the
+// with a ↓ button under each (which copies the value into the
 // field; for "no tag" it empties it, which removes the tag), and a field
 // with Cancel and Done. Enter is Done, Esc is
 // Cancel; both restore nothing else. Until the mapper touches it, a tap
@@ -35,10 +35,10 @@ interface EditBoxProps {
 }
 
 // One source's value: a card in darker paper that can only be read,
-// with "↓ Use" under it, which copies the value into the field. When the
-// field already holds it, a stem of the card's paper runs down from the
-// card to the field instead; OpenStreetMap's and the source's can both
-// be joined at once, when they agree.
+// with a round ↓ under it, joined to it by a short stem, which copies the
+// value into the field. When the field already holds it, the stem runs on
+// down to the field instead, with "same" beside it; OpenStreetMap's and
+// the source's can both be joined at once, when they agree.
 function Pick({
   value,
   same,
@@ -62,6 +62,9 @@ function Pick({
       {same ? (
         <span className={`sheet__join sheet__join--${column}`}>
           <span className="visually-hidden">The field has {label}’s value</span>
+          <span className="sheet__same" aria-hidden="true">
+            same
+          </span>
         </span>
       ) : (
         <button
@@ -71,7 +74,7 @@ function Pick({
           title={`Use ${label}’s value`}
           onClick={onPick}
         >
-          <span aria-hidden="true">↓ Use</span>
+          <span aria-hidden="true">↓</span>
         </button>
       )}
     </>
