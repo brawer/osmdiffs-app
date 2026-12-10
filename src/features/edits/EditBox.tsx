@@ -14,7 +14,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import BreakableKey from '../../components/BreakableKey.tsx';
 import { useWideScreen } from '../../lib/useWideScreen.ts';
-import { classToken } from './classes.ts';
+import { classAccent } from './classes.ts';
 import { fieldValue, initialText, sourceValue, type LineDecision, type LineState } from './plan.ts';
 import type { SheetRow } from './sheetRows.ts';
 import { SourceLabel, type Mark } from './SourceLabel.tsx';
@@ -163,7 +163,7 @@ export default function EditBox({ row, decision, state, compare, mark, sourceNam
   };
   const current = fieldValue(text);
   const done = () => onDone(current);
-  const accent = { '--line-accent': classToken(mark.class) } as CSSProperties;
+  const accent = classAccent(mark.class) as CSSProperties;
   return (
     <div
       ref={cardRef}

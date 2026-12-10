@@ -73,7 +73,7 @@ const CLASS_FALLBACK: Record<ClassKey, string> = {
   health: '#d93025',
   leisure: '#12a4af',
   services: '#7b61c9',
-  infrastructure: '#78868f',
+  infrastructure: '#8d6e56',
   tree: '#188038',
   other: '#9aa0a6',
 };

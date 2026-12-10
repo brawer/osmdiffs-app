@@ -2099,7 +2099,7 @@ button.legend-card__row:hover {
 .sheet__button--done {
   border-color: transparent;
   background: var(--line-accent);
-  color: var(--edit-paper);
+  color: var(--line-accent-ink, var(--edit-paper));
 }
 
 .sheet__button:focus-visible,
@@ -2291,18 +2291,18 @@ button.legend-card__row:hover {
 }
 
 .edit-actions__button:hover {
-  border-color: var(--accent);
+  border-color: var(--line-accent, var(--accent));
 }
 
 .edit-actions__button--lead {
   border-color: transparent;
-  background: var(--accent);
-  color: var(--edit-paper);
+  background: var(--line-accent, var(--accent));
+  color: var(--line-accent-ink, var(--edit-paper));
 }
 
 .edit-actions__button--lead:hover {
   border-color: transparent;
-  background: color-mix(in srgb, var(--accent) 88%, var(--ink));
+  background: color-mix(in srgb, var(--line-accent, var(--accent)) 88%, var(--ink));
 }
 
 .edit-actions__button small {
@@ -2417,7 +2417,7 @@ a.edit-actions__item {
 
 .edit-actions__item[aria-checked='true']::after {
   content: '✓';
-  color: var(--accent);
+  color: var(--line-accent, var(--accent));
   font-weight: 700;
 }
 
