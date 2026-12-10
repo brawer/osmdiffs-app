@@ -49,7 +49,7 @@
   --class-health: #d93025;
   --class-leisure: #12a4af;
   --class-services: #7b61c9;
-  --class-infrastructure: #78868f;
+  --class-infrastructure: #7c8a93;
   --class-tree: #188038;
   --class-other: #9aa0a6;
   --edit-paper: #ffffff;
@@ -57,7 +57,7 @@
   /* Text on a button filled with a class colour, such as Verify or Edit
      in the edit panel's footer: --edit-paper, except where that would be
      below WCAG's 4.5:1 and dark ink reads better (food 3.1:1 in white,
-     5.3:1 in ink; leisure 3.0 / 5.4; infrastructure 3.8 / 4.3; other
+     5.3:1 in ink; leisure 3.0 / 5.4; infrastructure 3.6 / 4.6; other
      2.6 / 6.1). */
   --class-food-ink: var(--ink);
   --class-leisure-ink: var(--ink);
