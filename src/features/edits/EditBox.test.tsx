@@ -4,7 +4,7 @@
 
 import { act, useEffect, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TagChange } from '../../lib/data/editsTiles.ts';
 import EditSheet from './EditSheet.tsx';
 import { fieldValue, planOf, type Decisions, type LineDecision } from './plan.ts';
@@ -192,6 +192,49 @@ describe('editing a line of the tag sheet', () => {
     });
     expect(seen).toEqual({ decisions: {}, open: undefined });
     expect(esc.defaultPrevented).toBe(true);
+  });
+
+  describe('on a phone, where the open line is a full-screen dialog', () => {
+    const wide = window.innerWidth;
+    const tick = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    beforeEach(() => {
+      window.innerWidth = 400;
+    });
+    afterEach(() => {
+      window.innerWidth = wide;
+      vi.restoreAllMocks();
+    });
+
+    it('closes it with Back, as Cancel does', async () => {
+      click(line('opening_hours'));
+      await tick();
+      expect(window.history.state?.osmdiffsSheetLine).toBe(true);
+      type('Mo-Fr 10:00-12:00');
+      const back = vi.spyOn(window.history, 'back');
+      act(() => {
+        window.history.replaceState(null, '');
+        window.dispatchEvent(new PopStateEvent('popstate'));
+      });
+      expect(seen).toEqual({ decisions: {}, open: undefined });
+      expect(back).not.toHaveBeenCalled();
+    });
+
+    it('takes its history entry away again when closed with Done', async () => {
+      click(line('opening_hours'));
+      await tick();
+      const back = vi.spyOn(window.history, 'back').mockImplementation(() => {});
+      click(button('Done'));
+      expect(back).toHaveBeenCalledOnce();
+      expect(seen.open).toBeUndefined();
+    });
+  });
+
+  it('adds no history entry on a wide screen', async () => {
+    const push = vi.spyOn(window.history, 'pushState');
+    click(line('opening_hours'));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    expect(push).not.toHaveBeenCalled();
+    push.mockRestore();
   });
 
   it('opens no other line while one is open', () => {
