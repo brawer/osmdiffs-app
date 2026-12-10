@@ -1899,7 +1899,7 @@ button.legend-card__row:hover {
   display: grid;
   grid-template-columns: 1fr 14px 1fr;
   row-gap: 4px;
-  padding: 8px 10px 0;
+  padding: 18px 10px 0;
 }
 
 .sheet__card--osm-only .sheet__picks {
@@ -2082,7 +2082,7 @@ button.legend-card__row:hover {
   display: flex;
   justify-content: flex-end;
   gap: 6px;
-  margin-top: 8px;
+  margin-top: 18px;
 }
 
 .sheet__button {
@@ -2107,6 +2107,30 @@ button.legend-card__row:hover {
 .sheet__edit-button:focus-visible {
   outline: 2px solid var(--line-accent, var(--accent));
   outline-offset: 2px;
+}
+
+/* On a phone, the open line is a full-screen dialog over the app, so the
+   values, the field and the keyboard needn't share a half-open sheet. */
+@media (max-width: 899px) {
+  .sheet__card--open {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    align-content: start;
+    overflow-y: auto;
+    padding: calc(env(safe-area-inset-top) + 14px) 6px calc(env(safe-area-inset-bottom) + 20px);
+    border-radius: 0;
+    box-shadow: none;
+    overscroll-behavior: contain;
+  }
+
+  .sheet__card--open .sheet__card-key {
+    font-size: 1.15rem;
+  }
+
+  .sheet__card--open .sheet__button {
+    padding: 9px 18px;
+  }
 }
 
 /* The one-time hint on a touch screen. */
