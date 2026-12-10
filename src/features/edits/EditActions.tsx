@@ -26,6 +26,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { EditRecord } from '../../lib/data/editsTiles.ts';
+import { onTapOutside, useFlash } from '../../lib/press.ts';
 import type { OsmElementState } from '../conflation/useOsmElement.ts';
 import { classAccent } from './classes.ts';
 import { changesAsText, idUrl, josmRequests } from './editorLinks.ts';
@@ -64,6 +65,7 @@ export default function EditActions({
   const [editor, setEditor] = useState<Editor>(preferredEditor);
   const [verified, setVerified] = useState(() => isVerified(record.id));
   const [menu, setMenu] = useState<Menu>('');
+  const flash = useFlash();
   const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set());
   const rootRef = useRef<HTMLDivElement>(null);
   const menuOpen = menu !== '';
@@ -73,20 +75,23 @@ export default function EditActions({
 
   useEffect(() => {
     if (!menuOpen) return;
-    const close = (e: Event) => {
-      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !rootRef.current?.contains(e.target as Node)) {
-        // Closes the menu, not the panel underneath.
-        if (e instanceof KeyboardEvent) e.preventDefault();
-        setMenu('');
-      }
+    // Esc shows the button that opened the menu pressed, then closes it;
+    // a tap elsewhere closes it when let go, and a drag, as of the map,
+    // leaves it open.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      // Closes the menu, not the panel underneath.
+      e.preventDefault();
+      if (e.repeat) return;
+      flash(rootRef.current?.querySelector<HTMLElement>('[aria-expanded="true"]'), () => setMenu(''));
     };
-    document.addEventListener('pointerdown', close);
-    document.addEventListener('keydown', close);
+    const stopTaps = onTapOutside(document, () => rootRef.current, () => setMenu(''));
+    document.addEventListener('keydown', onKey);
     return () => {
-      document.removeEventListener('pointerdown', close);
-      document.removeEventListener('keydown', close);
+      stopTaps();
+      document.removeEventListener('keydown', onKey);
     };
-  }, [menuOpen]);
+  }, [menuOpen, flash]);
 
   // For a new place, all of its tags; otherwise the chosen changes.
   const copy = () => {

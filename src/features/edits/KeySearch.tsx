@@ -20,6 +20,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { toAllEdits, toKeyEdits } from '../../components/linkTo.ts';
 import { searchKeys, type ExtraKeys, type KeyHit, type KeyKind } from '../../lib/data/editsByKey.ts';
+import { useFlash } from '../../lib/press.ts';
 import { getRoute, navigate } from '../../lib/useRoute.ts';
 import type { KeyIndexState } from './useEditsByKey.ts';
 
@@ -57,6 +58,7 @@ export default function KeySearch({ index, onWanted, filter, extra }: KeySearchP
   const [active, setActive] = useState(0);
   const input = useRef<HTMLInputElement>(null);
   const listId = useId();
+  const flash = useFlash();
 
   const hits = useMemo(() => {
     if (index.status !== 'ready') return [];
@@ -106,7 +108,8 @@ export default function KeySearch({ index, onWanted, filter, extra }: KeySearchP
         const hit = hits[active];
         if (hit) {
           e.preventDefault();
-          pick(hit);
+          // Shows the option pressed first, as if it had been clicked.
+          if (!e.repeat) flash(document.getElementById(`${listId}-${active}`), () => pick(hit));
         }
         break;
       }

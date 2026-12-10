@@ -2712,3 +2712,28 @@ a.edit-actions__item {
 a.tag-url {
   overflow-wrap: anywhere;
 }
+
+/* A pressed button, link or line (src/lib/press.ts): set while the
+   pointer is down on it and still over it, and for a moment before a
+   keyboard shortcut acts on it. A wash of ink over whatever its own
+   background is darkens it on light paper and lightens it on dark, so
+   one rule fits filled, outlined and bare controls alike. As an image
+   layer, it keeps the control's own colour and border; !important,
+   since many controls set their background shorthand on :hover, which
+   would otherwise take the wash off again. */
+:root {
+  --press: color-mix(in srgb, var(--ink) 16%, transparent);
+}
+
+[data-pressed],
+.sheet__line[data-pressed] > *,
+.sheet__line:has(.sheet__edit-button[data-pressed]) > *,
+.sheet__line[data-pressed] .sheet__card {
+  background-image: linear-gradient(var(--press), var(--press)) !important;
+  transition: none !important;
+}
+
+/* A line of the sheet is pressed as a whole, not row by cell. */
+tr[data-pressed] {
+  background-image: none !important;
+}

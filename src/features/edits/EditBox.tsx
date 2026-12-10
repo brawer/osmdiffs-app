@@ -13,6 +13,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import BreakableKey from '../../components/BreakableKey.tsx';
+import { onTapOutside, useFlash } from '../../lib/press.ts';
 import { useWideScreen } from '../../lib/useWideScreen.ts';
 import { classAccent } from './classes.ts';
 import { fieldValue, initialText, sourceValue, type LineDecision, type LineState } from './plan.ts';
@@ -87,6 +88,9 @@ export default function EditBox({ row, decision, state, compare, mark, sourceNam
   const [touched, setTouched] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
   const fieldRef = useRef<HTMLTextAreaElement>(null);
+  const cancelButton = useRef<HTMLButtonElement>(null);
+  const doneButton = useRef<HTMLButtonElement>(null);
+  const flash = useFlash();
   const source = sourceValue(row);
 
   // The field grows with its value.
@@ -136,25 +140,29 @@ export default function EditBox({ row, decision, state, compare, mark, sourceNam
     };
   }, [wide]);
 
-  // Esc cancels wherever the focus is; until the mapper touches the
-  // card, so does a tap outside it.
+  // Esc cancels wherever the focus is, showing Cancel pressed first;
+  // until the mapper touches the card, so does a tap outside it, when
+  // let go.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
-        onCancel();
+        if (!e.repeat) flash(cancelButton.current, onCancel);
       }
     };
-    const onDown = (e: PointerEvent) => {
-      if (!touched && !cardRef.current?.contains(e.target as Node)) onCancel();
-    };
+    const stopTaps = onTapOutside(
+      document,
+      () => cardRef.current,
+      () => {
+        if (!touched) onCancel();
+      },
+    );
     document.addEventListener('keydown', onKey);
-    document.addEventListener('pointerdown', onDown);
     return () => {
       document.removeEventListener('keydown', onKey);
-      document.removeEventListener('pointerdown', onDown);
+      stopTaps();
     };
-  }, [touched, onCancel]);
+  }, [touched, onCancel, flash]);
 
   const set = (value: string) => {
     setText(value);
@@ -229,15 +237,15 @@ export default function EditBox({ row, decision, state, compare, mark, sourceNam
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
-              done();
+              if (!e.repeat) flash(doneButton.current, done);
             }
           }}
         />
         <div className="sheet__buttons">
-          <button type="button" className="sheet__button" onClick={onCancel}>
+          <button ref={cancelButton} type="button" className="sheet__button" onClick={onCancel}>
             Cancel
           </button>
-          <button type="button" className="sheet__button sheet__button--done" onClick={done}>
+          <button ref={doneButton} type="button" className="sheet__button sheet__button--done" onClick={done}>
             Done
           </button>
         </div>

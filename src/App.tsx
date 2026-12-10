@@ -44,6 +44,8 @@ import {
   type OsmMatch,
 } from './lib/data/editsTiles.ts';
 import { selectionToString, type Camera, type Route, type Selection } from './lib/route.ts';
+import { lookupElement } from './lib/data/osmApi.ts';
+import { flashThen } from './lib/press.ts';
 import { getRoute, navigate, useRoute } from './lib/useRoute.ts';
 import { useWideScreen } from './lib/useWideScreen.ts';
 import MapView from './map/MapView.tsx';
@@ -173,6 +175,29 @@ function clickEdit(
       select({ kind: 'edit', id: record.id, lng, lat });
     },
     (err: unknown) => console.error('Failed to look up the edit:', err),
+  );
+}
+
+// Warms the caches for a press on an edit: the detail tiles under it,
+// which both clickEdit and the panel read, and then the edit's
+// OpenStreetMap element, the slowest part of opening the panel. A press
+// that turns into a drag of the map has fetched for nothing, which costs
+// one tile and one small API request.
+function prefetchEdit(tiles: EditsTiles, feature: maplibregl.MapGeoJSONFeature, spider: string | undefined) {
+  if (feature.sourceLayer === CONTEXT_LAYER || feature.source === KEY_CONTEXT_SOURCE_ID) return;
+  if (feature.geometry.type !== 'Point') return;
+  const at = feature.geometry.coordinates as [number, number];
+  const props = feature.properties;
+  const str = (v: unknown) => (typeof v === 'string' ? v : undefined);
+  const options =
+    typeof props.id === 'string'
+      ? { id: props.id }
+      : { hint: { action: str(props.action), class: str(props.class), icon: str(props.icon), spider } };
+  tiles.lookup(at, options).then(
+    (record) => {
+      if (record?.osm) void lookupElement(record.osm.type, record.osm.id).catch(() => {});
+    },
+    () => {},
   );
 }
 
@@ -523,6 +548,15 @@ export default function App() {
     navigate({ ...getRoute(), camera }, { replace: true });
   }, []);
 
+  // Starts fetching what a click on an edit will need while the press is
+  // still down, so the panel has it sooner when the click comes.
+  const onMapPress = useCallback(
+    (feature: maplibregl.MapGeoJSONFeature) => {
+      if (editsTiles) prefetchEdit(editsTiles, feature, filterSpider);
+    },
+    [editsTiles, filterSpider],
+  );
+
   const onMapClick = useCallback(
     (feature: maplibregl.MapGeoJSONFeature | undefined) => {
       if (!feature || !map) {
@@ -537,13 +571,15 @@ export default function App() {
   const toggleClass = useCallback((key: ClassKey) => setHiddenClasses((h) => toggled(h, key)), []);
 
   // Escape closes the drawer, or else the panel; unless something inside
-  // took it first, such as an open line of the tag sheet or a menu.
+  // took it first, such as an open line of the tag sheet or a menu. It
+  // shows the close button pressed first, as if it had been clicked.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented) return;
-      if (drawerOpen) setDrawerOpen(false);
-      else if (getRoute().selection) select(undefined);
-      else if (getRoute().view.kind !== 'map') closeView();
+      if (e.key !== 'Escape' || e.defaultPrevented || e.repeat) return;
+      const button = (selector: string) => document.querySelector<HTMLElement>(selector);
+      if (drawerOpen) flashThen(button('.drawer__close'), () => setDrawerOpen(false));
+      else if (getRoute().selection) flashThen(button('.side-panel__close'), () => select(undefined));
+      else if (getRoute().view.kind !== 'map') flashThen(button('.side-panel__close'), closeView);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -557,6 +593,7 @@ export default function App() {
           onCameraChange={onCameraChange}
           overlay={edits}
           onClick={onMapClick}
+          onPress={onMapPress}
           onMapReady={setMap}
         />
       </div>
