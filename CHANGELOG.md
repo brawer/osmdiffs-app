@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.16.0](https://github.com/brawer/osmdiffs-app/compare/v1.15.0...v1.16.0) (2026-12-10)
+
+
+### 🆕 Features
+
+* show buttons pressed, act on release, flash them for shortcuts ([#121](https://github.com/brawer/osmdiffs-app/issues/121)) ([a5e0a88](https://github.com/brawer/osmdiffs-app/commit/a5e0a88a8894fb496442eeb8dbb7148c8f7f14a4))
+
 ## [1.15.0](https://github.com/brawer/osmdiffs-app/compare/v1.14.0...v1.15.0) (2026-12-10)
 
 
