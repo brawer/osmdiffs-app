@@ -69,6 +69,7 @@
      cards on brawer.ch; the open line, a stronger one. A ≠ is white on
      this grey. */
   --card: var(--paper-dim);
+  --card-deep: #f1e8d8;
   --card-shadow: 0 1px 2px rgba(36, 32, 25, 0.06), 0 4px 14px rgba(36, 32, 25, 0.09);
   --card-shadow-open: 0 3px 6px rgba(36, 32, 25, 0.11), 0 16px 36px rgba(36, 32, 25, 0.21);
   --mark-different: #8a8374;
@@ -126,6 +127,7 @@
     --done: #a0947d;
     --tint: 18%;
 
+    --card-deep: #1f1a15;
     --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.18), 0 4px 14px rgba(0, 0, 0, 0.26);
     --card-shadow-open: 0 3px 6px rgba(0, 0, 0, 0.34), 0 16px 36px rgba(0, 0, 0, 0.6);
     --mark-different: #968a74;

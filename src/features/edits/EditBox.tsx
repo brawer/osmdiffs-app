@@ -4,13 +4,14 @@
 // The open line of a tag sheet (osmdiffs-app#110): a card in front of
 // the dimmed sheet, with the place category's colour as its accent. It
 // shows why the line is as it is (the reason of the edit's change, or a
-// warning), OpenStreetMap's and the source's values as tiles (tapping
-// one copies it into the field, and "no tag" empties it, which removes
-// the tag), and a field with Cancel and Done. Enter is Done, Esc is
+// warning), OpenStreetMap's and the source's values as read-only cards
+// with a "↓ Use" button under each (which copies the value into the
+// field; for "no tag" it empties it, which removes the tag), and a field
+// with Cancel and Done. Enter is Done, Esc is
 // Cancel; both restore nothing else. Until the mapper touches it, a tap
 // outside the card closes it as Cancel would.
 
-import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import BreakableKey from '../../components/BreakableKey.tsx';
 import { classToken } from './classes.ts';
 import { fieldValue, initialText, sourceValue, type LineDecision, type LineState } from './plan.ts';
@@ -33,27 +34,41 @@ interface EditBoxProps {
   onCancel: () => void;
 }
 
-function Tile({
+// One source's value: a card in darker paper that can only be read,
+// with "↓ Use" under it, which copies the value into the field. When the
+// field already holds it, the button reads "= Same"; OpenStreetMap's and
+// the source's can both do so at once, when they agree.
+function Pick({
   value,
-  on,
+  same,
   onPick,
   label,
+  column,
 }: {
   value: string | undefined;
-  on: boolean;
+  same: boolean;
   onPick: () => void;
   label: string;
+  column: 'osm' | 'src';
 }) {
   return (
-    <button
-      type="button"
-      className={`sheet__tile ${on ? 'sheet__tile--on' : ''} ${value === undefined ? 'sheet__tile--none' : ''}`}
-      aria-pressed={on}
-      aria-label={`Use ${label}’s value: ${value ?? 'no tag'}`}
-      onClick={onPick}
-    >
-      {value ?? 'no tag'}
-    </button>
+    <>
+      <span
+        className={`sheet__value sheet__value--${column} ${same ? 'sheet__value--same' : ''} ${value === undefined ? 'sheet__value--none' : ''}`}
+      >
+        {value ?? 'no tag'}
+      </span>
+      <button
+        type="button"
+        className={`sheet__take sheet__take--${column} ${same ? 'sheet__take--same' : ''}`}
+        aria-pressed={same}
+        aria-label={same ? `The field has ${label}’s value` : `Use ${label}’s value: ${value ?? 'no tag'}`}
+        title={same ? `The field has ${label}’s value` : `Use ${label}’s value`}
+        onClick={onPick}
+      >
+        <span aria-hidden="true">{same ? '= Same' : '↓ Use'}</span>
+      </button>
+    </>
   );
 }
 
@@ -62,7 +77,6 @@ export default function EditBox({ row, decision, state, compare, mark, sourceNam
   const [touched, setTouched] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
   const fieldRef = useRef<HTMLTextAreaElement>(null);
-  const hintId = useId();
   const source = sourceValue(row);
 
   // The field grows with its value.
@@ -128,26 +142,30 @@ export default function EditBox({ row, decision, state, compare, mark, sourceNam
       </span>
       {note && <p className="sheet__note">{note}</p>}
       <div className="sheet__picks">
-        <span className="sheet__pick-head">
+        <span className="sheet__pick-head sheet__pick-head--osm">
           <SourceLabel mark={mark} atp={false} />
         </span>
         {compare && (
-          <span className="sheet__pick-head">
+          <span className="sheet__pick-head sheet__pick-head--src">
             <SourceLabel mark={mark} atp name={sourceName} />
           </span>
         )}
-        <Tile value={row.osm} on={current === (row.osm ?? null)} onPick={() => set(row.osm ?? '')} label="OpenStreetMap" />
+        <Pick
+          value={row.osm}
+          same={current === (row.osm ?? null)}
+          onPick={() => set(row.osm ?? '')}
+          label="OpenStreetMap"
+          column="osm"
+        />
         {compare && (
-          <Tile
+          <Pick
             value={source}
-            on={current === (source ?? null) && (source !== row.osm || current === null)}
+            same={current === (source ?? null)}
             onPick={() => set(source ?? '')}
             label={sourceName ?? 'AllThePlaces'}
+            column="src"
           />
         )}
-        <span className="sheet__pick-hint" id={hintId}>
-          <span aria-hidden="true">↑ </span>Tap a value to use it, or type a new one<span aria-hidden="true"> ↓</span>
-        </span>
       </div>
       <span className="sheet__card-arrow" aria-hidden="true">
         →
@@ -160,7 +178,6 @@ export default function EditBox({ row, decision, state, compare, mark, sourceNam
           value={text}
           placeholder="Tag will be removed"
           aria-label={`New value of ${row.key}`}
-          aria-describedby={hintId}
           spellCheck={false}
           autoCapitalize="off"
           autoCorrect="off"

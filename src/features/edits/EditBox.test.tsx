@@ -82,8 +82,14 @@ describe('editing a line of the tag sheet', () => {
   const field = () => container.querySelector<HTMLTextAreaElement>('.sheet__field')!;
   const button = (name: string) =>
     [...container.querySelectorAll<HTMLButtonElement>('.sheet__line--open button')].find((b) => b.textContent === name)!;
-  const tile = (text: string) =>
-    [...container.querySelectorAll<HTMLButtonElement>('.sheet__tile')].find((b) => b.textContent === text)!;
+  // The "↓ Use" button under the value card that reads `text`.
+  const tile = (text: string) => {
+    const card = [...container.querySelectorAll<HTMLElement>('.sheet__value')].find((v) => v.textContent === text)!;
+    const column = card.classList.contains('sheet__value--osm') ? 'osm' : 'src';
+    return container.querySelector<HTMLButtonElement>(`.sheet__take--${column}`)!;
+  };
+  const sameness = () =>
+    [...container.querySelectorAll<HTMLButtonElement>('.sheet__take')].map((b) => b.getAttribute('aria-pressed'));
   const click = (el: Element) => act(() => (el as HTMLElement).click());
   const type = (text: string) =>
     act(() => {
@@ -110,6 +116,21 @@ describe('editing a line of the tag sheet', () => {
     click(line('phone'));
     expect(field().value).toBe('+41 44 211 06 60');
     expect(tile('no tag').getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('says which values the field holds, both at once when the sources agree', () => {
+    click(line('name'));
+    expect(sameness()).toEqual(['true', 'true']);
+    expect([...container.querySelectorAll('.sheet__take')].map((b) => b.textContent)).toEqual(['= Same', '= Same']);
+    type('Burger King Bahnhofplatz');
+    expect(sameness()).toEqual(['false', 'false']);
+    expect([...container.querySelectorAll('.sheet__take')].map((b) => b.textContent)).toEqual(['↓ Use', '↓ Use']);
+    click(button('Cancel'));
+    click(line('opening_hours'));
+    expect(sameness()).toEqual(['false', 'true']);
+    click(tile('Mo-Sa 09:00-24:00'));
+    expect(sameness()).toEqual(['true', 'false']);
+    expect(container.querySelector('.sheet__value--osm')!.classList).toContain('sheet__value--same');
   });
 
   it('takes the source’s value of a different line with Done', () => {

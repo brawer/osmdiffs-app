@@ -1911,13 +1911,15 @@ button.legend-card__row:hover {
   text-overflow: ellipsis;
 }
 
-.sheet__picks > :nth-child(1),
-.sheet__picks > :nth-child(3) {
+.sheet__pick-head--osm,
+.sheet__value--osm,
+.sheet__take--osm {
   grid-column: 1;
 }
 
-.sheet__picks > :nth-child(2),
-.sheet__picks > :nth-child(4) {
+.sheet__pick-head--src,
+.sheet__value--src,
+.sheet__take--src {
   grid-column: 3;
 }
 
@@ -1925,44 +1927,77 @@ button.legend-card__row:hover {
   grid-column: 1;
 }
 
-.sheet__tile {
-  display: flex;
-  align-items: flex-start;
+.sheet__pick-head {
+  grid-row: 1;
+}
+
+.sheet__value {
+  grid-row: 2;
+}
+
+.sheet__take {
+  grid-row: 3;
+}
+
+/* A source's value: read-only content in a darker paper than the card,
+   so it doesn't look like the white field the mapper types in. */
+.sheet__value {
   min-width: 0;
   padding: 6px 8px;
-  border: none;
   border-radius: 7px;
-  background: var(--paper);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 14%, transparent);
+  background: var(--card-deep);
   color: var(--ink);
-  font: inherit;
-  text-align: left;
   overflow-wrap: anywhere;
-  cursor: pointer;
 }
 
-@media (hover: hover) {
-  .sheet__tile:hover {
-    box-shadow: inset 0 0 0 1px var(--ink-soft);
-  }
-}
-
-.sheet__tile--none {
+.sheet__value--none {
   color: var(--ink-faint);
   font-style: italic;
 }
 
-.sheet__tile--on,
-.sheet__tile--on:hover {
-  box-shadow: inset 0 0 0 2px var(--line-accent);
+/* The button under a value that copies it into the field. */
+.sheet__take {
+  justify-self: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border: none;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
 }
 
-.sheet__picks .sheet__pick-hint {
-  grid-column: 1 / -1;
-  padding-top: 4px;
-  color: var(--ink-faint);
-  font-size: 0.72rem;
-  text-align: center;
+/* "↓ Use" is a pill button; once the field holds the value, the pill
+   reads "= Same" and it and the value take a tint of the category's
+   colour. Both pills can say "= Same" when the two sources agree. */
+.sheet__take {
+  padding: 5px 12px;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 25%, transparent);
+  background: var(--paper-raised);
+  font-size: 0.8rem;
+}
+
+@media (hover: hover) {
+  .sheet__take:not(.sheet__take--same):hover {
+    background: var(--ink);
+    color: var(--paper-raised);
+  }
+}
+
+.sheet__take--same {
+  cursor: default;
+}
+
+.sheet__take--same,
+.sheet__value--same {
+  box-shadow: none;
+  background: color-mix(in srgb, var(--line-accent) 20%, var(--card));
+  color: var(--ink);
 }
 
 .sheet__card--open .sheet__card-arrow {
@@ -2021,7 +2056,7 @@ button.legend-card__row:hover {
 }
 
 .sheet__button:focus-visible,
-.sheet__tile:focus-visible,
+.sheet__take:focus-visible,
 .sheet__edit-button:focus-visible {
   outline: 2px solid var(--line-accent, var(--accent));
   outline-offset: 2px;
