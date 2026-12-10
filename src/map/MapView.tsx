@@ -78,19 +78,23 @@ interface MapViewProps {
   overlay: Overlay | null;
   // A click on the map: the feature that was hit, if any, and where.
   onClick?: (feature: maplibregl.MapGeoJSONFeature | undefined, lngLat: maplibregl.LngLat) => void;
+  // When the mouse or a finger goes down on a feature, before the click
+  // that may follow on release: to start fetching what the click will
+  // need.
+  onPress?: (feature: maplibregl.MapGeoJSONFeature) => void;
   // Hands out the map once it exists, and null once it's gone.
   onMapReady?: (map: maplibregl.Map | null) => void;
 }
 
-export default function MapView({ initialCamera, onCameraChange, overlay, onClick, onMapReady }: MapViewProps) {
+export default function MapView({ initialCamera, onCameraChange, overlay, onClick, onPress, onMapReady }: MapViewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const initialCameraRef = useRef(initialCamera);
   const overlayRef = useRef(overlay);
-  const callbacks = useRef({ onCameraChange, onClick, onMapReady });
+  const callbacks = useRef({ onCameraChange, onClick, onPress, onMapReady });
   useEffect(() => {
-    callbacks.current = { onCameraChange, onClick, onMapReady };
-  }, [onCameraChange, onClick, onMapReady]);
+    callbacks.current = { onCameraChange, onClick, onPress, onMapReady };
+  }, [onCameraChange, onClick, onPress, onMapReady]);
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -128,6 +132,13 @@ export default function MapView({ initialCamera, onCameraChange, overlay, onClic
     map.on('click', (e) => {
       callbacks.current.onClick?.(nearestFeature(map, hits(e.point), e.point), e.lngLat);
     });
+    const press = (e: maplibregl.MapMouseEvent | maplibregl.MapTouchEvent) => {
+      if (!callbacks.current.onPress || ('points' in e && e.points.length !== 1)) return;
+      const feature = nearestFeature(map, hits(e.point), e.point);
+      if (feature) callbacks.current.onPress(feature);
+    };
+    map.on('mousedown', press);
+    map.on('touchstart', press);
     // An icon name that the sprite doesn't have, as from a pipeline run
     // that is newer than the app, leaves just the dot: MapLibre would
     // otherwise log a warning for every such feature.

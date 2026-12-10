@@ -125,7 +125,11 @@ interface LineProps {
 // A line that is the same in both, or different, and edits nothing.
 function PlainLine({ row, state, compare, source, warned, version, labelOf, extra, onEdit }: LineProps) {
   return (
-    <tr className={`sheet__line sheet__line--${state}`} onClick={lineClick(onEdit)}>
+    <tr
+      className={`sheet__line sheet__line--${state}`}
+      onClick={lineClick(onEdit)}
+      data-pressable={onEdit ? '' : undefined}
+    >
       <th scope="row">
         <Key row={row} warned={warned} />
       </th>
@@ -148,7 +152,7 @@ function EditedLine({ row, compare, after, source, warned, version, labelOf, ext
   // When the new value is the source's, what differs is marked on both.
   const fromSource = after !== null && after === source;
   return (
-    <tr className="sheet__line sheet__line--edited" onClick={lineClick(onEdit)}>
+    <tr className="sheet__line sheet__line--edited" onClick={lineClick(onEdit)} data-pressable={onEdit ? '' : undefined}>
       <td colSpan={compare ? 4 : 3}>
         <div className={`sheet__card ${compare ? '' : 'sheet__card--osm-only'}`}>
           <span className="sheet__card-key">
