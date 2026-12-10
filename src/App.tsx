@@ -536,10 +536,11 @@ export default function App() {
 
   const toggleClass = useCallback((key: ClassKey) => setHiddenClasses((h) => toggled(h, key)), []);
 
-  // Escape closes the drawer, or else the panel.
+  // Escape closes the drawer, or else the panel; unless something inside
+  // took it first, such as an open line of the tag sheet or a menu.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
       if (drawerOpen) setDrawerOpen(false);
       else if (getRoute().selection) select(undefined);
       else if (getRoute().view.kind !== 'map') closeView();

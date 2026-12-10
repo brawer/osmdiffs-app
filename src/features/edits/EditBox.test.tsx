@@ -185,10 +185,13 @@ describe('editing a line of the tag sheet', () => {
     expect(seen).toEqual({ decisions: {}, open: undefined });
     click(line('opening_hours'));
     type('Mo-Fr 10:00-12:00');
+    // The app closes the panel on an Esc that nothing took first.
+    const esc = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
     act(() => {
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      field().dispatchEvent(esc);
     });
     expect(seen).toEqual({ decisions: {}, open: undefined });
+    expect(esc.defaultPrevented).toBe(true);
   });
 
   it('opens no other line while one is open', () => {

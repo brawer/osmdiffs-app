@@ -71,6 +71,8 @@ export default function EditActions({
     if (!menuOpen) return;
     const close = (e: Event) => {
       if (e instanceof KeyboardEvent ? e.key === 'Escape' : !rootRef.current?.contains(e.target as Node)) {
+        // Closes the menu, not the panel underneath.
+        if (e instanceof KeyboardEvent) e.preventDefault();
         setMenu('');
       }
     };
