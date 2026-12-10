@@ -1872,8 +1872,12 @@ button.legend-card__row:hover {
   box-shadow: var(--card-shadow-open);
 }
 
+/* The open card has the whole width: its key is a heading on a line of
+   its own, so that a long key such as opening_hours needn't wrap, and
+   the values and the field below it get the key column's room too. */
 .sheet__card--open .sheet__card-key {
-  padding-top: 22px;
+  grid-column: 1 / -1;
+  padding: 8px 10px 0;
 }
 
 .sheet__card > .sheet__note {
@@ -1885,16 +1889,17 @@ button.legend-card__row:hover {
   line-height: 1.4;
 }
 
-.sheet__card--open .sheet__card-key:has(+ .sheet__note) {
-  padding-top: 6px;
+.sheet__card--open > .sheet__note {
+  grid-column: 1 / -1;
+  padding: 2px 10px 2px;
 }
 
 .sheet__picks {
-  grid-column: 2 / -1;
+  grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: 1fr var(--sheet-mark) 1fr;
+  grid-template-columns: 1fr 14px 1fr;
   row-gap: 4px;
-  padding: 6px 8px 0 0;
+  padding: 18px 10px 0;
 }
 
 .sheet__card--osm-only .sheet__picks {
@@ -1911,13 +1916,15 @@ button.legend-card__row:hover {
   text-overflow: ellipsis;
 }
 
-.sheet__picks > :nth-child(1),
-.sheet__picks > :nth-child(3) {
+.sheet__pick-head--osm,
+.sheet__value--osm,
+.sheet__take--osm {
   grid-column: 1;
 }
 
-.sheet__picks > :nth-child(2),
-.sheet__picks > :nth-child(4) {
+.sheet__pick-head--src,
+.sheet__value--src,
+.sheet__take--src {
   grid-column: 3;
 }
 
@@ -1925,53 +1932,128 @@ button.legend-card__row:hover {
   grid-column: 1;
 }
 
-.sheet__tile {
+.sheet__pick-head {
+  grid-row: 1;
+}
+
+.sheet__value {
+  grid-row: 2;
+}
+
+.sheet__take {
+  grid-row: 3;
+}
+
+/* A source's value: read-only content in a darker paper than the card,
+   so it doesn't look like the white field the mapper types in. */
+.sheet__value {
   display: flex;
   align-items: flex-start;
   min-width: 0;
   padding: 6px 8px;
   border: none;
   border-radius: 7px;
-  background: var(--paper);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 14%, transparent);
+  background: var(--card-deep);
   color: var(--ink);
   font: inherit;
+  line-height: inherit;
   text-align: left;
   overflow-wrap: anywhere;
   cursor: pointer;
 }
 
-@media (hover: hover) {
-  .sheet__tile:hover {
-    box-shadow: inset 0 0 0 1px var(--ink-soft);
-  }
+.sheet__value--same {
+  cursor: default;
 }
 
-.sheet__tile--none {
+.sheet__value--none {
   color: var(--ink-faint);
   font-style: italic;
 }
 
-.sheet__tile--on,
-.sheet__tile--on:hover {
-  box-shadow: inset 0 0 0 2px var(--line-accent);
+/* The round ↓ under a value copies it into the field, as a click on
+   the card does. A short stem of the card's paper joins it to the
+   card, so the value seems to come down when it is pressed. Once the
+   field holds the value, the ↓ turns into a quiet = in the ≠ mark's
+   grey on the card's paper, and the stem runs on down to the field. Neither has colour:
+   the accent stays the field's, the one thing being edited. */
+.sheet__picks {
+  --stem: 6px;
+  --disc: 22px;
 }
 
-.sheet__picks .sheet__pick-hint {
-  grid-column: 1 / -1;
-  padding-top: 4px;
-  color: var(--ink-faint);
-  font-size: 0.72rem;
-  text-align: center;
+.sheet__take {
+  position: relative;
+  display: grid;
+  place-items: center;
+  justify-self: center;
+  width: var(--disc);
+  min-height: 26px;
+  cursor: pointer;
+}
+
+.sheet__take--same {
+  cursor: default;
+}
+
+.sheet__take::before {
+  content: '';
+  position: absolute;
+  top: -5px;
+  height: calc(50% + 5px);
+  left: 50%;
+  width: var(--stem);
+  margin-left: calc(var(--stem) / -2);
+  background: var(--card-deep);
+}
+
+.sheet__take--same::before {
+  height: auto;
+  bottom: -6px;
+}
+
+.sheet__disc {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--disc);
+  height: var(--disc);
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 28%, transparent);
+  background: var(--paper-raised);
+  color: var(--ink);
+  font-size: 0.78rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.sheet__take--same .sheet__disc {
+  box-shadow: none;
+  background: var(--card-deep);
+  color: var(--mark-different);
+  font-size: 0.9rem;
+}
+
+@media (hover: hover) {
+  .sheet__value:not(.sheet__value--same):hover,
+  .sheet__value:not(.sheet__value--same):has(+ .sheet__take:hover) {
+    background: color-mix(in srgb, var(--ink) 7%, var(--card-deep));
+  }
+
+  .sheet__value:not(.sheet__value--same):hover + .sheet__take .sheet__disc,
+  .sheet__take:not(.sheet__take--same):hover .sheet__disc {
+    background: var(--ink);
+    color: var(--paper-raised);
+  }
 }
 
 .sheet__card--open .sheet__card-arrow {
-  padding-top: 14px;
+  display: none;
 }
 
 .sheet__edit {
-  grid-column: 2 / -1;
-  padding: 6px 8px 0 0;
+  grid-column: 1 / -1;
+  padding: 6px 10px 0;
 }
 
 .sheet__field {
@@ -2000,7 +2082,7 @@ button.legend-card__row:hover {
   display: flex;
   justify-content: flex-end;
   gap: 6px;
-  margin-top: 8px;
+  margin-top: 18px;
 }
 
 .sheet__button {
@@ -2021,10 +2103,34 @@ button.legend-card__row:hover {
 }
 
 .sheet__button:focus-visible,
-.sheet__tile:focus-visible,
+.sheet__value:focus-visible,
 .sheet__edit-button:focus-visible {
   outline: 2px solid var(--line-accent, var(--accent));
   outline-offset: 2px;
+}
+
+/* On a phone, the open line is a full-screen dialog over the app, so the
+   values, the field and the keyboard needn't share a half-open sheet. */
+@media (max-width: 899px) {
+  .sheet__card--open {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    align-content: start;
+    overflow-y: auto;
+    padding: calc(env(safe-area-inset-top) + 14px) 6px calc(env(safe-area-inset-bottom) + 20px);
+    border-radius: 0;
+    box-shadow: none;
+    overscroll-behavior: contain;
+  }
+
+  .sheet__card--open .sheet__card-key {
+    font-size: 1.15rem;
+  }
+
+  .sheet__card--open .sheet__button {
+    padding: 9px 18px;
+  }
 }
 
 /* The one-time hint on a touch screen. */
