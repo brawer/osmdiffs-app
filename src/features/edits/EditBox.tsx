@@ -13,10 +13,14 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import BreakableKey from '../../components/BreakableKey.tsx';
+import { useWideScreen } from '../../lib/useWideScreen.ts';
 import { classToken } from './classes.ts';
 import { fieldValue, initialText, sourceValue, type LineDecision, type LineState } from './plan.ts';
 import type { SheetRow } from './sheetRows.ts';
 import { SourceLabel, type Mark } from './SourceLabel.tsx';
+
+// Marks the history entry of a line open as a full-screen dialog.
+const SHEET_LINE_STATE = 'osmdiffsSheetLine';
 
 interface EditBoxProps {
   row: SheetRow;
@@ -100,6 +104,37 @@ export default function EditBox({ row, decision, state, compare, mark, sourceNam
     field.setSelectionRange(field.value.length, field.value.length);
     cardRef.current?.scrollIntoView?.({ block: 'nearest' });
   }, []);
+
+  // On a phone the open line is a full-screen dialog, so the system's Back
+  // (Android's back button or gesture) should close it as Cancel does,
+  // rather than leave the place. While it is open, it has a history entry
+  // of its own with the same URL; Back pops that, and any other way of
+  // closing it takes the entry away again. The entry is pushed a tick
+  // late, so that React's development double mount pushes only one.
+  const wide = useWideScreen();
+  const cancelRef = useRef(onCancel);
+  useEffect(() => {
+    cancelRef.current = onCancel;
+  });
+  useEffect(() => {
+    if (wide) return;
+    let pushed = false;
+    let popped = false;
+    const onPop = () => {
+      popped = true;
+      cancelRef.current();
+    };
+    const timer = window.setTimeout(() => {
+      window.history.pushState({ ...(window.history.state ?? {}), [SHEET_LINE_STATE]: true }, '');
+      window.addEventListener('popstate', onPop);
+      pushed = true;
+    });
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('popstate', onPop);
+      if (pushed && !popped && window.history.state?.[SHEET_LINE_STATE]) window.history.back();
+    };
+  }, [wide]);
 
   // Esc cancels wherever the focus is; until the mapper touches the
   // card, so does a tap outside it.
