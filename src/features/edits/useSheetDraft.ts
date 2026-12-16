@@ -17,6 +17,12 @@ export interface SheetDraft {
   setOpen: (key: string | undefined) => void;
   // Sets one line's decision; undefined takes it back to the default.
   decide: (key: string, decision: LineDecision | undefined) => void;
+  // The keys of the lines that the mapper has looked at and settled,
+  // even if only by keeping the default value, for the contact card
+  // (ContactCard), which asks a person to review every line where the
+  // two sources disagree.
+  reviewed: ReadonlySet<string>;
+  review: (key: string) => void;
   // The sheet's lines, as the panel last drew them, for the footer;
   // undefined before the panel has drawn a sheet.
   rows: readonly SheetRow[] | undefined;
@@ -28,9 +34,11 @@ interface State {
   decisions: Decisions;
   open: string | undefined;
   rows?: readonly SheetRow[] | undefined;
+  reviewed?: ReadonlySet<string>;
 }
 
 const NONE: Decisions = {};
+const NO_KEYS: ReadonlySet<string> = new Set();
 
 export function useSheetDraft(place: string): SheetDraft {
   const [state, setState] = useState<State>({ place, decisions: NONE, open: undefined });
@@ -51,10 +59,28 @@ export function useSheetDraft(place: string): SheetDraft {
       }),
     [place],
   );
+  const review = useCallback(
+    (key: string) =>
+      setState((s) => {
+        const reviewed = new Set(s.place === place ? s.reviewed : undefined);
+        reviewed.add(key);
+        return s.place === place ? { ...s, reviewed } : { place, decisions: NONE, open: undefined, reviewed };
+      }),
+    [place],
+  );
   const setRows = useCallback(
     (rows: readonly SheetRow[] | undefined) =>
       setState((s) => (s.place === place ? { ...s, rows } : { place, decisions: NONE, open: undefined, rows })),
     [place],
   );
-  return { decisions: current.decisions, open: current.open, setOpen, decide, rows: current.rows, setRows };
+  return {
+    decisions: current.decisions,
+    open: current.open,
+    setOpen,
+    decide,
+    reviewed: current.reviewed ?? NO_KEYS,
+    review,
+    rows: current.rows,
+    setRows,
+  };
 }

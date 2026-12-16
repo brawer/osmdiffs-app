@@ -7,6 +7,7 @@
 import type { MouseEvent, ReactNode } from 'react';
 import { routeToUrl, type Route } from '../lib/route.ts';
 import { getRoute, navigate } from '../lib/useRoute.ts';
+import { activeExperiments } from '../lib/experiments.ts';
 
 interface LinkProps {
   // The route to go to, built from the current one; keeps the camera
@@ -28,7 +29,7 @@ export default function Link({ to, className, onNavigate, ariaCurrent, children 
   };
   return (
     <a
-      href={routeToUrl(to(getRoute()))}
+      href={routeToUrl(to(getRoute()), activeExperiments())}
       className={className}
       onClick={onClick}
       aria-current={ariaCurrent ? 'page' : undefined}

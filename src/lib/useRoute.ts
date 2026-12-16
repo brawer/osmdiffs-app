@@ -7,6 +7,7 @@
 
 import { useSyncExternalStore } from 'react';
 import { parseRoute, routeToUrl, type Route } from './route.ts';
+import { activeExperiments } from './experiments.ts';
 
 const listeners = new Set<() => void>();
 let current: Route = parseRoute(window.location.pathname, window.location.search);
@@ -33,7 +34,7 @@ export function getRoute(): Route {
 // adding one, for changes that shouldn't each take a press of the back
 // button, such as the map camera following a pan.
 export function navigate(route: Route, { replace = false }: { replace?: boolean } = {}): void {
-  const url = routeToUrl(route);
+  const url = routeToUrl(route, activeExperiments());
   current = route;
   if (url !== window.location.pathname + window.location.search) {
     if (replace) {

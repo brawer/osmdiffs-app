@@ -28,7 +28,9 @@ import { formatMeters } from './format.ts';
 import IconDisc from './IconDisc.tsx';
 import { OsmVersion, SourceLabel } from './SourceLabel.tsx';
 import { atpMapUrl, osmLink, osmUrl, spiderNames } from './sourceLinks.ts';
+import ContactCard from './ContactCard.tsx';
 import EditSheet from './EditSheet.tsx';
+import { hasExperiment } from '../../lib/experiments.ts';
 import type { SheetDraft } from './useSheetDraft.ts';
 import { sheetRows } from './sheetRows.ts';
 import { streetLevelPages } from './verify.ts';
@@ -234,19 +236,36 @@ export default function ContextDetail({ detail, osm, keyIndex, correction, draft
         )}
         {side?.note && <p className="edit__status">{side.note}</p>}
         {rowsOfSheet && heads ? (
-          <EditSheet
-            rows={rowsOfSheet}
-            decisions={draft?.decisions ?? NO_DECISIONS}
-            open={draft?.open}
-            onOpen={draft?.setOpen}
-            onDecide={draft?.decide}
-            mark={mark}
-            osmHead={heads.osm}
-            atpHead={heads.atp}
-            version={record.osm?.version}
-            labelOf={labelOf}
-            warnedKeys={NO_KEYS}
-          />
+          hasExperiment('card') ? (
+            <ContactCard
+              rows={rowsOfSheet}
+              decisions={draft?.decisions ?? NO_DECISIONS}
+              reviewed={draft?.reviewed}
+              open={draft?.open}
+              onOpen={draft?.setOpen}
+              onDecide={draft?.decide}
+              onReview={draft?.review}
+              mark={mark}
+              osmHead={heads.osm}
+              atpHead={heads.atp}
+              labelOf={labelOf}
+              warnedKeys={NO_KEYS}
+            />
+          ) : (
+            <EditSheet
+              rows={rowsOfSheet}
+              decisions={draft?.decisions ?? NO_DECISIONS}
+              open={draft?.open}
+              onOpen={draft?.setOpen}
+              onDecide={draft?.decide}
+              mark={mark}
+              osmHead={heads.osm}
+              atpHead={heads.atp}
+              version={record.osm?.version}
+              labelOf={labelOf}
+              warnedKeys={NO_KEYS}
+            />
+          )
         ) : Object.keys(atpTags).length > 0 ? (
           <TagTable atp={atpTags} labelOf={labelOf} />
         ) : (

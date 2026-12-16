@@ -2737,3 +2737,289 @@ a.tag-url {
 tr[data-pressed] {
   background-image: none !important;
 }
+
+/* The contact card (experiment `card`, ContactCard.tsx): the tag sheet
+   in groups, as in an address book. Each group is a rounded box of
+   lines; a line has a dimmed icon, its value in a larger size, and at
+   its end why it waits for review, if it does. */
+
+.card__summary {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 0.875rem;
+  color: var(--ink-soft);
+}
+
+.card__count {
+  border-radius: 999px;
+  padding: 1px 10px;
+  font-weight: 700;
+  background: var(--paper-dim);
+}
+
+.card__count--review {
+  background: var(--review-bg);
+  color: var(--review-ink);
+  box-shadow: inset 0 0 0 1.5px var(--review-line);
+}
+
+.card__heads {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+}
+
+.card__head {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0 6px;
+}
+
+.card__group {
+  margin-top: 14px;
+}
+
+.card__group-title {
+  margin: 0 0 6px 10px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+.card__box,
+.card__parts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.card__box {
+  background: var(--paper-raised);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.card__box > li + li,
+.card__parts > li {
+  border-top: 1px solid var(--border);
+}
+
+.card__parts {
+  padding-left: 34px;
+}
+
+.card__line {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 10px 10px 12px;
+  font-size: 1.125rem;
+  line-height: 1.35;
+  cursor: default;
+}
+
+.card__line[data-pressable] {
+  cursor: pointer;
+}
+
+.card__line--review {
+  margin: 3px;
+  padding: 7px 7px 7px 9px;
+  background: var(--review-bg);
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 2px var(--review-line);
+}
+
+.card__icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 3px;
+  fill: none;
+  stroke: var(--ink-faint);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.75;
+}
+
+.card__line--review .card__icon {
+  stroke: var(--review-ink);
+  opacity: 1;
+}
+
+.card__value,
+.card__edit {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  display: flex;
+  flex-direction: column;
+}
+
+.card__caption {
+  font-size: 0.8125rem;
+  color: var(--ink-faint);
+  overflow-wrap: anywhere;
+}
+
+.card__extra {
+  font-size: 0.875rem;
+}
+
+.card__none {
+  color: var(--ink-faint);
+  font-style: italic;
+}
+
+.card__badge {
+  flex: none;
+  margin-top: 3px;
+  border: 0;
+  background: none;
+  padding: 0 2px;
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--ink-faint);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.card__badge--review {
+  color: var(--review-ink);
+}
+
+.card__pencil {
+  opacity: 0;
+}
+
+.card__line:hover .card__pencil,
+.card__badge:focus-visible .card__pencil {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .card__pencil {
+    opacity: 0.6;
+  }
+}
+
+.card__chevron {
+  display: inline-block;
+  margin-left: 6px;
+  font-size: 1.125rem;
+  transition: transform 0.15s;
+}
+
+.card__chevron--open {
+  transform: rotate(90deg);
+}
+
+.card--focus .card__box > li:not(.card__line--open):not(:has(.card__line--open)),
+.card--focus .card__address > .card__line,
+.card--focus .card__parts > li:not(.card__line--open),
+.card--focus .card__summary,
+.card--focus .card__more,
+.card--focus .card__group:not(:has(.card__line--open)) .card__group-title {
+  opacity: 0.45;
+}
+
+.card__line--open {
+  position: relative;
+  z-index: 1;
+  background: var(--paper-raised);
+  border-radius: 10px;
+  box-shadow: var(--card-shadow-open);
+}
+
+.card__field {
+  width: 100%;
+  resize: none;
+  overflow: hidden;
+  border: 2px solid var(--accent);
+  border-radius: 8px;
+  padding: 6px 8px;
+  font: inherit;
+  font-size: 1.0625rem;
+  color: var(--ink);
+  background: var(--paper);
+}
+
+.card__note {
+  margin: 6px 0 0;
+  font-size: 0.875rem;
+  color: var(--ink-soft);
+}
+
+.card__menu {
+  margin-top: 6px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--paper-raised);
+  box-shadow: var(--card-shadow);
+}
+
+.card__option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: none;
+  padding: 8px 10px;
+  font: inherit;
+  text-align: left;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.card__option:hover,
+.card__option[data-pressed] {
+  background: var(--accent-soft);
+}
+
+.card__option-who {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--ink-faint);
+}
+
+.card__option-value {
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.card__option--current .card__option-who::after {
+  content: ' ✓';
+  color: var(--accent);
+}
+
+.card__menu-foot {
+  padding: 5px 10px;
+  font-size: 0.75rem;
+  color: var(--ink-faint);
+}
+
+@media (hover: none) {
+  .card__menu-foot {
+    display: none;
+  }
+}
+
+.card__more {
+  margin: 8px 0 0 10px;
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-size: 0.9375rem;
+  color: var(--accent);
+  cursor: pointer;
+}

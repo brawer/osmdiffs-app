@@ -23,7 +23,9 @@ import { formatMeters } from './format.ts';
 import IconDisc from './IconDisc.tsx';
 import KeyEditsLink from './KeyEditsLink.tsx';
 import BreakableKey from '../../components/BreakableKey.tsx';
+import ContactCard from './ContactCard.tsx';
 import EditSheet from './EditSheet.tsx';
+import { hasExperiment } from '../../lib/experiments.ts';
 import type { SheetDraft } from './useSheetDraft.ts';
 import { applyPlan, planOf, type Decisions } from './plan.ts';
 import { atpFromChanges, osmFromChanges, sheetRows } from './sheetRows.ts';
@@ -212,6 +214,15 @@ function atpHead(record: EditRecord, source: EditSource, keyIndex: KeyIndex | un
   };
 }
 
+// The head of the OpenStreetMap column: a link to the element, and its
+// version, checked against the live one.
+function osmHead(element: NonNullable<EditRecord['osm']>, live: OsmElementState): SourceHead {
+  return {
+    ...osmLink(element),
+    note: element.version !== undefined && <OsmVersion version={element.version} live={live} />,
+  };
+}
+
 // After the brand, operator and network, a link to all of their edits
 // (osmdiffs-app#54).
 function keyEditLinks(after: Record<string, string>, keyIndex: KeyIndex | undefined): Record<string, ReactNode> {
@@ -271,6 +282,7 @@ export default function EditDetail({ detail, osm, keyIndex, conflated, draft }: 
 
   const create = record.action === 'create';
   const after = create || !record.osm ? tagsAfter(rows, undefined) : applyPlan(live ?? osmFromChanges(record.changes), planOf(rowsOfSheet ?? [], decisions));
+  const sourceHead = source ? atpHead(record, source, keyIndex) : undefined;
   const warned = new Set(record.warnings.flatMap((code) => warningText(code, undefined).key ?? []));
   return (
     <article className="edit">
@@ -294,23 +306,38 @@ export default function EditDetail({ detail, osm, keyIndex, conflated, draft }: 
       )}
       {!create && record.osm && osm.status !== 'deleted' && (
         <section className="edit__section">
-          <EditSheet
-            rows={rowsOfSheet ?? []}
-            decisions={decisions}
-            open={draft?.open}
-            onOpen={draft?.setOpen}
-            onDecide={draft?.decide}
-            mark={record}
-            osmHead={{
-              ...osmLink(record.osm),
-              note: record.osm.version !== undefined && <OsmVersion version={record.osm.version} live={osm} />,
-            }}
-            atpHead={source ? atpHead(record, source, keyIndex) : undefined}
-            version={record.osm.version}
-            labelOf={labelOf}
-            warnedKeys={warned}
-            extras={keyEditLinks(after, keyIndex)}
-          />
+          {hasExperiment('card') ? (
+            <ContactCard
+              rows={rowsOfSheet ?? []}
+              decisions={decisions}
+              reviewed={draft?.reviewed}
+              open={draft?.open}
+              onOpen={draft?.setOpen}
+              onDecide={draft?.decide}
+              onReview={draft?.review}
+              mark={record}
+              osmHead={osmHead(record.osm, osm)}
+              atpHead={sourceHead}
+              labelOf={labelOf}
+              warnedKeys={warned}
+              extras={keyEditLinks(after, keyIndex)}
+            />
+          ) : (
+            <EditSheet
+              rows={rowsOfSheet ?? []}
+              decisions={decisions}
+              open={draft?.open}
+              onOpen={draft?.setOpen}
+              onDecide={draft?.decide}
+              mark={record}
+              osmHead={osmHead(record.osm, osm)}
+              atpHead={sourceHead}
+              version={record.osm.version}
+              labelOf={labelOf}
+              warnedKeys={warned}
+              extras={keyEditLinks(after, keyIndex)}
+            />
+          )}
         </section>
       )}
       <Sources sources={record.sources} keyIndex={keyIndex} />

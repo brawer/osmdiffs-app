@@ -1,0 +1,489 @@
+// SPDX-FileCopyrightText: 2026 Sascha Brawer <sascha@brawer.ch>
+// SPDX-License-Identifier: MIT
+
+// The tag sheet as a contact card, as in an address book (experiment
+// `card`, ?x=card): for people who don't know OpenStreetMap's tags. The
+// lines come in groups (cardLines.ts), each with a dimmed icon and, where
+// the icon doesn't say it, a few words; one value per line, in a larger
+// size than the sheet's. A web address is plain text, so that a click
+// on it opens the line rather than the page. A line where OpenStreetMap and the source
+// disagree, or where only the source has a value, or where the edit
+// would remove a tag, has a yellow outline and says why, until a person
+// settles it.
+//
+// Clicking a line opens it in place: a field with its value, and under
+// it a menu with OpenStreetMap's value and the source's. Picking one, or
+// Enter in the field, settles the line; Esc or a tap outside leaves it
+// as it was. The address is one line, formatted; clicking it shows its
+// parts, each a line of its own.
+//
+// The lines, decisions and plan are the tag sheet's (plan.ts), so the
+// footer's editor links read the same changes either way.
+
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
+import { onTapOutside } from '../../lib/press.ts';
+import {
+  addressLines,
+  captionOf,
+  cardGroups,
+  GROUP_TITLES,
+  iconOf,
+  isAddressKey,
+  pendingReview,
+  REVIEW_LABELS,
+  shownValue,
+  type Icon,
+  type Review,
+} from './cardLines.ts';
+import { decide, fieldValue, sourceValue, valueAfter, type Decisions, type LineDecision } from './plan.ts';
+import type { SheetRow } from './sheetRows.ts';
+import { SourceHeadCell, type Mark, type SourceHead } from './SourceLabel.tsx';
+import { TagValue, type LabelOf } from './TagDiff.tsx';
+import { concerns } from './tagDiff.ts';
+import { lineNote } from './words.ts';
+
+const PATHS: Readonly<Record<Icon, ReactNode>> = {
+  tag: (
+    <>
+      <path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z" />
+      <circle cx="8" cy="8" r="1.5" />
+    </>
+  ),
+  pin: (
+    <>
+      <path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z" />
+      <circle cx="12" cy="9.5" r="2.5" />
+    </>
+  ),
+  globe: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z" />
+    </>
+  ),
+  link: <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />,
+  phone: <path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z" />,
+  fax: (
+    <>
+      <path d="M7 9V3h10v6M7 17H4v-8h16v8h-3" />
+      <path d="M7 14h10v7H7z" />
+    </>
+  ),
+  mail: (
+    <>
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="m3 7 9 6 9-6" />
+    </>
+  ),
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
+    </>
+  ),
+};
+
+function LineIcon({ icon }: { icon: Icon | undefined }) {
+  return (
+    <svg className="card__icon" viewBox="0 0 24 24" aria-hidden="true">
+      {icon && PATHS[icon]}
+    </svg>
+  );
+}
+
+// A click on a line opens it, unless it was on a link or button in it.
+function lineClick(onOpen: (() => void) | undefined) {
+  if (!onOpen) return undefined;
+  return (e: MouseEvent) => {
+    if ((e.target as Element).closest('a, button')) return;
+    onOpen();
+  };
+}
+
+// The line's control at its end: why it waits for review, or else a
+// pencil that shows on hover.
+function LineButton({
+  review,
+  warned,
+  edited,
+  name,
+  onOpen,
+}: {
+  review: Review | undefined;
+  warned: boolean;
+  edited: boolean;
+  name: string;
+  onOpen: (() => void) | undefined;
+}) {
+  const label = review ? REVIEW_LABELS[review] : edited ? 'Edited' : '';
+  const content = (
+    <>
+      {warned && <span aria-hidden="true">⚠ </span>}
+      {label}
+      {!review && (
+        <span className="card__pencil" aria-hidden="true">
+          {' '}
+          ✎
+        </span>
+      )}
+    </>
+  );
+  if (!onOpen) return label ? <span className={`card__badge ${review ? 'card__badge--review' : ''}`}>{label}</span> : null;
+  return (
+    <button
+      type="button"
+      className={`card__badge ${review ? 'card__badge--review' : ''}`}
+      title={`${label ? `${label}. ` : ''}Edit ${name}`}
+      onClick={(e) => {
+        e.stopPropagation();
+        onOpen();
+      }}
+    >
+      {content}
+      <span className="visually-hidden">Edit {name}</span>
+    </button>
+  );
+}
+
+interface Option {
+  // Who says so: OpenStreetMap, the source, or both.
+  who: string;
+  value: string | null;
+}
+
+// The values to offer for a line: OpenStreetMap's and the source's, as
+// one when they agree.
+function optionsOf(row: SheetRow, sourceName: string | undefined): Option[] {
+  const osm = row.osm ?? null;
+  const options: Option[] = [{ who: 'OpenStreetMap', value: osm }];
+  if (row.agreement !== 'none') {
+    const source = sourceValue(row) ?? null;
+    const who = sourceName ?? 'AllThePlaces';
+    if (source === osm) options[0] = { who: `OpenStreetMap · ${who}`, value: osm };
+    else options.push({ who, value: source });
+  }
+  return options;
+}
+
+// An open line: a field, and under it the values to pick from.
+function OpenLine({
+  row,
+  decision,
+  icon,
+  caption,
+  sourceName,
+  note,
+  onPick,
+  onCancel,
+}: {
+  row: SheetRow;
+  decision: LineDecision | undefined;
+  icon: Icon | undefined;
+  caption: string | undefined;
+  sourceName: string | undefined;
+  note: string;
+  onPick: (value: string | null) => void;
+  onCancel: () => void;
+}) {
+  const [text, setText] = useState(() => valueAfter(row, decision) ?? '');
+  const [touched, setTouched] = useState(false);
+  const lineRef = useRef<HTMLLIElement>(null);
+  const fieldRef = useRef<HTMLTextAreaElement>(null);
+  const current = fieldValue(text);
+  const options = optionsOf(row, sourceName);
+
+  useEffect(() => {
+    const field = fieldRef.current;
+    if (!field) return;
+    field.style.height = 'auto';
+    field.style.height = `${field.scrollHeight}px`;
+  }, [text]);
+
+  useEffect(() => {
+    const field = fieldRef.current;
+    field?.focus({ preventScroll: true });
+    field?.setSelectionRange(field.value.length, field.value.length);
+    lineRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, []);
+
+  // Esc closes the line rather than the panel; so does a tap outside,
+  // until the mapper has typed.
+  useEffect(() => {
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      onCancel();
+    };
+    const stopTaps = onTapOutside(
+      document,
+      () => lineRef.current,
+      () => {
+        if (!touched) onCancel();
+      },
+    );
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      stopTaps();
+    };
+  }, [touched, onCancel]);
+
+  const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+      e.preventDefault();
+      onPick(current);
+    }
+  };
+
+  return (
+    <li ref={lineRef} className="card__line card__line--open" role="group" aria-label={`Edit ${row.key}`}>
+      <LineIcon icon={icon} />
+      <div className="card__edit">
+        {caption && <span className="card__caption">{caption}</span>}
+        <textarea
+          ref={fieldRef}
+          className="card__field"
+          rows={1}
+          value={text}
+          placeholder="No value"
+          aria-label={`Value of ${row.key}`}
+          spellCheck={false}
+          autoCapitalize="off"
+          autoCorrect="off"
+          onChange={(e) => {
+            setText(e.target.value);
+            setTouched(true);
+          }}
+          onKeyDown={onKeyDown}
+        />
+        {note && <p className="card__note">{note}</p>}
+        <div className="card__menu" role="listbox" aria-label={`Values for ${row.key}`}>
+          {options.map((option) => (
+            <button
+              key={option.who}
+              type="button"
+              role="option"
+              aria-selected={current === option.value}
+              className={`card__option ${current === option.value ? 'card__option--current' : ''}`}
+              onClick={() => onPick(option.value)}
+            >
+              <span className="card__option-who">{option.who}</span>
+              <span className={`card__option-value ${option.value === null ? 'card__none' : ''}`}>
+                {option.value ?? 'No value'}
+              </span>
+            </button>
+          ))}
+          <div className="card__menu-foot">
+            <span>Enter keeps what you typed · Esc cancels</span>
+          </div>
+        </div>
+      </div>
+    </li>
+  );
+}
+
+interface LineProps {
+  row: SheetRow;
+  decision: LineDecision | undefined;
+  review: Review | undefined;
+  icon: Icon | undefined;
+  caption: string | undefined;
+  warned: boolean;
+  labelOf: LabelOf;
+  extra: ReactNode;
+  onOpen: (() => void) | undefined;
+}
+
+function Line({ row, decision, review, icon, caption, warned, labelOf, extra, onOpen }: LineProps) {
+  const value = shownValue(row, decision, review);
+  const edited = valueAfter(row, decision) !== (row.osm ?? null);
+  return (
+    <li
+      className={`card__line ${review ? 'card__line--review' : ''} ${edited && !review ? 'card__line--edited' : ''}`}
+      onClick={lineClick(onOpen)}
+      data-pressable={onOpen ? '' : undefined}
+    >
+      <LineIcon icon={icon} />
+      <div className="card__value">
+        {caption && <span className="card__caption">{caption}</span>}
+        {value === null ? (
+          <span className="card__none">{row.osm !== undefined ? <s>{row.osm}</s> : 'No value'}</span>
+        ) : (
+          <span>{/^https?:\/\//.test(value) ? value : <TagValue value={value} labelOf={labelOf} />}</span>
+        )}
+        {extra && <span className="card__extra">{extra}</span>}
+      </div>
+      <LineButton review={review} warned={warned} edited={edited} name={row.key} onOpen={onOpen} />
+    </li>
+  );
+}
+
+export interface ContactCardProps {
+  rows: readonly SheetRow[];
+  decisions: Decisions;
+  mark: Mark;
+  osmHead: SourceHead;
+  atpHead: SourceHead | undefined;
+  labelOf: LabelOf;
+  warnedKeys: ReadonlySet<string>;
+  extras?: Readonly<Record<string, ReactNode>> | undefined;
+  // The lines the mapper has settled; see SheetDraft.
+  reviewed?: ReadonlySet<string> | undefined;
+  open?: string | undefined;
+  onOpen?: ((key: string | undefined) => void) | undefined;
+  onDecide?: ((key: string, decision: LineDecision | undefined) => void) | undefined;
+  onReview?: ((key: string) => void) | undefined;
+}
+
+const NO_KEYS: ReadonlySet<string> = new Set();
+
+export default function ContactCard({
+  rows,
+  decisions,
+  mark,
+  osmHead,
+  atpHead,
+  labelOf,
+  warnedKeys,
+  extras,
+  reviewed = NO_KEYS,
+  open,
+  onOpen,
+  onDecide,
+  onReview,
+}: ContactCardProps) {
+  const [addressOpen, setAddressOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const editable = !!onOpen && !!onDecide;
+  const focus = editable && open !== undefined && rows.some((r) => r.key === open);
+  const reviews = new Map(rows.map((r) => [r.key, pendingReview(r, decisions, reviewed)]));
+  const toReview = [...reviews.values()].filter(Boolean).length;
+  const sourceName = atpHead?.name;
+
+  const line = (row: SheetRow, icon: Icon | undefined, caption: string | undefined) => {
+    const decision = decisions[row.key];
+    const warned = !!row.plan && concerns(warnedKeys, row.key);
+    if (focus && row.key === open) {
+      return (
+        <OpenLine
+          key={row.key}
+          row={row}
+          decision={decision}
+          icon={icon}
+          caption={caption}
+          sourceName={sourceName}
+          note={lineNote(row.plan, row.key, warned)}
+          onPick={(value) => {
+            onDecide!(row.key, decide(row, value));
+            onReview?.(row.key);
+            onOpen!(undefined);
+          }}
+          onCancel={() => onOpen!(undefined)}
+        />
+      );
+    }
+    return (
+      <Line
+        key={row.key}
+        row={row}
+        decision={decision}
+        review={reviews.get(row.key)}
+        icon={icon}
+        caption={caption}
+        warned={warned}
+        labelOf={labelOf}
+        extra={extras?.[row.key]}
+        onOpen={editable && !focus ? () => onOpen!(row.key) : undefined}
+      />
+    );
+  };
+
+  // The address as one line, formatted; open, its parts.
+  const address = (parts: SheetRow[]) => {
+    const tags: Record<string, string> = {};
+    for (const row of parts) {
+      const value = shownValue(row, decisions[row.key], reviews.get(row.key));
+      if (value !== null) tags[row.key] = value;
+    }
+    const lines = addressLines(tags);
+    const pending = parts.filter((r) => reviews.get(r.key)).length;
+    const expanded = addressOpen || (focus && isAddressKey(open!));
+    const toggle = () => setAddressOpen((o) => !o);
+    return (
+      <li key="addr" className="card__address">
+        <div
+          className={`card__line ${pending ? 'card__line--review' : ''}`}
+          onClick={(e) => {
+            if (!(e.target as Element).closest('a, button')) toggle();
+          }}
+          data-pressable=""
+        >
+          <LineIcon icon="pin" />
+          <div className="card__value">
+            {lines.length > 0 ? lines.map((l, i) => <span key={i}>{l}</span>) : <span className="card__none">No address</span>}
+          </div>
+          <button
+            type="button"
+            className={`card__badge ${pending ? 'card__badge--review' : ''}`}
+            aria-expanded={expanded}
+            onClick={toggle}
+          >
+            {pending ? (pending === 1 ? '1 to review' : `${pending} to review`) : ''}
+            <span className={`card__chevron ${expanded ? 'card__chevron--open' : ''}`} aria-hidden="true">
+              ›
+            </span>
+            <span className="visually-hidden">{expanded ? 'Hide the address’s parts' : 'Show the address’s parts'}</span>
+          </button>
+        </div>
+        {expanded && <ul className="card__parts">{parts.map((row) => line(row, undefined, captionOf(row.key)))}</ul>}
+      </li>
+    );
+  };
+
+  return (
+    <div className={`card ${focus ? 'card--focus' : ''}`}>
+      <div className="card__summary">
+        <span className={`card__count ${toReview ? 'card__count--review' : ''}`}>
+          {toReview === 0 ? 'Nothing to review' : `${toReview} to review`}
+        </span>
+        <span className="card__heads">
+          <span className="card__head">
+            <SourceHeadCell mark={mark} atp={false} head={osmHead} />
+          </span>
+          {atpHead && (
+            <span className="card__head">
+              <SourceHeadCell mark={mark} atp head={atpHead} />
+            </span>
+          )}
+        </span>
+      </div>
+      {cardGroups(rows).map((group) => {
+        let shown = group.rows;
+        let hidden = 0;
+        if (group.id === 'other' && !moreOpen) {
+          shown = group.rows.filter((r) => reviews.get(r.key) || r.key === open || decisions[r.key]);
+          hidden = group.rows.length - shown.length;
+        }
+        const addressParts = group.id === 'address' ? shown.filter((r) => isAddressKey(r.key)) : [];
+        return (
+          <section key={group.id} className="card__group">
+            <h3 className="card__group-title">{GROUP_TITLES[group.id]}</h3>
+            {shown.length > 0 && (
+              <ul className="card__box">
+                {addressParts.length > 0 && address(addressParts)}
+                {shown
+                  .filter((r) => !addressParts.includes(r))
+                  .map((row) => line(row, iconOf(row.key), group.id === 'other' ? row.key : captionOf(row.key)))}
+              </ul>
+            )}
+            {group.id === 'other' && (hidden > 0 || moreOpen) && (
+              <button type="button" className="card__more" onClick={() => setMoreOpen((o) => !o)}>
+                {moreOpen ? 'Show fewer tags' : `Show ${hidden} more ${hidden === 1 ? 'tag' : 'tags'}`}
+              </button>
+            )}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
