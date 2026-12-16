@@ -86,6 +86,13 @@ describe('parseSelection', () => {
 });
 
 describe('routeToUrl', () => {
+  it('keeps experiments in the query', () => {
+    expect(routeToUrl({ view: { kind: 'map' } }, ['card'])).toBe('/?x=card');
+    expect(routeToUrl({ view: { kind: 'spiders' }, selection: { kind: 'osm', type: 'node', id: 7 } }, ['card'])).toBe(
+      '/spiders?sel=node/7&x=card',
+    );
+  });
+
   it('writes the plain map as /', () => {
     expect(routeToUrl({ view: { kind: 'map' } })).toBe('/');
   });

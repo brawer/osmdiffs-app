@@ -173,7 +173,8 @@ function viewToPath(view: View): string {
   }
 }
 
-export function routeToUrl(route: Route): string {
+// `experiments` are kept in the query as `x=` (experiments.ts).
+export function routeToUrl(route: Route, experiments: readonly string[] = []): string {
   let path = viewToPath(route.view);
   if (route.camera) {
     const { zoom, lat, lng } = route.camera;
@@ -181,7 +182,11 @@ export function routeToUrl(route: Route): string {
   }
   if (path === '') path = '/';
   // Not URLSearchParams.toString(), which would escape the slashes.
-  return route.selection ? `${path}?sel=${selectionToString(route.selection)}` : path;
+  const query = [
+    ...(route.selection ? [`sel=${selectionToString(route.selection)}`] : []),
+    ...(experiments.length > 0 ? [`x=${experiments.join(',')}`] : []),
+  ];
+  return query.length > 0 ? `${path}?${query.join('&')}` : path;
 }
 
 function round(n: number, digits: number): number {

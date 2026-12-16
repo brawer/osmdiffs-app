@@ -82,6 +82,13 @@
   --card-shadow-open: 0 3px 6px rgba(36, 32, 25, 0.11), 0 16px 36px rgba(36, 32, 25, 0.21);
   --mark-different: #8a8374;
 
+  /* The contact card (experiment `card`): a line that waits for a
+     person has a yellow outline on a pale yellow ground, and says why in
+     --review-ink. */
+  --review-line: #f3b21b;
+  --review-bg: #fff6d9;
+  --review-ink: #7a5200;
+
   /* The basemap is only background, painted in faint paper tones so that
      the data on top of it is the one saturated thing on screen. */
   --map-land: #f4f2ec;
@@ -144,6 +151,10 @@
     --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.18), 0 4px 14px rgba(0, 0, 0, 0.26);
     --card-shadow-open: 0 3px 6px rgba(0, 0, 0, 0.34), 0 16px 36px rgba(0, 0, 0, 0.6);
     --mark-different: #968a74;
+
+    --review-line: #d9a11f;
+    --review-bg: #3a2f14;
+    --review-ink: #f5cf6b;
 
     --map-land: #221d18;
     --map-water: #1a2226;

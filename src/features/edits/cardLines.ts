@@ -1,0 +1,227 @@
+// SPDX-FileCopyrightText: 2026 Sascha Brawer <sascha@brawer.ch>
+// SPDX-License-Identifier: MIT
+
+// The model of the contact card (ContactCard, experiment `card`): the
+// tag sheet's lines in groups that someone who doesn't know
+// OpenStreetMap's tags can read, as in an address book: names, the
+// address and website, phone and email, opening times, and the rest.
+// Each line shows one value, and a line where OpenStreetMap and the
+// source disagree waits for a person to review it. The lines, decisions
+// and plan are the tag sheet's (plan.ts); only the view differs.
+
+import { sourceValue, suggestion, valueAfter, type Decisions, type LineDecision } from './plan.ts';
+import type { SheetRow } from './sheetRows.ts';
+
+export type GroupId = 'name' | 'address' | 'contact' | 'times' | 'other';
+
+export const GROUP_TITLES: Readonly<Record<GroupId, string>> = {
+  name: 'Name',
+  address: 'Address',
+  contact: 'Contact',
+  times: 'Times',
+  other: 'More',
+};
+
+const GROUP_ORDER: readonly GroupId[] = ['name', 'address', 'contact', 'times', 'other'];
+
+export type Icon = 'tag' | 'pin' | 'globe' | 'link' | 'phone' | 'fax' | 'mail' | 'clock';
+
+// Why a line needs a person: the sources' values differ, only the source
+// has one, or the pipeline would remove OpenStreetMap's.
+export type Review = 'differs' | 'new' | 'remove';
+
+export const REVIEW_LABELS: Readonly<Record<Review, string>> = {
+  differs: 'Differs',
+  new: 'New',
+  remove: 'Remove',
+};
+
+const NAME_KEYS = new Set([
+  'name',
+  'official_name',
+  'alt_name',
+  'short_name',
+  'branch',
+  'brand',
+  'brand:wikidata',
+  'operator',
+  'operator:wikidata',
+  'network',
+  'network:wikidata',
+]);
+const WEB_KEYS = new Set(['website', 'contact:website', 'url']);
+const PHONE_KEYS = new Set(['phone', 'contact:phone', 'mobile', 'contact:mobile']);
+const FAX_KEYS = new Set(['fax', 'contact:fax']);
+const MAIL_KEYS = new Set(['email', 'contact:email']);
+const TIMES = /^(opening_hours|collection_times|service_times|happy_hours)(:|$)/;
+
+export function isAddressKey(key: string): boolean {
+  return key.startsWith('addr:');
+}
+
+export function groupOf(key: string): GroupId {
+  if (NAME_KEYS.has(key)) return 'name';
+  if (isAddressKey(key) || WEB_KEYS.has(key)) return 'address';
+  if (PHONE_KEYS.has(key) || FAX_KEYS.has(key) || MAIL_KEYS.has(key) || key.startsWith('contact:')) return 'contact';
+  if (TIMES.test(key)) return 'times';
+  return 'other';
+}
+
+export function iconOf(key: string): Icon | undefined {
+  if (NAME_KEYS.has(key)) return 'tag';
+  if (isAddressKey(key)) return 'pin';
+  if (WEB_KEYS.has(key)) return 'globe';
+  if (PHONE_KEYS.has(key)) return 'phone';
+  if (FAX_KEYS.has(key)) return 'fax';
+  if (MAIL_KEYS.has(key)) return 'mail';
+  if (key.startsWith('contact:')) return 'link';
+  if (TIMES.test(key)) return 'clock';
+  return undefined;
+}
+
+// Keys whose icon says it all.
+const PLAIN = new Set(['name', 'website', 'phone', 'email', 'opening_hours']);
+
+const CAPTIONS: Readonly<Record<string, string>> = {
+  official_name: 'Official name',
+  alt_name: 'Other name',
+  short_name: 'Short name',
+  branch: 'Branch',
+  brand: 'Brand',
+  'brand:wikidata': 'Brand in Wikidata',
+  operator: 'Operator',
+  'operator:wikidata': 'Operator in Wikidata',
+  network: 'Network',
+  'network:wikidata': 'Network in Wikidata',
+  url: 'Web address',
+  mobile: 'Mobile',
+  fax: 'Fax',
+  collection_times: 'Collection times',
+  service_times: 'Service times',
+  happy_hours: 'Happy hours',
+  'contact:facebook': 'Facebook',
+  'contact:instagram': 'Instagram',
+  'contact:twitter': 'X (Twitter)',
+  'contact:linkedin': 'LinkedIn',
+  'contact:youtube': 'YouTube',
+  'contact:tiktok': 'TikTok',
+  'addr:street': 'Street',
+  'addr:housenumber': 'Number',
+  'addr:street_address': 'Street and number',
+  'addr:housename': 'Building',
+  'addr:unit': 'Unit',
+  'addr:floor': 'Floor',
+  'addr:postcode': 'Postcode',
+  'addr:city': 'City',
+  'addr:place': 'Place',
+  'addr:suburb': 'Suburb',
+  'addr:district': 'District',
+  'addr:state': 'State',
+  'addr:province': 'Province',
+  'addr:country': 'Country',
+  'addr:full': 'Full address',
+};
+
+// A few words that say what a line is, where its icon doesn't: in
+// plain words for the keys people meet most, otherwise the key itself,
+// so that keys that say the same thing twice, such as phone and
+// contact:phone, can be told apart.
+export function captionOf(key: string): string | undefined {
+  if (PLAIN.has(key)) return undefined;
+  return CAPTIONS[key] ?? key;
+}
+
+// What a line asks of a person, from the two sources and the edit alone.
+export function reviewOf(row: SheetRow): Review | undefined {
+  if (suggestion(row) === null && row.osm !== undefined) return 'remove';
+  const source = sourceValue(row);
+  if (source === undefined || source === row.osm) return undefined;
+  return row.osm === undefined ? 'new' : 'differs';
+}
+
+// What a line still asks: nothing, once the mapper has decided it or
+// looked at it and kept its value.
+export function pendingReview(
+  row: SheetRow,
+  decisions: Decisions,
+  reviewed: ReadonlySet<string>,
+): Review | undefined {
+  if (decisions[row.key] || reviewed.has(row.key)) return undefined;
+  return reviewOf(row);
+}
+
+// The one value a line shows: the value it will have, or, for a new
+// value that waits for review, the source's, so that there is something
+// to look at. Null for no tag.
+export function shownValue(row: SheetRow, decision: LineDecision | undefined, pending: Review | undefined): string | null {
+  const after = valueAfter(row, decision);
+  if (after === null && pending === 'new') return sourceValue(row) ?? null;
+  return after;
+}
+
+// The parts of an address in the order of a form.
+const ADDRESS_ORDER = [
+  'addr:housename',
+  'addr:street',
+  'addr:place',
+  'addr:housenumber',
+  'addr:street_address',
+  'addr:unit',
+  'addr:floor',
+  'addr:postcode',
+  'addr:city',
+  'addr:suburb',
+  'addr:district',
+  'addr:state',
+  'addr:province',
+  'addr:country',
+  'addr:full',
+];
+
+function addressRank(key: string): number {
+  const i = ADDRESS_ORDER.indexOf(key);
+  return i < 0 ? ADDRESS_ORDER.length : i;
+}
+
+export interface CardGroup {
+  id: GroupId;
+  rows: SheetRow[];
+}
+
+// The sheet's lines in their groups, in the card's order; empty groups
+// are left out. Within a group the lines keep the sheet's order, except
+// that names come in the order of NAME_KEYS, and the address's parts in
+// that of a form.
+export function cardGroups(rows: readonly SheetRow[]): CardGroup[] {
+  const byGroup = new Map<GroupId, SheetRow[]>();
+  for (const row of rows) {
+    const id = groupOf(row.key);
+    byGroup.set(id, [...(byGroup.get(id) ?? []), row]);
+  }
+  const names = [...NAME_KEYS];
+  byGroup.get('name')?.sort((a, b) => names.indexOf(a.key) - names.indexOf(b.key));
+  byGroup.get('address')?.sort((a, b) => addressRank(a.key) - addressRank(b.key));
+  return GROUP_ORDER.flatMap((id) => {
+    const group = byGroup.get(id);
+    return group ? [{ id, rows: group }] : [];
+  });
+}
+
+// An address as lines of text, from addr:* tags, as on an envelope in
+// much of Europe: building, street and number, postcode and city, then
+// the region and country. A full street address from the source stands
+// in for street and number only where those are missing.
+export function addressLines(tags: Readonly<Record<string, string>>): string[] {
+  const t = (key: string) => tags[`addr:${key}`];
+  const join = (parts: (string | undefined)[], sep = ' ') => parts.filter((p) => p !== undefined && p !== '').join(sep);
+  const street = t('street') ?? t('place');
+  const lines = [
+    t('housename'),
+    street !== undefined ? join([street, t('housenumber')]) : (t('street_address') ?? t('housenumber')),
+    join([t('unit'), t('floor') !== undefined ? `floor ${t('floor')}` : undefined], ', '),
+    join([t('postcode'), t('city')]),
+    join([t('suburb') !== t('city') ? t('suburb') : undefined, t('district'), t('state') ?? t('province'), t('country')], ', '),
+  ];
+  const out = lines.filter((l): l is string => l !== undefined && l !== '');
+  return out.length > 0 ? out : t('full') !== undefined ? [t('full')!] : [];
+}
