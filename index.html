@@ -6,7 +6,13 @@ SPDX-License-Identifier: MIT
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <!-- interactive-widget: on Android, the on-screen keyboard shrinks the
+         page instead of covering its bottom, where the panel is. Safari
+         ignores it; src/lib/keyboard.ts handles that case. -->
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
+    />
     <meta name="color-scheme" content="light dark" />
     <meta
       name="description"

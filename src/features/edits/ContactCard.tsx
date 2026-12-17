@@ -17,6 +17,10 @@
 // as it was. The address is one line, formatted; clicking it shows its
 // parts, each a line of its own.
 //
+// On a phone, the open line leaves the panel and docks to the bottom of
+// the screen, just above the on-screen keyboard, with Cancel and Done;
+// the panel hides until it closes, so the map stays in view above it.
+//
 // The lines, decisions and plan are the tag sheet's (plan.ts), so the
 // footer's editor links read the same changes either way.
 
@@ -247,6 +251,7 @@ function OpenLine({
           value={text}
           placeholder="No value"
           aria-label={`Value of ${row.key}`}
+          enterKeyHint="done"
           spellCheck={false}
           autoCapitalize="off"
           autoCorrect="off"
@@ -276,6 +281,14 @@ function OpenLine({
           <div className="card__menu-foot">
             <span>Enter keeps what you typed · Esc cancels</span>
           </div>
+        </div>
+        <div className="card__bar-buttons">
+          <button type="button" className="card__bar-button" onClick={onCancel}>
+            Cancel
+          </button>
+          <button type="button" className="card__bar-button card__bar-button--done" onClick={() => onPick(current)}>
+            Done
+          </button>
         </div>
       </div>
     </li>
