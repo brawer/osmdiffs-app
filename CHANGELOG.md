@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.16.1](https://github.com/brawer/osmdiffs-app/compare/v1.16.0...v1.16.1) (2026-12-17)
+
+
+### 🐞 Fixes
+
+* keep the edit field above the on-screen keyboard on phones ([#127](https://github.com/brawer/osmdiffs-app/issues/127)) ([10a3a55](https://github.com/brawer/osmdiffs-app/commit/10a3a557da7b487bddd3b9c96b4079a74daf6a18))
+
 ## [1.16.0](https://github.com/brawer/osmdiffs-app/compare/v1.15.0...v1.16.0) (2026-12-16)
 
 
