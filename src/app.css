@@ -178,7 +178,9 @@
 
 .app {
   position: absolute;
-  inset: 0;
+  /* Above the on-screen keyboard, where Safari lays it over the page
+     (src/lib/keyboard.ts); both are 0 elsewhere. */
+  inset: var(--vv-top, 0px) 0 var(--vv-bottom, 0px) 0;
   overflow: hidden;
 }
 
@@ -2114,7 +2116,8 @@ button.legend-card__row:hover {
 @media (max-width: 899px) {
   .sheet__card--open {
     position: fixed;
-    inset: 0;
+    /* The part of the screen the keyboard leaves free (src/lib/keyboard.ts). */
+    inset: var(--vv-top, 0px) 0 var(--vv-bottom, 0px) 0;
     z-index: 40;
     align-content: start;
     overflow-y: auto;
@@ -3010,6 +3013,68 @@ tr[data-pressed] {
 @media (hover: none) {
   .card__menu-foot {
     display: none;
+  }
+}
+
+.card__bar-buttons {
+  display: none;
+}
+
+/* On a phone, the open line is a bar docked to the bottom of the screen,
+   right above the on-screen keyboard (src/lib/keyboard.ts), and the
+   panel hides behind it until it closes: the map stays in view above,
+   and the field is never under the keyboard. The panel is hidden with
+   visibility, which the line can turn back on for itself. */
+@media (max-width: 899px) {
+  .side-panel:has(.card__line--open) {
+    visibility: hidden;
+  }
+
+  .card__line--open {
+    visibility: visible;
+    position: fixed;
+    inset: auto 0 var(--vv-bottom, 0px) 0;
+    z-index: 40;
+    max-height: calc(100% - var(--vv-top, 0px) - var(--vv-bottom, 0px) - 52px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 12px 14px max(10px, calc(env(safe-area-inset-bottom) - var(--vv-bottom, 0px)));
+    border-radius: 14px 14px 0 0;
+    box-shadow: 0 -2px 16px var(--shadow);
+  }
+
+  .card__line--open .card__menu {
+    box-shadow: none;
+  }
+
+  .card__bar-buttons {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 10px;
+  }
+
+  .card__bar-button {
+    padding: 9px 18px;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    background: var(--paper-raised);
+    color: var(--ink);
+    font: inherit;
+    font-size: 1rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .card__bar-button--done {
+    border-color: transparent;
+    background: var(--accent);
+    color: var(--paper-raised);
+  }
+
+  .card__bar-button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
   }
 }
 

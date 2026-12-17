@@ -227,6 +227,7 @@ export default function EditBox({ row, decision, state, compare, mark, sourceNam
           value={text}
           placeholder="Tag will be removed"
           aria-label={`New value of ${row.key}`}
+          enterKeyHint="done"
           spellCheck={false}
           autoCapitalize="off"
           autoCorrect="off"
