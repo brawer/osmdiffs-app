@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from 'vitest';
+import { setAppLanguage } from '../../../lib/language.ts';
 import {
   bilingualName,
   fold,
@@ -50,6 +51,17 @@ describe('nameIn', () => {
     expect(nameIn(alipay, ['de-CH', 'en'])).toBe('Alipay');
     expect(nameIn(alipay, [])).toBe('Alipay');
     expect(nameIn(alipay, ['not a tag'])).toBe('Alipay');
+  });
+
+  it('is in the app’s language, not the browser’s', () => {
+    expect(nameIn(alipay)).toBe('Alipay');
+    setAppLanguage('zh-TW', undefined);
+    try {
+      expect(nameIn(alipay)).toBe('支付寶');
+      expect(nameOfKey('payment:alipay', undefined, 'CN')).toBe('支付寶 · 支付宝');
+    } finally {
+      setAppLanguage(undefined, undefined);
+    }
   });
 });
 

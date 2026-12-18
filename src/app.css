@@ -120,10 +120,11 @@
 
 .drawer {
   position: absolute;
-  /* Right edge, next to the app bar's hamburger button -- slides in from
-     where the user tapped, which reads better on a phone than sliding in
-     from the opposite (left) edge. */
-  inset: 0 0 0 auto;
+  /* End edge (right, or left in a right-to-left language), next to the
+     app bar's hamburger button -- slides in from where the user tapped,
+     which reads better on a phone than sliding in from the opposite edge. */
+  inset-block: 0;
+  inset-inline: auto 0;
   z-index: 30;
   width: min(85vw, 360px);
   overflow-y: auto;
@@ -135,17 +136,26 @@
   transition: transform 0.25s ease;
 }
 
-.drawer--open {
+[dir='rtl'] .drawer {
+  transform: translateX(-100%);
+}
+
+.drawer--open,
+[dir='rtl'] .drawer--open {
   transform: translateX(0);
   /* Only while open: on the closed drawer, just off screen to the right,
      the shadow would still show as a dark strip along the map's edge. */
   box-shadow: -2px 0 16px var(--shadow);
 }
 
+[dir='rtl'] .drawer--open {
+  box-shadow: 2px 0 16px var(--shadow);
+}
+
 .drawer__close {
   position: absolute;
   top: 12px;
-  right: 12px;
+  inset-inline-end: 12px;
   width: 36px;
   height: 36px;
   border: none;
@@ -233,7 +243,7 @@
 .side-panel__close {
   position: absolute;
   top: 8px;
-  right: 8px;
+  inset-inline-end: 8px;
   width: 36px;
   height: 36px;
   border: none;
@@ -326,29 +336,35 @@
   }
 }
 
-/* Wider screens: a column on the left, under the app bar. */
+/* Wider screens: a column on the left (right in a right-to-left
+   language), under the app bar. */
 @media (min-width: 900px) {
   .side-panel {
-    inset: 52px auto 0 0;
+    inset-block: 52px 0;
+    inset-inline: 0 auto;
     width: var(--panel-width);
-    border-right: 1px solid var(--border);
+    border-inline-end: 1px solid var(--border);
     /* Height set while dragging the (hidden) handle doesn't apply here. */
     height: auto !important;
     transition: transform 0.2s ease;
   }
 
-  /* Tucked away to the left; only the tab on its edge stays in view.
+  /* Tucked away to the side; only the tab on its edge stays in view.
      The map underneath doesn't move. */
   .side-panel--collapsed {
     transform: translateX(-100%);
-    border-right-color: transparent;
+    border-inline-end-color: transparent;
+  }
+
+  [dir='rtl'] .side-panel--collapsed {
+    transform: translateX(100%);
   }
 
   /* A tab on the panel's outer edge, just under the app bar. */
   .side-panel__collapse {
     position: absolute;
     top: 12px;
-    right: -25px;
+    inset-inline-end: -25px;
     width: 24px;
     height: 44px;
     display: flex;
@@ -356,12 +372,22 @@
     justify-content: center;
     padding: 0;
     border: 1px solid var(--border);
-    border-left: none;
-    border-radius: 0 8px 8px 0;
+    border-inline-start: none;
+    border-start-end-radius: 8px;
+    border-end-end-radius: 8px;
     background: var(--paper-raised);
     color: var(--ink-soft);
     box-shadow: 2px 1px 6px var(--shadow);
     cursor: pointer;
+  }
+
+  [dir='rtl'] .side-panel__collapse {
+    box-shadow: -2px 1px 6px var(--shadow);
+  }
+
+  /* The chevron points the way the panel moves. */
+  [dir='rtl'] .side-panel__collapse svg {
+    transform: scaleX(-1);
   }
 
   .side-panel__collapse:hover {
@@ -496,7 +522,7 @@
   color: var(--ink);
   font: inherit;
   font-size: 0.88rem;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 
@@ -581,7 +607,7 @@ button.legend-card__row:hover {
   justify-content: center;
   width: 15px;
   height: 15px;
-  margin-right: 5px;
+  margin-inline-end: 5px;
   border-radius: 50%;
   background: var(--warn);
   color: var(--paper-raised);
@@ -632,7 +658,7 @@ button.legend-card__row:hover {
 
 .freshness dd {
   align-items: flex-end;
-  text-align: right;
+  text-align: end;
 }
 
 .freshness__title {
@@ -680,7 +706,7 @@ button.legend-card__row:hover {
 }
 
 .source__version {
-  margin-left: auto;
+  margin-inline-start: auto;
   font-size: 0.85rem;
   color: var(--ink-soft);
   font-variant-numeric: tabular-nums;
@@ -904,17 +930,17 @@ button.legend-card__row:hover {
   display: inline-block;
   width: 10px;
   height: 10px;
-  margin-left: 6px;
+  margin-inline-start: 6px;
   border-radius: 2px;
 }
 
 .stats__swatch:first-child {
-  margin-left: 0;
+  margin-inline-start: 0;
 }
 
 .stats__links {
   margin: 0;
-  padding-left: 18px;
+  padding-inline-start: 18px;
   font-size: 0.9rem;
 }
 
@@ -932,7 +958,7 @@ button.legend-card__row:hover {
 }
 
 .stats .num {
-  text-align: right;
+  text-align: end;
   font-variant-numeric: tabular-nums;
 }
 
@@ -990,7 +1016,7 @@ button.legend-card__row:hover {
 .stats-table td {
   padding: 5px 4px;
   border-bottom: 1px solid var(--border);
-  text-align: left;
+  text-align: start;
   vertical-align: top;
 }
 
@@ -1141,7 +1167,7 @@ button.legend-card__row:hover {
 
 .bar-list__value {
   min-width: 3.5em;
-  text-align: right;
+  text-align: end;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1232,7 +1258,7 @@ button.legend-card__row:hover {
 }
 
 .tag-bars__value {
-  text-align: right;
+  text-align: end;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1262,7 +1288,7 @@ button.legend-card__row:hover {
 }
 
 .tag-bars__kind .stats__swatch {
-  margin-left: 0;
+  margin-inline-start: 0;
 }
 
 .compass {
@@ -1326,7 +1352,7 @@ button.legend-card__row:hover {
 
 .new-chip {
   display: inline-block;
-  margin-left: 4px;
+  margin-inline-start: 4px;
   padding: 0 5px;
   border-radius: 999px;
   border: 1px solid var(--ink-faint);
@@ -1359,7 +1385,7 @@ button.legend-card__row:hover {
 
 .spider-removed ul {
   margin: 6px 0 0;
-  padding-left: 18px;
+  padding-inline-start: 18px;
 }
 
 /* ---- The map of suggested edits (#52) ---- */
@@ -1507,8 +1533,9 @@ button.legend-card__row:hover {
   gap: 8px;
   margin: 0;
   padding: 8px 10px;
-  border-left: 3px solid var(--status);
-  border-radius: 0 8px 8px 0;
+  border-inline-start: 3px solid var(--status);
+  border-start-end-radius: 8px;
+  border-end-end-radius: 8px;
   background: color-mix(in srgb, var(--status) var(--tint), transparent);
   color: var(--ink-soft);
   font-size: 0.84rem;
@@ -1679,20 +1706,26 @@ button.legend-card__row:hover {
 .edit-actions__main {
   flex: 1;
   min-width: 0;
-  border-radius: 8px 0 0 8px;
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
 }
 
 .edit-actions__more {
   flex: none;
   padding: 8px 9px;
-  border-left-color: transparent;
-  border-radius: 0 8px 8px 0;
+  border-inline-start-color: transparent;
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
   box-shadow: inset 1px 0 0 color-mix(in srgb, currentColor 25%, transparent);
+}
+
+[dir='rtl'] .edit-actions__more {
+  box-shadow: inset -1px 0 0 color-mix(in srgb, currentColor 25%, transparent);
 }
 
 .edit-actions__menu {
   position: absolute;
-  right: 0;
+  inset-inline-end: 0;
   bottom: calc(100% + 6px);
   z-index: 5;
   min-width: 190px;
@@ -1704,8 +1737,7 @@ button.legend-card__row:hover {
 }
 
 .edit-actions__menu--start {
-  right: auto;
-  left: 0;
+  inset-inline: 0 auto;
   max-width: min(320px, 90vw);
 }
 
@@ -1725,7 +1757,7 @@ button.legend-card__row:hover {
   color: var(--ink);
   font: inherit;
   font-size: 0.88rem;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 
@@ -1758,7 +1790,7 @@ a.edit-actions__item {
   content: '✓';
   color: var(--add);
   font-weight: 700;
-  padding-left: 10px;
+  padding-inline-start: 10px;
 }
 
 .edit-actions__item:hover,
@@ -1831,7 +1863,7 @@ a.edit-actions__item {
   color: var(--ink);
   font: inherit;
   font-size: 0.92rem;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
   line-height: 34px;
 }
@@ -2011,7 +2043,7 @@ a.edit-actions__item {
 .key-summary__count {
   color: var(--ink-soft);
   font-variant-numeric: tabular-nums;
-  text-align: right;
+  text-align: end;
 }
 
 .key-summary__status {
@@ -2152,7 +2184,7 @@ a.tag-url {
 }
 
 .card__parts {
-  padding-left: 34px;
+  padding-inline-start: 34px;
 }
 
 .card__line {
@@ -2300,7 +2332,7 @@ a.tag-url {
 
 .card__chevron {
   display: inline-block;
-  margin-left: 6px;
+  margin-inline-start: 6px;
   font-size: 1.125rem;
   transition: transform 0.15s;
 }
@@ -2364,7 +2396,7 @@ a.tag-url {
   background: none;
   padding: 8px 10px;
   font: inherit;
-  text-align: left;
+  text-align: start;
   color: var(--ink);
   cursor: pointer;
 }
@@ -2491,7 +2523,7 @@ a.tag-url {
 }
 
 .pay__state {
-  margin-left: 8px;
+  margin-inline-start: 8px;
   letter-spacing: 0;
   text-transform: none;
   font-size: 0.8125rem;
@@ -2823,12 +2855,12 @@ a.tag-url {
 .pay-cell__source {
   position: absolute;
   top: 0;
-  right: 0;
+  inset-inline-end: 0;
   display: grid;
   place-items: center;
   width: 20px;
   height: 17px;
-  border-radius: 0 0 0 7px;
+  border-end-start-radius: 7px;
   font-size: 0.625rem;
   font-weight: 800;
   line-height: 1;
@@ -2850,7 +2882,7 @@ a.tag-url {
   content: '';
   position: absolute;
   top: 6px;
-  left: 6px;
+  inset-inline-start: 6px;
   width: 7px;
   height: 7px;
   border-radius: 50%;
@@ -2940,7 +2972,7 @@ a.tag-url {
   background: none;
   font: inherit;
   font-size: 0.95rem;
-  text-align: left;
+  text-align: start;
   color: var(--ink);
   cursor: pointer;
 }
@@ -2996,7 +3028,7 @@ a.tag-url {
 }
 
 .pay-menu kbd {
-  margin-left: auto;
+  margin-inline-start: auto;
   padding: 0 5px;
   border: 1px solid var(--border);
   border-radius: 4px;
@@ -3135,7 +3167,7 @@ svg.pay-search__icon--kind {
 }
 
 .pay-search__chevron {
-  margin-left: auto;
+  margin-inline-start: auto;
   color: var(--ink-faint);
 }
 

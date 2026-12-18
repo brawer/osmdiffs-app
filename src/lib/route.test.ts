@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from 'vitest';
-import { parseRoute, parseSelection, routeToUrl, type Route } from './route.ts';
+import { parseRoute, parseSelection, routeToUrl, withStickyParams, type Route } from './route.ts';
 
 describe('parseRoute', () => {
   it('opens the plain map at /', () => {
@@ -161,5 +161,29 @@ describe('selected edits', () => {
     expect(route.selection).toEqual({ kind: 'edit', id: '80285b256d962caf', lat: 47.3700412, lng: 8.5401123 });
     expect(routeToUrl(route)).toBe('/14/47.37/8.54?sel=edit/80285b256d962caf/47.3700412/8.5401123');
     expect(parseRoute('/', '?sel=edit/x/95/8').selection).toBeUndefined();
+  });
+});
+
+describe('the interface language', () => {
+  it('reads and writes a canonical language tag', () => {
+    expect(parseRoute('/', '?lang=de-ch')).toEqual({ view: { kind: 'map' }, lang: 'de-CH' });
+    expect(routeToUrl({ view: { kind: 'about' }, lang: 'zh-Hant-TW' })).toBe('/about?lang=zh-Hant-TW');
+    const route = parseRoute('/14/47.37/8.54', '?sel=edit/abc/47.3/8.5&lang=ar');
+    expect(route.lang).toBe('ar');
+    expect(route.selection).toEqual({ kind: 'edit', id: 'abc', lat: 47.3, lng: 8.5 });
+    expect(routeToUrl(route)).toBe('/14/47.37/8.54?sel=edit/abc/47.3/8.5&lang=ar');
+  });
+
+  it('ignores a value that is not a language tag', () => {
+    expect(parseRoute('/', '?lang=')).toEqual({ view: { kind: 'map' } });
+    expect(parseRoute('/', '?lang=not%20a%20tag')).toEqual({ view: { kind: 'map' } });
+  });
+
+  it('sticks from one route to the next', () => {
+    const current: Route = { view: { kind: 'map' }, lang: 'ar' };
+    expect(withStickyParams({ view: { kind: 'spiders' } }, current)).toEqual({ view: { kind: 'spiders' }, lang: 'ar' });
+    expect(withStickyParams({ view: { kind: 'spiders' }, lang: 'de' }, current).lang).toBe('de');
+    const next: Route = { view: { kind: 'spiders' } };
+    expect(withStickyParams(next, { view: { kind: 'map' } })).toBe(next);
   });
 });

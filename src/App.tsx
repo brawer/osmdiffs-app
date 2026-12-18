@@ -44,6 +44,7 @@ import {
   type OsmMatch,
 } from './lib/data/editsTiles.ts';
 import { selectionToString, type Camera, type Route, type Selection } from './lib/route.ts';
+import { appDirection } from './lib/language.ts';
 import { lookupElement } from './lib/data/osmApi.ts';
 import { flashThen } from './lib/press.ts';
 import { getRoute, navigate, useRoute } from './lib/useRoute.ts';
@@ -397,20 +398,22 @@ export default function App() {
 
   // The map lies under the panel, and treats it as padding. A new map
   // takes it as is, so the camera from the URL is the centre of what is
-  // visible; later changes leave the map where it is on screen.
-  const padLeft = wide && !collapsed ? PANEL_WIDTH_PX : 0;
+  // visible; later changes leave the map where it is on screen. In a
+  // right-to-left language, the panel is on the right.
+  const padSide = wide && !collapsed ? PANEL_WIDTH_PX : 0;
   const padBottom = wide ? 0 : PEEK_PX;
   const paddedMap = useRef<maplibregl.Map | null>(null);
   useEffect(() => {
     if (!map) return;
-    const padding: Padding = { top: 0, right: 0, bottom: padBottom, left: padLeft };
+    const rtl = appDirection() === 'rtl';
+    const padding: Padding = { top: 0, right: rtl ? padSide : 0, bottom: padBottom, left: rtl ? 0 : padSide };
     if (paddedMap.current === map) {
       setPaddingInPlace(map, padding);
     } else {
       paddedMap.current = map;
       map.setPadding(padding);
     }
-  }, [map, padLeft, padBottom]);
+  }, [map, padSide, padBottom]);
 
   // Fits the map to a box from spider-stats.parquet: a spider's, or one
   // of its brands in one country.
@@ -476,7 +479,7 @@ export default function App() {
 
   // Keep the selected place in sight. Following a shared link can put it
   // anywhere; on a phone, the opening sheet covers the lower half of the
-  // map; and a panel shown again covers the left side. Otherwise the map
+  // map; and a panel shown again covers the left (or right) side. Otherwise the map
   // stays where it is.
   useEffect(() => {
     if (!map || selLng === undefined || selLat === undefined) return;

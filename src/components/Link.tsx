@@ -5,7 +5,7 @@
 // copied), which navigates without a page load on a plain click.
 
 import type { MouseEvent, ReactNode } from 'react';
-import { routeToUrl, type Route } from '../lib/route.ts';
+import { routeToUrl, withStickyParams, type Route } from '../lib/route.ts';
 import { getRoute, navigate } from '../lib/useRoute.ts';
 
 interface LinkProps {
@@ -28,7 +28,7 @@ export default function Link({ to, className, onNavigate, ariaCurrent, children 
   };
   return (
     <a
-      href={routeToUrl(to(getRoute()))}
+      href={routeToUrl(withStickyParams(to(getRoute()), getRoute()))}
       className={className}
       onClick={onClick}
       aria-current={ariaCurrent ? 'page' : undefined}

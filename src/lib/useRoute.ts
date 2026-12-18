@@ -6,10 +6,12 @@
 // navigate(); the back and forward buttons work as usual.
 
 import { useSyncExternalStore } from 'react';
-import { parseRoute, routeToUrl, type Route } from './route.ts';
+import { setAppLanguage } from './language.ts';
+import { parseRoute, routeToUrl, withStickyParams, type Route } from './route.ts';
 
 const listeners = new Set<() => void>();
 let current: Route = parseRoute(window.location.pathname, window.location.search);
+setAppLanguage(current.lang);
 
 function notify() {
   for (const listener of listeners) listener();
@@ -20,6 +22,7 @@ window.addEventListener('popstate', () => {
   // pushes while a sheet is open, is the same route.
   if (window.location.pathname + window.location.search === routeToUrl(current)) return;
   current = parseRoute(window.location.pathname, window.location.search);
+  setAppLanguage(current.lang);
   notify();
 });
 
@@ -34,8 +37,10 @@ export function getRoute(): Route {
 
 // Goes to a new route. `replace` swaps the current history entry instead of
 // adding one, for changes that shouldn't each take a press of the back
-// button, such as the map camera following a pan.
-export function navigate(route: Route, { replace = false }: { replace?: boolean } = {}): void {
+// button, such as the map camera following a pan. Keeps the language
+// (withStickyParams).
+export function navigate(next: Route, { replace = false }: { replace?: boolean } = {}): void {
+  const route = withStickyParams(next, current);
   const url = routeToUrl(route);
   current = route;
   if (url !== window.location.pathname + window.location.search) {

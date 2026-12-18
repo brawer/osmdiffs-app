@@ -4,9 +4,10 @@
 // The panel that holds the current view's content next to the map. It is
 // always there, so the map never changes size when something is selected.
 //
-// From 900 px up it is a column on the left, over the map, which treats
-// it as padding (see App.tsx). A tab on its edge collapses it, and the
-// map then shows what was underneath without moving.
+// From 900 px up it is a column on the left (on the right in a
+// right-to-left language), over the map, which treats it as padding (see
+// App.tsx). A tab on its edge collapses it, and the map then shows what
+// was underneath without moving.
 //
 // On narrower screens it is a bottom sheet over the map, with three
 // heights: peek, half and full. At rest (nothing selected, no view open)
