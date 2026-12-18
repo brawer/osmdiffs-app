@@ -16,6 +16,9 @@ function notify() {
 }
 
 window.addEventListener('popstate', () => {
+  // An entry with the same address, such as the one that closeOnBack.ts
+  // pushes while a sheet is open, is the same route.
+  if (window.location.pathname + window.location.search === routeToUrl(current)) return;
   current = parseRoute(window.location.pathname, window.location.search);
   notify();
 });
@@ -37,7 +40,8 @@ export function navigate(route: Route, { replace = false }: { replace?: boolean 
   current = route;
   if (url !== window.location.pathname + window.location.search) {
     if (replace) {
-      window.history.replaceState(null, '', url);
+      // Keeps the entry's state, such as closeOnBack.ts's marker.
+      window.history.replaceState(window.history.state, '', url);
     } else {
       window.history.pushState(null, '', url);
     }

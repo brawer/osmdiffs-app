@@ -68,7 +68,8 @@ A click on the grid opens the editor in place, as a raised card:
   `payment:others` already has a value.
 - For `payment:none`, a note offers to replace it with `fee=no`, or to remove
   it.
-- Nothing changes until Done. Cancel or Esc leaves everything as it was.
+- Nothing changes until Done. Cancel, Esc or, on a phone, Back leaves
+  everything as it was.
 
 Setting a method never sets its parents: Visa doesn't imply credit cards.
 `parents` in the config is for grouping and search only.
@@ -138,4 +139,3 @@ refreshes it from taginfo. The app never asks taginfo itself.
 - The osmdiffs pipeline doesn't write `payment:*` changes yet, so on edits,
   cells only turn yellow where the card compares a place's tags with
   AllThePlaces' directly.
-- Back on a phone doesn't close the editor; Cancel does.
