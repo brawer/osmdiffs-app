@@ -6,7 +6,8 @@
 # translations next to it, such as de-CH.json, come from Weblate.
 # scripts/build-messages.mjs checks all of them and compiles them to
 # messages.gen.json for the app (npm run messages), which formats them
-# with t() in src/lib/messages.ts.
+# with t() in src/lib/messages.ts. See docs/localization.md for how
+# translations get to and from Weblate.
 #
 # Each message has an id, which the code uses and translators see, and is
 # written in Unicode MessageFormat 2 (https://messageformat.unicode.org/).
