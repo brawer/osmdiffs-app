@@ -1,6 +1,6 @@
 {
   "name": "osmdiffs-app",
-  "version": "1.16.1",
+  "version": "1.17.0",
   "private": true,
   "type": "module",
   "description": "Map-centric web app for OSMDiffs, which compares AllThePlaces with OpenStreetMap to suggest edits.",

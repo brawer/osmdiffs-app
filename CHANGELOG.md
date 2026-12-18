@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.17.0](https://github.com/brawer/osmdiffs-app/compare/v1.16.1...v1.17.0) (2026-12-18)
+
+
+### 🆕 Features
+
+* make the contact card the only tag view, also for new places ([#129](https://github.com/brawer/osmdiffs-app/issues/129)) ([7916eb0](https://github.com/brawer/osmdiffs-app/commit/7916eb0750fb88adbb6a0373886fdb459b74e91d))
+
+
+### 🐞 Fixes
+
+* draw yellow outlines flush with the contact card's group ring ([#131](https://github.com/brawer/osmdiffs-app/issues/131)) ([aa2d310](https://github.com/brawer/osmdiffs-app/commit/aa2d310dbe4decbb6fbbdfc775f8a0d45c9da8f7))
+
 ## [1.16.1](https://github.com/brawer/osmdiffs-app/compare/v1.16.0...v1.16.1) (2026-12-17)
 
 
