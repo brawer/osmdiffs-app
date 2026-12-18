@@ -61,6 +61,8 @@ interface Data {
   categories: readonly Category[];
   methods: readonly Method[];
   logos: Readonly<Record<string, Logo>>;
+  // Official languages by country, most-spoken first, from CLDR.
+  languages: Readonly<Record<string, readonly string[]>>;
 }
 
 const DATA = data as unknown as Data;
@@ -139,6 +141,29 @@ export function nameIn(names: Names, languages: readonly string[] = readerLangua
   return names.default;
 }
 
+// The name that people use in the country, in one of its official
+// languages, if the config has one: Мир in Russia, 支付寶 in Taiwan.
+export function localNameIn(names: Names, country: string | undefined): string | undefined {
+  if (!country) return undefined;
+  for (const language of DATA.languages[country] ?? []) {
+    // zh in China is zh-Hans; zh-Hant in Taiwan stays as it is.
+    for (const tag of languageChain([`${language}-${country}`])) {
+      const name = names[tag];
+      if (name !== undefined) return name;
+    }
+  }
+  return undefined;
+}
+
+// The name in the reader's language, and after it the local one if that
+// is different, so that a mapper can match it with the sign at the
+// place: "Mir · Мир".
+export function bilingualName(names: Names, country: string | undefined, languages?: readonly string[]): string {
+  const name = nameIn(names, languages);
+  const local = localNameIn(names, country);
+  return local === undefined || fold(local) === fold(name) ? name : `${name} · ${local}`;
+}
+
 // What to call a key that isn't in the config: payment:coop_supercard
 // is "Coop Supercard".
 export function titleOfKey(key: string): string {
@@ -151,9 +176,11 @@ export function titleOfKey(key: string): string {
 }
 
 // A method's name, or for a key not in the config, the key's title.
-export function nameOfKey(key: string, languages?: readonly string[]): string {
+// With a country, the local name too, as bilingualName() has it.
+export function nameOfKey(key: string, languages?: readonly string[], country?: string): string {
   const method = methodOfKey(key);
-  return method ? nameIn(method.name, languages) : titleOfKey(key);
+  if (!method) return titleOfKey(key);
+  return country ? bilingualName(method.name, country, languages) : nameIn(method.name, languages);
 }
 
 // ---------------------------------------------------------------------

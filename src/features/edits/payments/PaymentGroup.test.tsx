@@ -274,6 +274,35 @@ describe('PaymentGroup', () => {
     expect(text(container.querySelector('.pay .card__group-title'))).toBe('Payment Edited');
   });
 
+  it('adds the local name to the menu and search, for the place’s country', async () => {
+    act(() =>
+      root.render(
+        <ContactCard
+          rows={sheetRows([], { shop: 'kiosk', 'addr:country': 'RU', 'payment:mir': 'yes' }, undefined)}
+          decisions={{}}
+          open={PAYMENT_OPEN}
+          onOpen={() => {}}
+          onDecide={() => {}}
+          mark={{ class: 'shopping' }}
+          osmHead={{ href: 'https://www.openstreetmap.org/node/1' }}
+          atpHead={undefined}
+          labelOf={() => undefined}
+          warnedKeys={new Set()}
+        />,
+      ),
+    );
+    expect(cell('payment:mir').getAttribute('title')).toBe('Mir · Мир: accepted · payment:mir');
+    key(cell('payment:mir'), 'Enter');
+    expect(text(container.querySelector('.pay-menu__head b'))).toBe('Mir · Мир');
+    const input = container.querySelector<HTMLInputElement>('.pay-search input')!;
+    await act(async () => {
+      input.focus();
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'troika');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(text(container.querySelector('.pay-search__item .pay-search__text > span'))).toBe('Troika · Тройка');
+  });
+
   it('replaces the deprecated payment:none', () => {
     act(() =>
       root.render(

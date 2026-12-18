@@ -3,7 +3,9 @@
 
 import { describe, expect, it } from 'vitest';
 import {
+  bilingualName,
   fold,
+  localNameIn,
   isMethodKey,
   methodById,
   methodOfKey,
@@ -126,5 +128,31 @@ describe('rawKey', () => {
     expect(rawKey('payment:lightning:operator')).toBeUndefined();
     expect(rawKey('payment:others')).toBeUndefined();
     expect(rawKey('payment:')).toBeUndefined();
+  });
+});
+
+describe('localNameIn and bilingualName', () => {
+  const mir = methodById('mir')!.name;
+  const alipay = methodById('alipay')!.name;
+  const voucher = methodById('meal_voucher')!.name;
+
+  it('finds the name in the country’s official languages', () => {
+    expect(localNameIn(mir, 'RU')).toBe('Мир');
+    expect(localNameIn(alipay, 'TW')).toBe('支付寶');
+    // zh in China is written in Simplified Chinese.
+    expect(localNameIn(alipay, 'CN')).toBe('支付宝');
+    // Switzerland's most-spoken official language first.
+    expect(localNameIn(voucher, 'CH')).toBe('Essensgutschein');
+    expect(localNameIn(mir, 'CH')).toBeUndefined();
+    expect(localNameIn(mir, undefined)).toBeUndefined();
+  });
+
+  it('adds the local name after the reader’s, if it is different', () => {
+    expect(bilingualName(mir, 'RU', ['en'])).toBe('Mir · Мир');
+    expect(bilingualName(alipay, 'HK', ['de-CH'])).toBe('Alipay · 支付寶');
+    expect(bilingualName(mir, 'RU', ['ru'])).toBe('Мир');
+    expect(bilingualName(mir, 'DE', ['en'])).toBe('Mir');
+    expect(nameOfKey('payment:troika', ['en'], 'RU')).toBe('Troika · Тройка');
+    expect(nameOfKey('payment:troika', ['en'])).toBe('Troika');
   });
 });
