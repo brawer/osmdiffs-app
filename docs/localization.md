@@ -51,4 +51,5 @@ that are missing, marked for review, or not valid MessageFormat 2.
 Weblate doesn't know MessageFormat 2, so translators edit messages such as
 `{$count} edits` as text. Each message's id is shown as its context. Weblate
 doesn't show the notes yet, because Translate Toolkit 3.21, which reads the
-files for Weblate, looks for them in the wrong place.
+files for Weblate, looks for them in the wrong place
+([translate#6856](https://github.com/translate/translate/issues/6856)).

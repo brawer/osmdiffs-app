@@ -26,7 +26,7 @@
 //
 // Notes go in <unit>, where XLIFF 2.0 puts them. Translate Toolkit 3.21
 // looks for them in <segment> instead, so Weblate doesn't show them to
-// translators yet.
+// translators yet (https://github.com/translate/translate/issues/6856).
 
 import { JSDOM } from 'jsdom';
 import { SOURCE_LANGUAGE } from './messages.mjs';
