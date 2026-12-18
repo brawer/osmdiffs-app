@@ -9,7 +9,8 @@ The map-centric web app at [osmdiffs.brawer.ch](https://osmdiffs.brawer.ch/)
 for [OSMDiffs](https://github.com/brawer/osmdiffs), which compares
 [AllThePlaces](https://alltheplaces.xyz/) with
 [OpenStreetMap](https://www.openstreetmap.org/) to find places that
-OpenStreetMap is missing or has out of date.
+OpenStreetMap is missing or has out of date. (The site will soon move
+to osmdiffs.org).
 
 A static Vite + React + TypeScript + [MapLibre GL](https://maplibre.org/)
 app, in the same design language as
