@@ -119,7 +119,7 @@ const pkg = JSON.parse(readFileSync(fileURLToPath(new URL('./package.json', impo
   dependencies: Record<string, string>;
   devDependencies: Record<string, string>;
 };
-const CREDITED = ['maplibre-gl', '@mapbox/maki', '@rapideditor/temaki', 'react', 'pmtiles', 'hyparquet', 'fzstd', 'pbf', '@mapbox/vector-tile'];
+const CREDITED = ['maplibre-gl', '@mapbox/maki', '@rapideditor/temaki', 'react', 'pmtiles', 'hyparquet', 'fzstd', 'messageformat', 'pbf', '@mapbox/vector-tile'];
 const versions: Record<string, string> = { 'osmdiffs-app': pkg.version };
 for (const name of CREDITED) {
   const version = pkg.dependencies[name] ?? pkg.devDependencies[name];

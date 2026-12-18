@@ -9,7 +9,7 @@
 
 import type { CSSProperties } from 'react';
 import { CLASS_KEYS, type ClassKey } from '../../lib/data/editsTiles.ts';
-import { CLASS_LABELS, classToken } from './classes.ts';
+import { classLabel, classToken } from './classes.ts';
 
 interface EditsLegendProps {
   // Undefined until the map has data.
@@ -55,7 +55,7 @@ export default function EditsLegend({ counts, hidden, onToggle, only }: EditsLeg
                   style={{ '--swatch': classToken(key) } as CSSProperties}
                   aria-hidden="true"
                 />
-                <span className="legend-card__label">{CLASS_LABELS[key]}</span>
+                <span className="legend-card__label">{classLabel(key)}</span>
                 <span className="legend-card__count">
                   {!shown ? 'hidden' : counts ? numberFormat.format(counts[key] ?? 0) : '…'}
                 </span>

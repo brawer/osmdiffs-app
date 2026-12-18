@@ -7,7 +7,7 @@
 // by name in any language. The app never asks taginfo; how often
 // OpenStreetMap uses each key comes with the config.
 
-import { appLanguage } from '../../../lib/language.ts';
+import { appLanguage, languageChain } from '../../../lib/language.ts';
 import data from './payments.gen.json';
 
 export type Names = Readonly<{ default: string } & Record<string, string>>;
@@ -109,24 +109,6 @@ export function logoOf(method: Method | undefined): Logo | undefined {
 // Whether the method shows a logo, rather than its name as a mark.
 export function hasLogo(method: Method | undefined): boolean {
   return logoOf(method) !== undefined;
-}
-
-// The languages to look for, from the reader's: each tag as given, then
-// with its script, then the language alone, so that zh-TW finds zh-Hant
-// and de-CH finds de.
-function languageChain(languages: readonly string[]): string[] {
-  const chain: string[] = [];
-  for (const tag of languages) {
-    chain.push(tag);
-    try {
-      const max = new Intl.Locale(tag).maximize();
-      if (max.script) chain.push(`${max.language}-${max.script}`);
-      chain.push(max.language);
-    } catch {
-      // Not a language tag.
-    }
-  }
-  return chain;
 }
 
 // The reader's language is the app's, from the URL's `lang` parameter

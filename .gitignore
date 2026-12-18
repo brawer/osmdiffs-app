@@ -17,3 +17,8 @@ dist/
 # scripts/build-payments.mjs from payments.yaml on every `npm run dev`,
 # `build`, `typecheck` and `test`.
 /src/features/edits/payments/payments.gen.json
+
+# The interface's messages in every language, compiled by
+# scripts/build-messages.mjs from src/locales/ on every `npm run dev`,
+# `build`, `typecheck` and `test`.
+/src/locales/messages.gen.json
