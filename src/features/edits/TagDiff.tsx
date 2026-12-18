@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: MIT
 
 // Tag values in the detail panels: Wikidata IDs as links with their
-// labels, web addresses as links, and the two sides of a changed value with what differs marked.
+// labels, and web addresses as links.
 
 import { Fragment, type ReactNode } from 'react';
-import { diffValues, QID, URL_LIKE, type Segment } from './tagDiff.ts';
+import { QID, URL_LIKE } from './tagDiff.ts';
 
 export type LabelOf = (qid: string) => string | undefined;
 
@@ -60,42 +60,4 @@ function LinkedValue({ value, labelOf }: { value: string; labelOf: LabelOf }) {
 // A plain value, for the unchanged tags and the tags of a new place.
 export function TagValue({ value, labelOf }: { value: string; labelOf: LabelOf }) {
   return hasLinks(value) ? <LinkedValue value={value} labelOf={labelOf} /> : <>{value}</>;
-}
-
-function Marked({ segments, mark }: { segments: Segment[]; mark: 'del' | 'ins' }) {
-  const Tag = mark;
-  return (
-    <>
-      {segments.map((s, i) => (s.changed ? <Tag key={i}>{s.text}</Tag> : <Fragment key={i}>{s.text}</Fragment>))}
-    </>
-  );
-}
-
-// One side of a changed value: OpenStreetMap's (`before`), with what goes
-// away marked, or the new one (`after`), with what comes in marked.
-// Values with links are marked as a whole.
-export function DiffSide({
-  before,
-  after,
-  side,
-  labelOf,
-}: {
-  before: string;
-  after: string;
-  side: 'before' | 'after';
-  labelOf: LabelOf;
-}) {
-  if (hasLinks(before) || hasLinks(after)) {
-    return side === 'before' ? (
-      <del>
-        <LinkedValue value={before} labelOf={labelOf} />
-      </del>
-    ) : (
-      <ins>
-        <LinkedValue value={after} labelOf={labelOf} />
-      </ins>
-    );
-  }
-  const diff = diffValues(before, after);
-  return side === 'before' ? <Marked segments={diff.before} mark="del" /> : <Marked segments={diff.after} mark="ins" />;
 }

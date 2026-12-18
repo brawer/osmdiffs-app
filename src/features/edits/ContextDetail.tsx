@@ -11,31 +11,27 @@
 // since the element on OpenStreetMap is what a reader looks at; a small
 // legend mark before each source's name is drawn like its marker on the
 // map, so a reader can tell which of the two markers is which. Each
-// source's name in the table's head links to the place there, with the
-// element's version or the distance under it.
+// source's name at the top of the contact card links to the place
+// there, with the element's version or the distance under it. Without
+// OpenStreetMap's tags, the card lists AllThePlaces' alone.
 
 import { useEffect } from 'react';
-import BreakableKey from '../../components/BreakableKey.tsx';
 import Link from '../../components/Link.tsx';
 import { toSpider } from '../../components/linkTo.ts';
 import type { KeyIndex } from '../../lib/data/editsByKey.ts';
 import type { CameraCorrection } from '../conflation/cameraCorrection.ts';
-import { keyOrder } from '../conflation/compareTags.ts';
 import type { OsmElementState } from '../conflation/useOsmElement.ts';
 import { relationLabel } from '../conflation/relations.ts';
 import { CLASS_LABELS } from './classes.ts';
 import { formatMeters } from './format.ts';
 import IconDisc from './IconDisc.tsx';
-import { OsmVersion, SourceLabel } from './SourceLabel.tsx';
+import { OsmVersion, SourceLabel, type SourceHead } from './SourceLabel.tsx';
 import { atpMapUrl, osmLink, osmUrl, spiderNames } from './sourceLinks.ts';
 import ContactCard from './ContactCard.tsx';
-import EditSheet from './EditSheet.tsx';
-import { hasExperiment } from '../../lib/experiments.ts';
 import type { SheetDraft } from './useSheetDraft.ts';
 import { sheetRows } from './sheetRows.ts';
 import { streetLevelPages } from './verify.ts';
 import KeyEditsLink from './KeyEditsLink.tsx';
-import { TagValue, type LabelOf } from './TagDiff.tsx';
 import { qidsIn } from './tagDiff.ts';
 import type { ContextDetailState } from './useContextDetail.ts';
 import { useWikidataLabels } from './useWikidataLabels.ts';
@@ -45,36 +41,6 @@ import { plain } from './words.ts';
 
 const NO_DECISIONS = {};
 const NO_KEYS: ReadonlySet<string> = new Set();
-
-// The AllThePlaces tags of a place whose OpenStreetMap tags aren't
-// there to compare with; a matched place's are compared in a tag sheet
-// (EditSheet).
-function TagTable({ atp, labelOf }: { atp: Record<string, string>; labelOf: LabelOf }) {
-  return (
-    <table className="detail__tags">
-      <thead>
-        <tr>
-          <th scope="col">Key</th>
-          <th scope="col">AllThePlaces</th>
-        </tr>
-      </thead>
-      <tbody>
-        {Object.keys(atp)
-          .sort(keyOrder)
-          .map((key) => (
-            <tr key={key} className="detail__tag">
-              <th scope="row">
-                <BreakableKey text={key} />
-              </th>
-              <td>
-                <TagValue value={atp[key]!} labelOf={labelOf} />
-              </td>
-            </tr>
-          ))}
-      </tbody>
-    </table>
-  );
-}
 
 // The OpenStreetMap side of a matched place's tags, or why there is none.
 function osmSide(osm: OsmElementState): { tags: Record<string, string> | undefined; note?: string } {
@@ -150,22 +116,18 @@ export default function ContextDetail({ detail, osm, keyIndex, correction, draft
   // A matched place whose tags are compared names both sources in the
   // table's head, so the facts don't name them again.
   const compared = matched && record.osm !== undefined && side?.tags !== undefined;
-  const heads =
+  const atpHead: SourceHead = {
+    name: spiderNames(record.spider ? [record.spider] : [], keyIndex?.spider),
+    // AllThePlaces's own pin, before any camera correction.
+    href: atpMapUrl(correction?.kind === 'moved' ? correction.published : (row?.atpPosition ?? record.position)),
+    title: 'This spot on the AllThePlaces map',
+    note: compared ? (row?.offsetMeters !== undefined ? `${formatMeters(row.offsetMeters)} away` : 'At the same spot') : undefined,
+  };
+  const osmHead: SourceHead | undefined =
     compared && record.osm
       ? {
-          osm: {
-            ...osmLink(record.osm),
-            note: record.osm.version !== undefined && <OsmVersion version={record.osm.version} live={osm} />,
-          },
-          atp: {
-            name: spiderNames(record.spider ? [record.spider] : [], keyIndex?.spider),
-            // AllThePlaces's own pin, before any camera correction.
-            href: atpMapUrl(
-              correction?.kind === 'moved' ? correction.published : (row?.atpPosition ?? record.position),
-            ),
-            title: 'This spot on the AllThePlaces map',
-            note: row?.offsetMeters !== undefined ? `${formatMeters(row.offsetMeters)} away` : 'At the same spot',
-          },
+          ...osmLink(record.osm),
+          note: record.osm.version !== undefined && <OsmVersion version={record.osm.version} live={osm} />,
         }
       : undefined;
   return (
@@ -228,46 +190,35 @@ export default function ContextDetail({ detail, osm, keyIndex, correction, draft
         )}
       </dl>
       <section className="edit__section">
-        {!side && (
-          <h3 className="edit__section-title">
-            <span>AllThePlaces</span>
-            {Object.keys(atpTags).length > 0 && <span>{Object.keys(atpTags).length} from AllThePlaces</span>}
-          </h3>
-        )}
         {side?.note && <p className="edit__status">{side.note}</p>}
-        {rowsOfSheet && heads ? (
-          hasExperiment('card') ? (
-            <ContactCard
-              rows={rowsOfSheet}
-              decisions={draft?.decisions ?? NO_DECISIONS}
-              reviewed={draft?.reviewed}
-              open={draft?.open}
-              onOpen={draft?.setOpen}
-              onDecide={draft?.decide}
-              onReview={draft?.review}
-              mark={mark}
-              osmHead={heads.osm}
-              atpHead={heads.atp}
-              labelOf={labelOf}
-              warnedKeys={NO_KEYS}
-            />
-          ) : (
-            <EditSheet
-              rows={rowsOfSheet}
-              decisions={draft?.decisions ?? NO_DECISIONS}
-              open={draft?.open}
-              onOpen={draft?.setOpen}
-              onDecide={draft?.decide}
-              mark={mark}
-              osmHead={heads.osm}
-              atpHead={heads.atp}
-              version={record.osm?.version}
-              labelOf={labelOf}
-              warnedKeys={NO_KEYS}
-            />
-          )
+        {rowsOfSheet && osmHead ? (
+          <ContactCard
+            rows={rowsOfSheet}
+            decisions={draft?.decisions ?? NO_DECISIONS}
+            reviewed={draft?.reviewed}
+            open={draft?.open}
+            onOpen={draft?.setOpen}
+            onDecide={draft?.decide}
+            onReview={draft?.review}
+            mark={mark}
+            osmHead={osmHead}
+            atpHead={atpHead}
+            labelOf={labelOf}
+            warnedKeys={NO_KEYS}
+          />
         ) : Object.keys(atpTags).length > 0 ? (
-          <TagTable atp={atpTags} labelOf={labelOf} />
+          // Without OpenStreetMap's tags to compare with: AllThePlaces'
+          // tags, as for a new place, to read only.
+          <ContactCard
+            rows={sheetRows([], {}, atpTags)}
+            decisions={NO_DECISIONS}
+            create
+            mark={mark}
+            osmHead={undefined}
+            atpHead={atpHead}
+            labelOf={labelOf}
+            warnedKeys={NO_KEYS}
+          />
         ) : (
           <p className="edit__status">
             {detail.status === 'ready' && detail.rowStatus === 'loading'

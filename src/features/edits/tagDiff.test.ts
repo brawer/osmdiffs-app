@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 import type { TagChange } from '../../lib/data/editsTiles.ts';
-import { concerns, diffValues, qidsIn, tagRows, tagsAfter, tagsAsText, tokenize } from './tagDiff.ts';
+import { concerns, qidsIn, tagRows, tagsAsText } from './tagDiff.ts';
 
 const changes: TagChange[] = [
   { key: 'phone', old: null, new: '+41 44 211 22 33', reason: 'missing_in_osm' },
@@ -61,38 +61,9 @@ describe('tagRows', () => {
   });
 });
 
-describe('tagsAfter', () => {
-  it('applies the open suggestions to the live tags', () => {
-    const live = { name: 'Example', fax: '+41 44 211 22 34', email: 'zuerich@example.ch', opening_hours: review.old! };
-    const rows = tagRows([...changes, review], live);
-    const after = tagsAfter(rows, live);
-    expect(after).toMatchObject({ name: 'Example', phone: '+41 44 211 22 33', email: 'zuerich@example.ch' });
-    expect(after.fax).toBeUndefined();
-    expect(after.opening_hours).toBe(review.old);
+describe('tagsAsText', () => {
+  it('writes key=value lines', () => {
     expect(tagsAsText({ a: '1', b: '2' })).toBe('a=1\nb=2');
-  });
-});
-
-describe('diffValues', () => {
-  const marked = (segments: { text: string; changed: boolean }[]) =>
-    segments.filter((s) => s.changed).map((s) => s.text);
-
-  it('splits into digits, letters and the rest', () => {
-    expect(tokenize('Mo-Fr 08:00-18:30')).toEqual(['Mo', '-', 'Fr', ' ', '08', ':', '00', '-', '18', ':', '30']);
-    expect(tokenize('Zürich')).toEqual(['Zürich']);
-  });
-
-  it('marks only what differs, even in several places', () => {
-    const d = diffValues('Mo-Fr 08:00-18:30; Sa 09:00-17:00', 'Mo-Fr 08:00-19:00; Sa 08:00-17:00');
-    expect(marked(d.before)).toEqual(['18', '30', '09']);
-    expect(marked(d.after)).toEqual(['19', '00', '08']);
-    expect(d.before.map((s) => s.text).join('')).toBe('Mo-Fr 08:00-18:30; Sa 09:00-17:00');
-  });
-
-  it('marks an insertion on one side only', () => {
-    const d = diffValues('https://www.amavita.ch/', 'https://www.amavita.ch/de/apotheke/');
-    expect(marked(d.before)).toEqual([]);
-    expect(marked(d.after)).toEqual(['de/apotheke/']);
   });
 });
 

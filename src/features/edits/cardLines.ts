@@ -1,13 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Sascha Brawer <sascha@brawer.ch>
 // SPDX-License-Identifier: MIT
 
-// The model of the contact card (ContactCard, experiment `card`): the
-// tag sheet's lines in groups that someone who doesn't know
+// The model of the contact card (ContactCard): a place's tag lines in
+// groups that someone who doesn't know
 // OpenStreetMap's tags can read, as in an address book: names, the
 // address and website, phone and email, opening times, and the rest.
 // Each line shows one value, and a line where OpenStreetMap and the
 // source disagree waits for a person to review it. The lines, decisions
-// and plan are the tag sheet's (plan.ts); only the view differs.
+// and plan are in sheetRows.ts and plan.ts.
 
 import { sourceValue, suggestion, valueAfter, type Decisions, type LineDecision } from './plan.ts';
 import type { SheetRow } from './sheetRows.ts';
@@ -178,9 +178,31 @@ const ADDRESS_ORDER = [
   'addr:full',
 ];
 
-function addressRank(key: string): number {
-  const i = ADDRESS_ORDER.indexOf(key);
-  return i < 0 ? ADDRESS_ORDER.length : i;
+// Contact details as in an address book: phone numbers first.
+const CONTACT_ORDER = [
+  'phone',
+  'contact:phone',
+  'mobile',
+  'contact:mobile',
+  'fax',
+  'contact:fax',
+  'email',
+  'contact:email',
+];
+
+// The address's website after the address itself.
+const ORDERS: Readonly<Partial<Record<GroupId, readonly string[]>>> = {
+  name: [...NAME_KEYS],
+  address: [...ADDRESS_ORDER, 'website', 'contact:website', 'url'],
+  contact: CONTACT_ORDER,
+  times: ['opening_hours'],
+};
+
+// Where a key goes in its group: by the group's order, and any other key
+// after those, in the sheet's order.
+function rank(order: readonly string[], key: string): number {
+  const i = order.indexOf(key);
+  return i < 0 ? order.length : i;
 }
 
 export interface CardGroup {
@@ -189,18 +211,19 @@ export interface CardGroup {
 }
 
 // The sheet's lines in their groups, in the card's order; empty groups
-// are left out. Within a group the lines keep the sheet's order, except
-// that names come in the order of NAME_KEYS, and the address's parts in
-// that of a form.
+// are left out. Within a group the lines come in the group's own order
+// (ORDERS), such as names first and an address's parts as in a form, and
+// otherwise in the sheet's.
 export function cardGroups(rows: readonly SheetRow[]): CardGroup[] {
   const byGroup = new Map<GroupId, SheetRow[]>();
   for (const row of rows) {
     const id = groupOf(row.key);
     byGroup.set(id, [...(byGroup.get(id) ?? []), row]);
   }
-  const names = [...NAME_KEYS];
-  byGroup.get('name')?.sort((a, b) => names.indexOf(a.key) - names.indexOf(b.key));
-  byGroup.get('address')?.sort((a, b) => addressRank(a.key) - addressRank(b.key));
+  for (const [id, rows] of byGroup) {
+    const order = ORDERS[id];
+    if (order) rows.sort((a, b) => rank(order, a.key) - rank(order, b.key));
+  }
   return GROUP_ORDER.flatMap((id) => {
     const group = byGroup.get(id);
     return group ? [{ id, rows: group }] : [];
