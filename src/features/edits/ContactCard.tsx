@@ -21,8 +21,9 @@
 // parts, each a line of its own.
 //
 // On a phone, the open line leaves the panel and docks to the bottom of
-// the screen, just above the on-screen keyboard, with Cancel and Done;
-// the panel hides until it closes, so the map stays in view above it.
+// the screen, just above the on-screen keyboard, with Cancel and Done,
+// and Back cancels too; the panel hides until it closes, so the map
+// stays in view above it.
 //
 // Payment methods are a grid of logos, with an editor of their own
 // (payments/PaymentGroup.tsx).
@@ -31,6 +32,7 @@
 // the footer's editor links and Copy read.
 
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
+import { useCloseOnBack } from '../../lib/closeOnBack.ts';
 import { onTapOutside } from '../../lib/press.ts';
 import {
   addressLines,
@@ -228,6 +230,9 @@ function OpenLine({
     field?.setSelectionRange(field.value.length, field.value.length);
     lineRef.current?.scrollIntoView?.({ block: 'nearest' });
   }, []);
+
+  // On a phone, Back closes the docked line, as Cancel does.
+  useCloseOnBack(true, onCancel);
 
   // Esc closes the line rather than the panel; so does a tap outside,
   // until the mapper has typed.

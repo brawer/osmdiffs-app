@@ -19,8 +19,8 @@
 // OpenStreetMap's and the source's values. Search at the bottom finds
 // any method by name or key, in any language, and offers the kinds that
 // aren't shown; someone who knows OpenStreetMap's keys can add any
-// well-formed payment:* key. Nothing changes until Done; Cancel or Esc
-// leaves everything as it was.
+// well-formed payment:* key. Nothing changes until Done; Cancel, Esc or,
+// on a phone, Back leaves everything as it was.
 
 import {
   useEffect,
@@ -34,6 +34,7 @@ import {
   type PointerEvent,
   type ReactNode,
 } from 'react';
+import { useCloseOnBack } from '../../../lib/closeOnBack.ts';
 import { onTapOutside } from '../../../lib/press.ts';
 import { REVIEW_LABELS, type Review } from '../cardLines.ts';
 import { decide, emptyRow, sourceValue, type LineDecision } from '../plan.ts';
@@ -309,6 +310,9 @@ function PaymentEditor({
       stopTaps();
     };
   }, [changed, onClose]);
+
+  // On a phone, Back cancels, as Cancel does.
+  useCloseOnBack(true, onClose);
 
   useEffect(() => {
     editorRef.current?.scrollIntoView?.({ block: 'nearest' });
