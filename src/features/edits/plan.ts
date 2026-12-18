@@ -89,7 +89,15 @@ export function decide(row: SheetRow, value: string | null): LineDecision | unde
   return value === null ? { kind: 'remove' } : { kind: 'set', value };
 }
 
-// Every change the sheet makes, in the order of its lines.
+// A line for a key that neither source has, such as a payment method
+// that the mapper adds (PaymentGroup), so that it can be decided and
+// planned like any other.
+export function emptyRow(key: string): SheetRow {
+  return { key, agreement: 'none', inAtp: false };
+}
+
+// Every change the sheet makes, in the order of its lines, and then the
+// tags that the mapper adds under keys the sheet has no line for, by key.
 export function planOf(rows: readonly SheetRow[], decisions: Decisions): PlannedChange[] {
   const changes: PlannedChange[] = [];
   for (const row of rows) {
@@ -98,6 +106,12 @@ export function planOf(rows: readonly SheetRow[], decisions: Decisions): Planned
     const to = valueAfter(row, decision);
     if (to === from) continue;
     changes.push({ key: row.key, from, to, whose: decision ? 'mapper' : 'pipeline' });
+  }
+  const lines = new Set(rows.map((r) => r.key));
+  for (const key of Object.keys(decisions).sort()) {
+    const decision = decisions[key];
+    if (lines.has(key) || decision?.kind !== 'set') continue;
+    changes.push({ key, from: null, to: decision.value, whose: 'mapper' });
   }
   return changes;
 }

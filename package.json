@@ -10,13 +10,14 @@
     "npm": ">=10"
   },
   "scripts": {
-    "dev": "npm run sprite && vite",
-    "build": "npm run sprite && vite build",
+    "dev": "npm run sprite && npm run payments && vite",
+    "build": "npm run sprite && npm run payments && vite build",
     "preview": "vite preview",
     "sprite": "node scripts/build-sprite.mjs",
+    "payments": "node scripts/build-payments.mjs",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.node.json",
-    "test": "vitest run"
+    "typecheck": "npm run payments && tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.node.json",
+    "test": "npm run payments && vitest run"
   },
   "dependencies": {
     "@mapbox/vector-tile": "3.0.0",
@@ -45,8 +46,10 @@
     "eslint-plugin-react-refresh": "0.5.8",
     "fast-png": "8.0.0",
     "globals": "17.14.0",
+    "js-yaml": "5.6.0",
     "jsdom": "31.0.1",
     "potpack": "2.1.0",
+    "simple-icons": "16.41.0",
     "sirv": "3.0.2",
     "typescript": "6.0.3",
     "typescript-eslint": "8.74.0",

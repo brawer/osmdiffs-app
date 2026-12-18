@@ -10,19 +10,21 @@
 // and plan are in sheetRows.ts and plan.ts.
 
 import { sourceValue, suggestion, valueAfter, type Decisions, type LineDecision } from './plan.ts';
+import { isPaymentKey } from './payments/paymentModel.ts';
 import type { SheetRow } from './sheetRows.ts';
 
-export type GroupId = 'name' | 'address' | 'contact' | 'times' | 'other';
+export type GroupId = 'name' | 'address' | 'contact' | 'times' | 'payment' | 'other';
 
 export const GROUP_TITLES: Readonly<Record<GroupId, string>> = {
   name: 'Name',
   address: 'Address',
   contact: 'Contact',
   times: 'Times',
+  payment: 'Payment',
   other: 'More',
 };
 
-const GROUP_ORDER: readonly GroupId[] = ['name', 'address', 'contact', 'times', 'other'];
+const GROUP_ORDER: readonly GroupId[] = ['name', 'address', 'contact', 'times', 'payment', 'other'];
 
 export type Icon = 'tag' | 'pin' | 'globe' | 'link' | 'phone' | 'fax' | 'mail' | 'clock';
 
@@ -64,6 +66,8 @@ export function groupOf(key: string): GroupId {
   if (isAddressKey(key) || WEB_KEYS.has(key)) return 'address';
   if (PHONE_KEYS.has(key) || FAX_KEYS.has(key) || MAIL_KEYS.has(key) || key.startsWith('contact:')) return 'contact';
   if (TIMES.test(key)) return 'times';
+  // Payment methods, as logos (PaymentGroup).
+  if (isPaymentKey(key)) return 'payment';
   return 'other';
 }
 

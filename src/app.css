@@ -2474,3 +2474,765 @@ a.tag-url {
   color: var(--accent);
   cursor: pointer;
 }
+
+/* ---------------------------------------------------------------------
+   The contact card's Payment group (features/edits/payments/): payment
+   methods as logos. At rest, a grid of five columns whose inner lines
+   run into the group's edge; open, a raised card with a grid for each
+   kind of method, search, and Cancel and Done. The accent is the
+   place's class colour (--line-accent), as in the rest of the panel. */
+
+.pay {
+  --pay-accent: var(--line-accent, var(--accent));
+  --pay-accent-ink: var(--line-accent-ink, var(--paper-raised));
+  --pay-accent-soft: color-mix(in srgb, var(--pay-accent) 12%, transparent);
+  --pay-line: color-mix(in srgb, var(--ink) 28%, transparent);
+  --pay-mark: color-mix(in srgb, var(--ink) 88%, transparent);
+}
+
+.pay__state {
+  margin-left: 8px;
+  letter-spacing: 0;
+  text-transform: none;
+  font-size: 0.8125rem;
+}
+
+.pay__state--review {
+  color: var(--review-ink);
+}
+
+/* Logos. */
+
+.pay-logo {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.pay-logo--brand {
+  width: 100%;
+  height: 100%;
+  fill: var(--pay-brand, var(--ink));
+}
+
+.pay-logo--icon {
+  width: 24px;
+  height: 24px;
+  color: var(--ink-soft);
+}
+
+.pay-logo--badge {
+  width: 100%;
+  height: 100%;
+}
+
+.pay-logo--mark {
+  font-weight: 800;
+  font-size: 0.75rem;
+  line-height: 1.05;
+  text-align: center;
+  color: var(--pay-mark);
+  overflow-wrap: break-word;
+  hyphens: manual;
+}
+
+/* A name mark takes the cell's whole width. */
+.pay-rest .pay-rest__logo:has(> .pay-logo--mark),
+.pay-cell .pay-cell__logo:has(> .pay-logo--mark) {
+  width: 100%;
+  max-width: none;
+  height: auto;
+}
+
+.pay-logo--long {
+  font-size: 0.6rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  .pay-logo--dark-auto {
+    fill: var(--ink);
+  }
+
+  .pay-logo--dark-invert {
+    filter: invert(1) hue-rotate(180deg);
+  }
+}
+
+/* At rest. */
+
+.pay-rest {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 1px;
+  padding: 1px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--border);
+}
+
+.pay-rest[data-pressable] {
+  cursor: pointer;
+}
+
+.pay-rest:focus-visible {
+  outline: 2px solid var(--pay-accent);
+  outline-offset: 2px;
+}
+
+.pay-rest__cell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 46px;
+  padding: 10px;
+  background: var(--paper-raised);
+  min-width: 0;
+}
+
+.pay-rest__logo {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  max-width: 46px;
+  height: 24px;
+}
+
+.pay-rest__cell:has(.pay-logo--mark) {
+  padding: 4px;
+}
+
+.pay-rest__cell--wide {
+  grid-column: 1 / -1;
+}
+
+.pay-rest__cell--dots {
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: 2px;
+  color: var(--ink-faint);
+  line-height: 1;
+}
+
+.pay-rest__cell--dots > span[aria-hidden] {
+  transform: translateY(-4px);
+}
+
+.pay-rest__cell--note {
+  padding: 4px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.1;
+  text-align: center;
+  color: var(--ink-faint);
+}
+
+/* Not accepted: the logo greyed, with a thick stroke across in the
+   text colour, edged with the paper so that it stands off the logo. */
+.pay-rest__cell--no .pay-rest__logo > *,
+.pay-cell--no .pay-cell__logo > * {
+  filter: grayscale(1);
+  opacity: 0.5;
+}
+
+.pay-rest__cell--no .pay-rest__logo::after,
+.pay-cell--no .pay-cell__logo::after,
+.pay-cell--implied .pay-cell__logo::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 44px;
+  margin-left: -22px;
+  border-top: 3px solid var(--ink);
+  border-radius: 2px;
+  box-shadow: 0 0 0 1.5px var(--paper-raised);
+  transform: rotate(-22deg);
+}
+
+/* A grid that waits for review is yellow as a whole; the editor shows
+   which methods differ. */
+.pay-rest--review {
+  background: var(--review-line);
+  padding: 2px;
+}
+
+.pay-rest--review .pay-rest__cell {
+  background: var(--review-bg);
+}
+
+.pay-rest--review .pay-rest__cell--no .pay-rest__logo::after {
+  box-shadow: 0 0 0 1.5px var(--review-bg);
+}
+
+.card--focus .pay-rest,
+.card--focus .pay > .card__group-title {
+  opacity: 0.45;
+}
+
+/* The editor. */
+
+.pay--open {
+  position: relative;
+  z-index: 1;
+}
+
+.pay-editor {
+  position: relative;
+  margin: 0 -4px;
+  padding-bottom: 2px;
+  background: var(--paper-raised);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: var(--card-shadow-open);
+  color: var(--ink);
+}
+
+.pay-editor__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px 0;
+}
+
+.pay-editor__head h3 {
+  flex: 1;
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.pay-editor__review {
+  border-radius: 999px;
+  padding: 0 9px;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  background: var(--review-bg);
+  color: var(--review-ink);
+  box-shadow: inset 0 0 0 1.5px var(--review-line);
+}
+
+.pay-editor__kind {
+  margin: 0;
+  padding: 20px 14px 7px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+.pay-editor__section:first-of-type .pay-editor__kind {
+  padding-top: 8px;
+}
+
+.pay-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 1px;
+  margin: 0 14px;
+  padding: 1px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--border);
+}
+
+.pay-cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  height: 64px;
+  padding: 6px 2px;
+  border: 0;
+  background: var(--paper-raised);
+  font: inherit;
+  color: var(--ink);
+  text-align: center;
+  cursor: pointer;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+.pay-cell--filler {
+  cursor: default;
+}
+
+.pay-cell:focus-visible {
+  z-index: 2;
+  outline: 2.5px solid var(--pay-accent);
+  outline-offset: -3px;
+}
+
+.pay-cell__logo {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  max-width: 100%;
+  height: 24px;
+}
+
+.pay-cell--nolabel .pay-cell__logo {
+  width: 56px;
+  height: 30px;
+}
+
+.pay-cell__name {
+  max-width: 100%;
+  font-size: 0.68rem;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+
+/* Unknown: faint. */
+.pay-cell--unknown .pay-cell__logo {
+  opacity: 0.32;
+  filter: grayscale(1);
+}
+
+.pay-cell--unknown .pay-cell__name {
+  color: var(--ink-faint);
+}
+
+/* With That's all, unknown means not accepted: a thin stroke says so. */
+.pay-cell--implied .pay-cell__logo::after {
+  border-top: 1.5px solid var(--ink-faint);
+  box-shadow: none;
+}
+
+/* Accepted and not accepted: a tint, and a tab in the top right corner. */
+.pay-cell--yes {
+  background: color-mix(in srgb, var(--add) 9%, var(--paper-raised));
+}
+
+.pay-cell--no {
+  background: color-mix(in srgb, var(--remove) 9%, var(--paper-raised));
+}
+
+.pay-cell--no .pay-cell__name {
+  color: var(--ink-soft);
+}
+
+.pay-cell--yes::after,
+.pay-cell--no::after,
+.pay-cell__source {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 17px;
+  border-radius: 0 0 0 7px;
+  font-size: 0.625rem;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--paper-raised);
+}
+
+.pay-cell--yes::after {
+  content: '✓';
+  background: var(--add);
+}
+
+.pay-cell--no::after {
+  content: '✕';
+  background: var(--remove);
+}
+
+/* Changed since the editor opened: a dot in the accent. */
+.pay-cell--changed::before {
+  content: '';
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--pay-accent);
+}
+
+/* Waits for review: yellow, with a thick border on the grid's lines,
+   and the source's value in the yellow tab top right. The cell shows
+   the value it has now. */
+.pay-cell--review {
+  z-index: 1;
+  background: var(--review-bg);
+}
+
+.pay-cell--review::after {
+  content: '';
+  position: absolute;
+  display: block;
+  inset: -1px;
+  width: auto;
+  height: auto;
+  border: 2px solid var(--review-line);
+  border-radius: 0;
+  background: none;
+  pointer-events: none;
+}
+
+.pay-cell__source {
+  background: var(--review-line);
+  color: var(--review-ink);
+}
+
+@media (prefers-color-scheme: dark) {
+  .pay-cell__source {
+    color: #1a1613;
+  }
+}
+
+/* The menu under a cell. */
+
+.pay-menu {
+  position: absolute;
+  z-index: 5;
+  width: 240px;
+  padding-bottom: 4px;
+  background: var(--paper-raised);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 10px 30px var(--shadow);
+}
+
+.pay-menu::before {
+  content: '';
+  position: absolute;
+  top: -7px;
+  left: var(--arrow, 50%);
+  width: 12px;
+  height: 12px;
+  background: var(--paper-raised);
+  border-left: 1px solid var(--border);
+  border-top: 1px solid var(--border);
+  transform: rotate(45deg);
+}
+
+.pay-menu__head {
+  display: flex;
+  flex-direction: column;
+  padding: 10px 14px 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.pay-menu__head code,
+.pay-search__sub code {
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 0.72rem;
+  color: var(--ink-faint);
+  overflow-wrap: anywhere;
+}
+
+.pay-menu__option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 14px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 0.95rem;
+  text-align: left;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.pay-menu__option--source {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+
+.pay-menu__option--source + .pay-menu__option:not(.pay-menu__option--source) {
+  border-top: 1px solid var(--border);
+}
+
+.pay-menu__who {
+  flex-basis: 100%;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--ink-faint);
+}
+
+.pay-menu__option:hover,
+.pay-menu__option:focus-visible {
+  outline: none;
+  background: var(--pay-accent-soft);
+}
+
+.pay-menu__option--current {
+  font-weight: 700;
+}
+
+.pay-menu__label {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.pay-menu__mark {
+  width: 18px;
+  text-align: center;
+  font-weight: 800;
+}
+
+.pay-menu__mark--yes {
+  color: var(--add);
+}
+
+.pay-menu__mark--no {
+  color: var(--remove);
+}
+
+.pay-menu__mark--unknown {
+  color: var(--ink-faint);
+}
+
+.pay-menu kbd {
+  margin-left: auto;
+  padding: 0 5px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font: inherit;
+  font-size: 0.72rem;
+  color: var(--ink-faint);
+}
+
+@media (hover: none) {
+  .pay-menu kbd {
+    display: none;
+  }
+}
+
+/* Search, at the bottom: when the list opens, the box loses its bottom
+   corners and the list hangs right under it. */
+
+.pay-search {
+  position: relative;
+  padding: 18px 14px 4px;
+  scroll-margin-top: 8px;
+}
+
+.pay-search__box {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  border: 1px solid color-mix(in srgb, var(--ink) 28%, transparent);
+  border-radius: 22px;
+  background: var(--paper-raised);
+}
+
+.pay-search__box:focus-within {
+  border-color: var(--pay-accent);
+}
+
+.pay-search__lens {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: var(--ink-soft);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.pay-search__box input {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 1rem;
+  color: var(--ink);
+  outline: none;
+}
+
+.pay-search__box input::placeholder {
+  color: var(--ink-faint);
+}
+
+.pay-search--open .pay-search__box {
+  border-color: transparent;
+  border-radius: 22px 22px 0 0;
+  box-shadow: 0 2px 10px var(--shadow);
+}
+
+.pay-search__list {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  padding: 0 0 8px;
+  list-style: none;
+  background: var(--paper-raised);
+  border-radius: 0 0 22px 22px;
+  box-shadow: 0 6px 12px var(--shadow);
+}
+
+.pay-search__list::before {
+  content: '';
+  display: block;
+  margin: 0 14px 4px;
+  border-top: 1px solid var(--border);
+}
+
+.pay-search__item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 14px;
+  cursor: pointer;
+}
+
+.pay-search__item--hl {
+  background: var(--pay-accent-soft);
+}
+
+.pay-search__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 26px;
+}
+
+.pay-search__icon .pay-logo--mark {
+  max-width: 44px;
+  overflow: hidden;
+  font-size: 0.6rem;
+}
+
+svg.pay-search__icon--kind {
+  width: 44px;
+  height: 20px;
+  fill: none;
+  stroke: var(--ink-faint);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pay-search__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 0.95rem;
+}
+
+.pay-search__sub {
+  font-size: 0.8rem;
+  color: var(--ink-faint);
+}
+
+.pay-search__chevron {
+  margin-left: auto;
+  color: var(--ink-faint);
+}
+
+/* That's all, and the footer. */
+
+.pay-editor__all {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 14px;
+  cursor: pointer;
+}
+
+.pay-editor__all input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  accent-color: var(--ink);
+}
+
+.pay-editor__all > span {
+  display: flex;
+  flex-direction: column;
+}
+
+.pay-editor__all > span > span {
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+}
+
+.pay-editor__foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 10px 14px 12px;
+  border-top: 1px solid var(--border);
+}
+
+.pay-editor__cancel,
+.pay-editor__done {
+  padding: 7px 14px;
+  border: 0;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pay-editor__cancel {
+  background: none;
+  color: var(--ink-soft);
+}
+
+.pay-editor__done {
+  background: var(--pay-accent);
+  color: var(--pay-accent-ink);
+}
+
+.pay-editor__cancel:focus-visible,
+.pay-editor__done:focus-visible,
+.pay-editor__warn button:focus-visible {
+  outline: 2px solid var(--pay-accent);
+  outline-offset: 2px;
+}
+
+/* The deprecated payment:none. */
+.pay-editor__warn {
+  margin: 10px 14px 0;
+  padding: 10px 12px;
+  border: 1.5px solid var(--review-line);
+  border-radius: 10px;
+  background: var(--review-bg);
+  color: var(--review-ink);
+  font-size: 0.875rem;
+}
+
+.pay-editor__warn p {
+  margin: 0;
+}
+
+.pay-editor__warn-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.pay-editor__warn button {
+  padding: 4px 10px;
+  border: 1px solid var(--review-line);
+  border-radius: 7px;
+  background: var(--paper-raised);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--ink);
+  cursor: pointer;
+}

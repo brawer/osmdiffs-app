@@ -98,3 +98,25 @@ SPDX-License-Identifier = "ODbL-1.0"
 # git-ignored. It is made from Maki (https://github.com/mapbox/maki) and
 # Temaki (https://github.com/rapideditor/temaki), both CC0-1.0, installed
 # from npm as pinned devDependencies.
+
+# The payment methods' schema is JSON, which cannot carry an SPDX header
+# comment.
+[[annotations]]
+path = "src/features/edits/payments/payments.schema.json"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Sascha Brawer <sascha@brawer.ch>"
+SPDX-License-Identifier = "MIT"
+
+# How many OpenStreetMap objects have each payment:* key, as taginfo counts
+# them (written by scripts/fetch-payment-counts.mjs).
+[[annotations]]
+path = "src/features/edits/payments/osm-taginfo-counts.json"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "OpenStreetMap contributors"
+SPDX-License-Identifier = "ODbL-1.0"
+
+# No annotation needed, but credited here anyway: the payment logos in
+# the git-ignored src/features/edits/payments/payments.gen.json are
+# generated at build time (scripts/build-payments.mjs), partly from Simple
+# Icons (https://simpleicons.org/), CC0-1.0, installed from npm as a pinned
+# devDependency. The brands' marks remain their owners' trademarks.
