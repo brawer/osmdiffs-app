@@ -18,8 +18,10 @@
 // The template for new languages, en.xliff, stays as it was when the
 // component was created: Weblate takes a new source file only for formats
 // that it can merge into the translations itself, and XLIFF 2.0 isn't one
-// of them. A language added on Weblate later starts with the messages of
-// that template, and the next sync adds the others.
+// of them (https://github.com/WeblateOrg/weblate/issues/16691,
+// https://github.com/translate/translate/issues/6857). A language added
+// on Weblate later starts with the messages of that template, and the
+// next sync adds the others.
 
 import { compileTranslation, SOURCE_LANGUAGE } from './messages.mjs';
 import { mergeXliff, readXliff, translationJson } from './xliff.mjs';

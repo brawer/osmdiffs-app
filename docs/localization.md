@@ -67,8 +67,11 @@ node scripts/l10n.mjs import DIR   # DIR/*.xliff → src/locales/*.json
   ([translate#6856](https://github.com/translate/translate/issues/6856)).
 - The template for new languages, `en.xliff`, stays as it was when the
   component was created, since Weblate takes new source files only for
-  formats it can merge itself. A language added on Weblate starts with the
-  messages of that template, and the next sync adds the rest.
+  formats it can merge itself
+  ([weblate#16691](https://github.com/WeblateOrg/weblate/issues/16691),
+  [translate#6857](https://github.com/translate/translate/issues/6857)). A
+  language added on Weblate starts with the messages of that template, and
+  the next sync adds the rest.
 
 ### Setting it up
 
