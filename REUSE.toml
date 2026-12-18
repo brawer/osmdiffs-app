@@ -129,5 +129,5 @@ SPDX-License-Identifier = "ODbL-1.0"
 [[annotations]]
 path = "src/locales/*.json"
 precedence = "aggregate"
-SPDX-FileCopyrightText = "2026 OSMDiffs-App contributors"
+SPDX-FileCopyrightText = "2026 OSMDiffs contributors"
 SPDX-License-Identifier = "MIT"
