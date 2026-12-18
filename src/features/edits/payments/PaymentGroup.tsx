@@ -40,6 +40,7 @@ import { REVIEW_LABELS, type Review } from '../cardLines.ts';
 import { decide, emptyRow, sourceValue, type LineDecision } from '../plan.ts';
 import type { SheetRow } from '../sheetRows.ts';
 import {
+  bilingualName,
   CATEGORIES,
   OTHERS,
   fold,
@@ -105,8 +106,9 @@ function kindName(id: string): string {
 }
 
 // What a cell says to a screen reader and on hover.
-function cellLabel(key: string, state: State): string {
-  return `${nameOfKey(key)}: ${STATE_WORDS[state].toLowerCase()}`;
+// With the country, the local name too: "Mir · Мир: accepted".
+function cellLabel(key: string, state: State, country: string | undefined): string {
+  return `${nameOfKey(key, undefined, country)}: ${STATE_WORDS[state].toLowerCase()}`;
 }
 
 // ---------------------------------------------------------------------
@@ -124,12 +126,12 @@ function RestGrid({ values, country }: { values: Values; country: string | undef
               <span
                 key={cell.key}
                 className={`pay-rest__cell ${cell.state === 'no' ? 'pay-rest__cell--no' : ''}`}
-                title={cellLabel(cell.key, cell.state)}
+                title={cellLabel(cell.key, cell.state, country)}
               >
                 <span className="pay-rest__logo">
                   <PaymentLogo method={cell.method} tagKey={cell.key} />
                 </span>
-                <span className="visually-hidden">{cellLabel(cell.key, cell.state)}</span>
+                <span className="visually-hidden">{cellLabel(cell.key, cell.state, country)}</span>
               </span>
             );
           case 'unknown': {
@@ -406,7 +408,7 @@ function PaymentEditor({
           implied ? 'pay-cell--implied' : '',
           nolabel ? 'pay-cell--nolabel' : '',
         ].join(' ')}
-        title={`${cellLabel(c.key, state)} · ${c.key}${review ? ` · ${sourceName}: ${STATE_WORDS[source!].toLowerCase()}` : ''}`}
+        title={`${cellLabel(c.key, state, country)} · ${c.key}${review ? ` · ${sourceName}: ${STATE_WORDS[source!].toLowerCase()}` : ''}`}
         onTap={() => (review ? undefined : set(c.key, valueOfState(nextState(state))))}
         onMenu={(el) => openMenu(c.key, el)}
         // A yellow cell opens its menu on a tap, to show both values.
@@ -422,7 +424,7 @@ function PaymentEditor({
             {MARK[source!]}
           </span>
         )}
-        <span className="visually-hidden">{cellLabel(c.key, state)}</span>
+        <span className="visually-hidden">{cellLabel(c.key, state, country)}</span>
       </CellButton>
     );
   };
@@ -533,7 +535,7 @@ function PaymentEditor({
         {menu && (
           <CellMenu
             menu={menu}
-            title={nameOfKey(menu.key)}
+            title={nameOfKey(menu.key, undefined, country)}
             tag={`${menu.key}=${valueOf(menu.key) ?? ''}`}
             current={valueOf(menu.key)}
             options={menuOptions()}
@@ -856,7 +858,7 @@ function PaymentSearch({
                     <PaymentLogo method={r.method} tagKey={r.key} />
                   </span>
                   <span className="pay-search__text">
-                    <span>{nameIn(r.method.name)}</span>
+                    <span>{bilingualName(r.method.name, country)}</span>
                     <span className="pay-search__sub">
                       {kindName(r.method.category)} · <code>{r.key}</code>
                     </span>

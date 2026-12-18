@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { beforeAll, describe, expect, it } from 'vitest';
-import { checkRules, compile, drawnLogo, initRenderer, readSources, simpleIconLogo, validate } from './payments.mjs';
+import { checkRules, compile, drawnLogo, initRenderer, officialLanguages, readSources, simpleIconLogo, validate } from './payments.mjs';
 
 const sources = readSources();
 
@@ -123,5 +123,25 @@ describe('logos', () => {
     });
     expect(() => drawnLogo('x', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><script/></svg>')).toThrow(/<script> isn't allowed/);
     expect(() => drawnLogo('x', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><path onclick="x"/></svg>')).toThrow(/onclick isn't allowed/);
+  });
+});
+
+describe('officialLanguages', () => {
+  it('lists each country’s official languages, most-spoken first, as BCP 47 tags', () => {
+    const languages = officialLanguages();
+    expect(languages.TW[0]).toBe('zh-Hant');
+    expect(languages.RU).toEqual(['ru']);
+    expect(languages.CH.slice(0, 1)).toEqual(['de']);
+    expect(languages.CH).toContain('fr');
+    // Not languages official only in a region.
+    expect(languages.CH).not.toContain('rm');
+    expect(languages.US).toEqual(['en']);
+  });
+
+  it('keeps only the countries that matter for the config’s names', () => {
+    const { data } = compile(sources);
+    expect(data.languages.RU).toEqual(['ru']);
+    expect(data.languages.TW).toBeDefined();
+    expect(data.languages.US).toBeUndefined();
   });
 });

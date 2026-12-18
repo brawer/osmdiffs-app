@@ -22,11 +22,14 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
 import { JSDOM } from 'jsdom';
 import { load as loadYaml } from 'js-yaml';
 import * as simpleIcons from 'simple-icons';
 import { Resvg } from '@resvg/resvg-wasm';
 import { initRenderer } from './sprite.mjs';
+
+const require = createRequire(import.meta.url);
 
 export const DIR = fileURLToPath(new URL('../src/features/edits/payments/', import.meta.url));
 export const OUT = join(DIR, 'payments.gen.json');
@@ -192,6 +195,31 @@ export function drawnLogo(name, source) {
 }
 
 // ---------------------------------------------------------------------
+// Languages by country, for the name that people use there.
+
+const OFFICIAL = new Set(['official', 'de_facto_official']);
+
+/**
+ * Each country's official languages, as BCP 47 tags, most-spoken first,
+ * from CLDR's territory data (the cldr-core package): zh-Hant for
+ * Taiwan, de, fr and it for Switzerland. Languages official only in a
+ * region of the country, such as Tatar in Russia, are left out.
+ */
+export function officialLanguages() {
+  const info = require('cldr-core/supplemental/territoryInfo.json').supplemental.territoryInfo;
+  const out = {};
+  for (const [country, t] of Object.entries(info)) {
+    if (!/^[A-Z]{2}$/.test(country)) continue;
+    const langs = Object.entries(t.languagePopulation ?? {})
+      .filter(([, v]) => OFFICIAL.has(v._officialStatus))
+      .sort(([, a], [, b]) => Number(b._populationPercent) - Number(a._populationPercent))
+      .map(([lang]) => lang.replace(/_/g, '-'));
+    if (langs.length) out[country] = langs;
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------
 
 /**
  * Checks the sources and compiles them. Returns { errors } if they have
@@ -241,7 +269,16 @@ export function compile(sources) {
     return out;
   });
 
-  return { data: { version: config.version, categories, methods, logos } };
+  // The languages only of countries where some method has a name of its
+  // own, which is all that the app looks them up for.
+  const named = new Set(
+    Object.values(config.methods).flatMap((m) => Object.keys(m.name).filter((k) => k !== 'default').map((k) => k.split('-')[0])),
+  );
+  const languages = Object.fromEntries(
+    Object.entries(officialLanguages()).filter(([, langs]) => langs.some((l) => named.has(l.split('-')[0]))),
+  );
+
+  return { data: { version: config.version, categories, methods, logos, languages } };
 }
 
 export { initRenderer };

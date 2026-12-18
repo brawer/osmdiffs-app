@@ -119,4 +119,6 @@ SPDX-License-Identifier = "ODbL-1.0"
 # the git-ignored src/features/edits/payments/payments.gen.json are
 # generated at build time (scripts/build-payments.mjs), partly from Simple
 # Icons (https://simpleicons.org/), CC0-1.0, installed from npm as a pinned
-# devDependency. The brands' marks remain their owners' trademarks.
+# devDependency. The brands' marks remain their owners' trademarks. Its
+# languages by country come from CLDR (https://cldr.unicode.org/), under the
+# Unicode License, installed from npm as cldr-core, also pinned.

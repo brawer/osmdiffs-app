@@ -54,6 +54,11 @@ A click on the grid opens the editor in place, as a raised card:
   menu with both values; picking any value settles it.
 - Tags that the config doesn't know are under Others, with their keys as
   words: `payment:coop_supercard` is "Coop Supercard".
+- Names are in the reader's language where the config has one. In search,
+  menus and tooltips, the name that people use in the place's country follows
+  if it is different, so that it can be matched with the signs at the place:
+  "Mir · Мир" in Russia, "Alipay · 支付寶" in Taiwan. The country's languages
+  are its official ones in CLDR (the cldr-core package), most-spoken first.
 - Search, at the bottom, finds methods by name, other names and key, in any
   language, ignoring case and accents. Before typing, it lists the kinds that
   aren't shown yet. Picking a method adds it as accepted.
