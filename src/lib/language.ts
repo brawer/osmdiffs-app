@@ -1,0 +1,79 @@
+// SPDX-FileCopyrightText: 2026 Sascha Brawer <sascha@brawer.ch>
+// SPDX-License-Identifier: MIT
+
+// The language of the app's interface (osmdiffs-app#124).
+//
+// Until the app has a language picker, it is chosen only by a `lang`
+// parameter in the URL, such as `?lang=de-CH` or `?lang=ar`, which the
+// app keeps on every link and navigation (see withStickyParams() in
+// route.ts). Without one, the app is in English, whatever the browser's
+// languages, so that work on other languages doesn't reach readers who
+// didn't ask for it.
+//
+// The language picks the names of payment methods and whether the page
+// is laid out left-to-right or right-to-left.
+
+export const DEFAULT_LANGUAGE = 'en';
+
+// A BCP 47 language tag in its canonical form ("de-ch" -> "de-CH",
+// "iw" -> "he"), or undefined if the value isn't one.
+export function parseLanguage(value: string | null | undefined): string | undefined {
+  if (!value) return undefined;
+  try {
+    return Intl.getCanonicalLocales(value)[0];
+  } catch {
+    return undefined;
+  }
+}
+
+// Scripts that are written right-to-left, by ISO 15924 code. Unicode's
+// list, except for historic scripts that no interface would use.
+const RTL_SCRIPTS = new Set([
+  'Adlm', // Adlam, for Fulani
+  'Arab', // Arabic, Persian, Urdu, Pashto, Sorani Kurdish, ...
+  'Hebr', // Hebrew, Yiddish
+  'Mand', // Mandaic
+  'Mend', // Mende Kikakui
+  'Nkoo', // N'Ko
+  'Rohg', // Hanifi Rohingya
+  'Samr', // Samaritan
+  'Syrc', // Syriac
+  'Thaa', // Thaana, for Dhivehi
+]);
+
+// Which way a language is written, from its script: the one in the tag,
+// or else the one CLDR's likely subtags give the language, so that "ar"
+// and "ur" are right-to-left but "az-Latn" and "pa" are not. Decided
+// here rather than by Intl.Locale's getTextInfo(), which not all
+// browsers have.
+export function textDirection(tag: string): 'ltr' | 'rtl' {
+  try {
+    const script = new Intl.Locale(tag).maximize().script;
+    return script !== undefined && RTL_SCRIPTS.has(script) ? 'rtl' : 'ltr';
+  } catch {
+    return 'ltr';
+  }
+}
+
+let current = DEFAULT_LANGUAGE;
+
+// The interface language, as a canonical BCP 47 tag.
+export function appLanguage(): string {
+  return current;
+}
+
+// Which way the interface runs; on 'rtl', the side panel is on the right.
+export function appDirection(): 'ltr' | 'rtl' {
+  return textDirection(current);
+}
+
+// Switches the interface to a language, or back to the default one, and
+// marks up the page with it: <html lang="..." dir="...">, so that the
+// browser picks fonts, hyphenation and the reading direction, and CSS
+// with logical properties (margin-inline-start, ...) mirrors the layout.
+export function setAppLanguage(tag: string | undefined, root: HTMLElement | undefined = globalThis.document?.documentElement): void {
+  current = tag ?? DEFAULT_LANGUAGE;
+  if (!root) return;
+  root.lang = current;
+  root.dir = textDirection(current);
+}

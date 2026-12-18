@@ -54,7 +54,8 @@ A click on the grid opens the editor in place, as a raised card:
   menu with both values; picking any value settles it.
 - Tags that the config doesn't know are under Others, with their keys as
   words: `payment:coop_supercard` is "Coop Supercard".
-- Names are in the reader's language where the config has one. In search,
+- Names are in the interface's language where the config has one: English,
+  or the one in the URL's `lang` parameter, such as `?lang=zh-TW`. In search,
   menus and tooltips, the name that people use in the place's country follows
   if it is different, so that it can be matched with the signs at the place:
   "Mir · Мир" in Russia, "Alipay · 支付寶" in Taiwan. The country's languages

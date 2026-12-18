@@ -16,6 +16,12 @@
 //   ...?sel=edit/80285b256d962caf/47.3700412/8.5401123
 //                                       any of the above, plus a selection
 //   ...?sel=atp/denner_ch/47.37011/8.54012
+//   ...?lang=de-CH                      any of the above, in a language
+//   ...?sel=edit/…&lang=ar              (see language.ts)
+//
+// The `lang` parameter is sticky: once in the URL, every link and
+// navigation keeps it (withStickyParams), until the page is loaded
+// without it.
 //
 // The map shows the suggested edits (edits.pmtiles). On a spider's or a
 // Wikidata ID's page, it is filtered to that key's edits and places
@@ -30,6 +36,8 @@
 // Path-based like osmviews-app's /<zoom>/<lat>/<lng>, not a #-fragment.
 // Deep links rely on the CDN's 404 -> index.html fallback
 // (brawer/production#39), which is set up for osmdiffs.brawer.ch.
+
+import { parseLanguage } from './language.ts';
 
 export type View =
   | { kind: 'map' }
@@ -65,6 +73,8 @@ export interface Route {
   view: View;
   camera?: Camera;
   selection?: Selection;
+  // The interface language, a canonical BCP 47 tag; see language.ts.
+  lang?: string;
 }
 
 export const DEFAULT_CAMERA: Camera = { zoom: 2, lat: 20, lng: 0 };
@@ -151,8 +161,11 @@ export function parseRoute(pathname: string, search = ''): Route {
     if (camera) route.camera = camera;
     break;
   }
-  const selection = parseSelection(new URLSearchParams(search).get('sel'));
+  const params = new URLSearchParams(search);
+  const selection = parseSelection(params.get('sel'));
   if (selection) route.selection = selection;
+  const lang = parseLanguage(params.get('lang'));
+  if (lang) route.lang = lang;
   return route;
 }
 
@@ -181,7 +194,18 @@ export function routeToUrl(route: Route): string {
   }
   if (path === '') path = '/';
   // Not URLSearchParams.toString(), which would escape the slashes.
-  return route.selection ? `${path}?sel=${selectionToString(route.selection)}` : path;
+  const params: string[] = [];
+  if (route.selection) params.push(`sel=${selectionToString(route.selection)}`);
+  if (route.lang) params.push(`lang=${encodeURIComponent(route.lang)}`);
+  return params.length ? `${path}?${params.join('&')}` : path;
+}
+
+// The route to go to next, with the parameters that stay from one page
+// to the next: the language. Route builders, such as those in linkTo.ts,
+// needn't know about them.
+export function withStickyParams(next: Route, current: Route): Route {
+  if (next.lang !== undefined || current.lang === undefined) return next;
+  return { ...next, lang: current.lang };
 }
 
 function round(n: number, digits: number): number {

@@ -7,6 +7,7 @@
 // by name in any language. The app never asks taginfo; how often
 // OpenStreetMap uses each key comes with the config.
 
+import { appLanguage } from '../../../lib/language.ts';
 import data from './payments.gen.json';
 
 export type Names = Readonly<{ default: string } & Record<string, string>>;
@@ -128,8 +129,11 @@ function languageChain(languages: readonly string[]): string[] {
   return chain;
 }
 
+// The reader's language is the app's, from the URL's `lang` parameter
+// (language.ts), rather than the browser's, so that the names match the
+// rest of the interface.
 function readerLanguages(): readonly string[] {
-  return typeof navigator === 'undefined' ? [] : navigator.languages;
+  return [appLanguage()];
 }
 
 // A name in the reader's language, if the config has one.

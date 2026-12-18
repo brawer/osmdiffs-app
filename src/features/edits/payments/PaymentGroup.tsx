@@ -52,6 +52,7 @@ import {
   searchMethods,
   type Method,
 } from './methods.ts';
+import { appDirection } from '../../../lib/language.ts';
 import PaymentLogo from './PaymentLogo.tsx';
 import {
   NONE_KEY,
@@ -361,7 +362,9 @@ function PaymentEditor({
       openMenu(key, e.currentTarget);
       return;
     }
-    const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    // In a right-to-left layout, the grid runs from the right.
+    const ahead = appDirection() === 'rtl' ? -1 : 1;
+    const step = { ArrowLeft: [-ahead, 0], ArrowRight: [ahead, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
     if (!step) return;
     e.preventDefault();
     const cells = [...(editorRef.current?.querySelectorAll<HTMLElement>('.pay-cell') ?? [])];
