@@ -1,0 +1,11 @@
+{
+  "class.shopping": "Shopping",
+  "class.services": "Dienstleistungen",
+  "class.food": "Essen & Trinken",
+  "class.infrastructure": "Infrastruktur",
+  "class.health": "Gesundheit",
+  "class.leisure": "Freizeit",
+  "class.lodging": "Unterkunft",
+  "class.tree": "Bäume",
+  "class.other": "Anderes"
+}
