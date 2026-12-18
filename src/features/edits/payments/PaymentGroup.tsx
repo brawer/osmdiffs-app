@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 // The contact card's Payment group: a place's payment:* tags as logos
-// rather than a list of keys (osmdiffs-app#134). The design and its
+// rather than a list of keys (osmdiffs-app#132). The design and its
 // reasons are in docs/payments.md.
 //
 // At rest, a grid of the methods the place has a value for: a logo for
