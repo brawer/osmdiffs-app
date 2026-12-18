@@ -96,13 +96,26 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           REPO: ${{ github.repository }}
           BRANCH: weblate/translations
+        # The commit is made through GitHub's API rather than by git push,
+        # so that GitHub signs it: main requires verified signatures, and a
+        # commit made with git on the runner has none.
         run: |
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git checkout -B "$BRANCH"
-          git add src/locales/
-          git commit -q -m 'chore(l10n): update translations from Weblate'
-          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" "HEAD:refs/heads/${BRANCH}"
+          parent=$(git rev-parse HEAD)
+          entries=$(git diff --name-only HEAD -- src/locales/ | while read -r path; do
+            jq -n --arg path "$path" --rawfile content "$path" \
+              '{path: $path, mode: "100644", type: "blob", content: $content}'
+          done | jq -s .)
+          tree=$(jq -n --arg base "$(git rev-parse 'HEAD^{tree}')" --argjson entries "$entries" \
+              '{base_tree: $base, tree: $entries}' |
+            gh api "repos/${REPO}/git/trees" --input - --jq .sha)
+          commit=$(jq -n --arg tree "$tree" --arg parent "$parent" \
+              '{message: "chore(l10n): update translations from Weblate", tree: $tree, parents: [$parent]}' |
+            gh api "repos/${REPO}/git/commits" --input - --jq .sha)
+          if gh api "repos/${REPO}/git/ref/heads/${BRANCH}" --silent 2>/dev/null; then
+            gh api -X PATCH "repos/${REPO}/git/refs/heads/${BRANCH}" -f sha="$commit" -F force=true --silent
+          else
+            gh api "repos/${REPO}/git/refs" -f ref="refs/heads/${BRANCH}" -f sha="$commit" --silent
+          fi
           open=$(gh api "repos/${REPO}/pulls?state=open&head=${REPO%%/*}:${BRANCH}" --jq length)
           if [ "$open" = 0 ]; then
             gh api "repos/${REPO}/pulls" \
