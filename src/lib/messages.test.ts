@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { classLabel } from '../features/edits/classes.ts';
 import { setAppLanguage } from './language.ts';
-import { formatMessage, t, type Catalogs } from './messages.ts';
+import { formatMessage, t, taggedIds, tagMessage, type Catalogs } from './messages.ts';
 
 const CATALOGS: Catalogs = {
   en: { hello: 'Hello', count: '{$count :number} edits', only_en: 'Only English' },
@@ -43,5 +43,19 @@ describe('t', () => {
     expect(t('class.food')).toBe('Food & drink');
     setAppLanguage('xx', undefined);
     expect(classLabel('shopping')).toBe('Shopping');
+  });
+});
+
+describe('tagMessage', () => {
+  it('hides the id in invisible characters that taggedIds() finds again', () => {
+    const tagged = tagMessage('class.food', 'Food & drink');
+    expect(tagged.startsWith('Food & drink')).toBe(true);
+    expect([...tagged.slice('Food & drink'.length)].every((c) => c.codePointAt(0)! >= 0xe0000)).toBe(true);
+    expect(taggedIds(`${tagged} and ${tagMessage('class.tree', 'Trees')}`)).toEqual(['class.food', 'class.tree']);
+    expect(taggedIds('Food & drink')).toEqual([]);
+  });
+
+  it('leaves messages alone unless the page asks for ids', () => {
+    expect(t('class.food')).toBe('Food & drink');
   });
 });

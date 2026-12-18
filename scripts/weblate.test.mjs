@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { compileSource } from './messages.mjs';
-import { sync, Weblate } from './weblate.mjs';
+import { sync, syncExplanations, uploadScreenshots, Weblate } from './weblate.mjs';
 import { mergeXliff } from './xliff.mjs';
 
 const API = 'https://weblate.example/api/';
@@ -99,5 +99,84 @@ describe('Weblate', () => {
   it('reports HTTP errors', async () => {
     const weblate = new Weblate({ token: 't', component: 'p/c', fetch: async () => new Response('nope', { status: 403 }) });
     await expect(weblate.translations()).rejects.toThrow(/HTTP 403 nope/);
+  });
+});
+
+// A fake Weblate whose source language has units for class.food and
+// class.tree, and one screenshot, "Map", linked to class.tree.
+function fakeSourceWeblate() {
+  const calls = [];
+  const state = {
+    explanations: { 1: '', 2: 'Old note.' },
+    screenshots: [{ id: 7, name: 'Map', url: `${API}screenshots/7/`, file_url: `${API}screenshots/7/file/`, units: [`${API}units/2/`] }],
+  };
+  const json = (status, body) => new Response(JSON.stringify(body), { status });
+  const fetch = async (url, { method, body }) => {
+    const path = url.slice(API.length);
+    calls.push(`${method} ${path}`);
+    if (path === 'components/proj/comp/translations/') {
+      return json(200, { next: null, results: [{ is_source: true, language: { code: 'en' }, units_list_url: `${API}translations/proj/comp/en/units/` }] });
+    }
+    if (path === 'translations/proj/comp/en/units/') {
+      return json(200, {
+        next: null,
+        results: [
+          { id: 1, context: 'class.food', url: `${API}units/1/`, explanation: state.explanations[1] },
+          { id: 2, context: 'class.tree', url: `${API}units/2/`, explanation: state.explanations[2] },
+        ],
+      });
+    }
+    if (method === 'PATCH' && path.startsWith('units/')) {
+      state.explanations[path.split('/')[1]] = JSON.parse(body).explanation;
+      return json(200, {});
+    }
+    if (path === 'components/proj/comp/screenshots/') return json(200, { next: null, results: state.screenshots });
+    if (method === 'POST' && path === 'screenshots/') {
+      expect(body.get('language_code')).toBe('en');
+      const shot = { id: 8, name: body.get('name'), url: `${API}screenshots/8/`, file_url: `${API}screenshots/8/file/`, units: [] };
+      state.screenshots.push(shot);
+      return json(201, shot);
+    }
+    if (method === 'POST' && /^screenshots\/\d+\/(file|units)\/$/.test(path)) return json(200, {});
+    if (method === 'DELETE' && /^screenshots\/\d+\/units\/\d+\/$/.test(path)) return new Response(null, { status: 204 });
+    return json(404, {});
+  };
+  const weblate = new Weblate({ url: 'https://weblate.example', token: 'secret', component: 'proj/comp', fetch });
+  return { weblate, calls, state };
+}
+
+describe('syncExplanations', () => {
+  const source = compileSource('class.food:\n  message: Food\n  note: A kind of place.\nclass.tree: Trees\n');
+
+  it('sets explanations to the notes in en.yaml, and clears the others', async () => {
+    const { weblate, state } = fakeSourceWeblate();
+    expect(await syncExplanations(weblate, source)).toEqual(['class.food', 'class.tree']);
+    expect(state.explanations).toEqual({ 1: 'A kind of place.', 2: '' });
+    expect(await syncExplanations(weblate, source)).toEqual([]);
+  });
+
+  it('changes nothing on a dry run', async () => {
+    const { weblate, calls } = fakeSourceWeblate();
+    expect(await syncExplanations(weblate, source, { dryRun: true })).toEqual(['class.food', 'class.tree']);
+    expect(calls.filter((c) => c.startsWith('PATCH'))).toEqual([]);
+  });
+});
+
+describe('uploadScreenshots', () => {
+  it('replaces screenshots by name, adds new ones, and links exactly their messages', async () => {
+    const { weblate, calls } = fakeSourceWeblate();
+    const png = new Uint8Array([137, 80, 78, 71]);
+    const warnings = await uploadScreenshots(weblate, [
+      { name: 'Map', png, ids: ['class.food'] },
+      { name: 'Map on a phone', png, ids: ['class.tree', 'class.gone'] },
+    ]);
+    expect(warnings).toEqual(['Map on a phone: Weblate has no message class.gone yet']);
+    expect(calls.filter((c) => !c.startsWith('GET'))).toEqual([
+      'POST screenshots/7/file/',
+      'POST screenshots/7/units/',
+      'DELETE screenshots/7/units/2/',
+      'POST screenshots/',
+      'POST screenshots/8/units/',
+    ]);
   });
 });

@@ -42,7 +42,8 @@ component without a repository. Every Monday, the
 3. It uploads only the files that step 2 changed. Most weeks, en.yaml didn't
    change, so nothing is uploaded and nothing translators did in the
    meantime can be overwritten.
-4. It writes the finished translations to `src/locales/<language>.json`,
+4. It sets each message's explanation on Weblate to its note in `en.yaml`.
+5. It writes the finished translations to `src/locales/<language>.json`,
    leaving out the ones that are missing, marked for review, or not valid
    MessageFormat 2. If any of them changed, it opens a pull request from the
    `weblate/translations` branch, or updates the open one.
@@ -51,20 +52,50 @@ A language that has translations in git but not on Weblate is added there.
 To run the workflow by hand, use "Run workflow" on its page in the Actions
 tab; "dry run" uploads nothing and opens no pull request.
 
-`scripts/l10n.mjs` does steps 2 and 4 on local files, without Weblate:
+Then, in a second job, it puts screenshots on Weblate, which shows them to
+translators next to the messages they contain; see below.
+
+`scripts/l10n.mjs` does steps 2 and 5 on local files, without Weblate:
 
 ```sh
 node scripts/l10n.mjs export DIR   # src/locales/ → DIR/*.xliff
 node scripts/l10n.mjs import DIR   # DIR/*.xliff → src/locales/*.json
 ```
 
+### Screenshots
+
+`scripts/screenshots.mjs` opens the screens that its `SCREENS` list names,
+in a production build of the app with this week's data, and takes a picture
+of each. It opens them with `?l10n=ids`, which makes `t()` append each
+message's id in invisible characters, so that the script can tell which
+messages are visible on each screen. `scripts/upload-screenshots.mjs` then
+puts the pictures on Weblate, linked to those messages, replacing the ones
+of the same name. To take them locally:
+
+```sh
+npm run build
+OSMDIFFS_DATA_ORIGIN=https://osmdiffs.brawer.ch npx vite preview &
+node scripts/screenshots.mjs /tmp/screenshots
+```
+
+`OSMDIFFS_DATA_ORIGIN` makes the dev and preview servers fetch `/data/*`
+from production instead of the local `data/` folder. The job takes the
+screenshots again only when the app's code or English messages changed, so
+a new week's data alone doesn't change them. Each run keeps them as an
+artifact for two weeks, to look at.
+
+To show translators another screen, add it to `SCREENS`. Keep the names of
+the existing ones, since Weblate keeps a screenshot by its name.
+
 ### Quirks
 
 - Weblate doesn't know MessageFormat 2, so translators edit messages such
   as `{$count} edits` as text. Each message's id is shown as its context.
-- Weblate doesn't show the notes yet, because Translate Toolkit 3.21, which
-  reads the files for Weblate, looks for them in the wrong place
+- Weblate doesn't read the notes from the files yet, because Translate
+  Toolkit 3.21, which reads them for Weblate, looks in the wrong place
   ([translate#6856](https://github.com/translate/translate/issues/6856)).
+  So the sync also writes each note into the message's explanation, which
+  Weblate shows next to it.
 - The template for new languages, `en.xliff`, stays as it was when the
   component was created, since Weblate takes new source files only for
   formats it can merge itself
