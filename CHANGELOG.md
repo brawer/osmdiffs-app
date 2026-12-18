@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.18.0](https://github.com/brawer/osmdiffs-app/compare/v1.17.0...v1.18.0) (2026-12-18)
+
+
+### 🆕 Features
+
+* choose the interface language with a sticky lang URL parameter ([#136](https://github.com/brawer/osmdiffs-app/issues/136)) ([8e66a39](https://github.com/brawer/osmdiffs-app/commit/8e66a39582f9a12d0f79f1c6af5bf78756bc4e7d))
+* close the payment editor and open line with Back on phones ([#134](https://github.com/brawer/osmdiffs-app/issues/134)) ([f61fc2e](https://github.com/brawer/osmdiffs-app/commit/f61fc2e278638debce6008c19601333f73273905))
+* convert message catalogs to and from XLIFF 2.0 for Weblate ([#138](https://github.com/brawer/osmdiffs-app/issues/138)) ([fcb5ac4](https://github.com/brawer/osmdiffs-app/commit/fcb5ac469f0466bd57122540ea2bce3aa411f980))
+* edit payment methods on a logo grid ([#132](https://github.com/brawer/osmdiffs-app/issues/132)) ([3016ae8](https://github.com/brawer/osmdiffs-app/commit/3016ae89fc1e295a7d8ccf6214506c796f0c5ab5))
+* show a payment method's local name next to the reader's ([#135](https://github.com/brawer/osmdiffs-app/issues/135)) ([199a5ff](https://github.com/brawer/osmdiffs-app/commit/199a5ffae45fb1dd5b7f90d820c8e24eb7c7ffc6))
+* sync messages with Hosted Weblate every week ([#139](https://github.com/brawer/osmdiffs-app/issues/139)) ([917c84d](https://github.com/brawer/osmdiffs-app/commit/917c84d4de433bbd8c1700e6afb98813fa838fcf))
+* translatable category names, from an MF2 message catalog ([#137](https://github.com/brawer/osmdiffs-app/issues/137)) ([5d84e5c](https://github.com/brawer/osmdiffs-app/commit/5d84e5c929db61ce00b617c4fbfb456868d4e773))
+
+
+### 🐞 Fixes
+
+* **l10n:** sign the weblate workflow's translation commits ([#142](https://github.com/brawer/osmdiffs-app/issues/142)) ([b3bf9c5](https://github.com/brawer/osmdiffs-app/commit/b3bf9c5c5431c307e88df13ea4814437492300dc))
+
 ## [1.17.0](https://github.com/brawer/osmdiffs-app/compare/v1.16.1...v1.17.0) (2026-12-18)
 
 
