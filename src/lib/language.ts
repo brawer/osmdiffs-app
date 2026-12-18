@@ -10,8 +10,9 @@
 // languages, so that work on other languages doesn't reach readers who
 // didn't ask for it.
 //
-// The language picks the names of payment methods and whether the page
-// is laid out left-to-right or right-to-left.
+// The language picks the interface's messages (messages.ts), the names
+// of payment methods, and whether the page is laid out left-to-right or
+// right-to-left.
 
 export const DEFAULT_LANGUAGE = 'en';
 
@@ -53,6 +54,24 @@ export function textDirection(tag: string): 'ltr' | 'rtl' {
   } catch {
     return 'ltr';
   }
+}
+
+// The languages to look for, from the reader's: each tag as given, then
+// with its script, then the language alone, so that zh-TW finds zh-Hant
+// and de-CH finds de.
+export function languageChain(languages: readonly string[]): string[] {
+  const chain: string[] = [];
+  for (const tag of languages) {
+    chain.push(tag);
+    try {
+      const max = new Intl.Locale(tag).maximize();
+      if (max.script) chain.push(`${max.language}-${max.script}`);
+      chain.push(max.language);
+    } catch {
+      // Not a language tag.
+    }
+  }
+  return chain;
 }
 
 let current = DEFAULT_LANGUAGE;

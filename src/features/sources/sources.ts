@@ -102,6 +102,7 @@ const ODBL = { name: 'ODbL-1.0', url: 'https://opendatacommons.org/licenses/odbl
 const CC0 = { name: 'CC0-1.0', url: 'https://creativecommons.org/publicdomain/zero/1.0/' };
 const BSD3 = { name: 'BSD-3-Clause', url: 'https://spdx.org/licenses/BSD-3-Clause.html' };
 const MIT = { name: 'MIT', url: 'https://spdx.org/licenses/MIT.html' };
+const APACHE2 = { name: 'Apache-2.0', url: 'https://spdx.org/licenses/Apache-2.0.html' };
 
 // What this app itself is made of.
 export const APP_SOURCES: Source[] = [
@@ -159,6 +160,13 @@ export const APP_LIBRARIES: Source[] = [
   { key: 'pmtiles', title: 'PMTiles', version: v('pmtiles'), license: BSD3, links: [{ label: '', url: 'https://github.com/protomaps/PMTiles' }] },
   { key: 'hyparquet', title: 'hyparquet', version: v('hyparquet'), license: MIT, links: [{ label: '', url: 'https://github.com/hyparam/hyparquet' }] },
   { key: 'fzstd', title: 'fzstd', version: v('fzstd'), license: MIT, links: [{ label: '', url: 'https://github.com/101arrowz/fzstd' }] },
+  {
+    key: 'messageformat',
+    title: 'messageformat',
+    version: v('messageformat'),
+    license: APACHE2,
+    links: [{ label: '', url: 'https://github.com/messageformat/messageformat' }],
+  },
   { key: 'pbf', title: 'pbf', version: v('pbf'), license: BSD3, links: [{ label: '', url: 'https://github.com/mapbox/pbf' }] },
   {
     key: 'vector-tile',

@@ -19,7 +19,7 @@ import type { ConflatedTiles } from '../../lib/data/conflatedTiles.ts';
 import type { EditRecord, EditSource } from '../../lib/data/editsTiles.ts';
 import type { OsmElementState } from '../conflation/useOsmElement.ts';
 import { relationLabel } from '../conflation/relations.ts';
-import { CLASS_LABELS } from './classes.ts';
+import { classLabel } from './classes.ts';
 import { formatMeters } from './format.ts';
 import IconDisc from './IconDisc.tsx';
 import KeyEditsLink from './KeyEditsLink.tsx';
@@ -59,7 +59,7 @@ function title(record: EditRecord, after: Record<string, string>, atp: Record<st
     after.brand ??
     after.operator ??
     atp?.operator ??
-    CLASS_LABELS[record.class]
+    classLabel(record.class)
   );
 }
 

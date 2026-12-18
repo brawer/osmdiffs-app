@@ -6,18 +6,13 @@
 // ones the map paints.
 
 import type { ClassKey } from '../../lib/data/editsTiles.ts';
+import { t } from '../../lib/messages.ts';
 
-export const CLASS_LABELS: Record<ClassKey, string> = {
-  shopping: 'Shopping',
-  services: 'Services',
-  food: 'Food & drink',
-  infrastructure: 'Infrastructure',
-  health: 'Health',
-  leisure: 'Leisure',
-  lodging: 'Lodging',
-  tree: 'Trees',
-  other: 'Other',
-};
+// The name of a kind of place, in the interface language; the English
+// names are the class.* messages in src/locales/en.yaml.
+export function classLabel(key: ClassKey): string {
+  return t(`class.${key}`);
+}
 
 export function classToken(key: ClassKey): string {
   return `var(--class-${key})`;

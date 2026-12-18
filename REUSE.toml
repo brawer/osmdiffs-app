@@ -122,3 +122,12 @@ SPDX-License-Identifier = "ODbL-1.0"
 # devDependency. The brands' marks remain their owners' trademarks. Its
 # languages by country come from CLDR (https://cldr.unicode.org/), under the
 # Unicode License, installed from npm as cldr-core, also pinned.
+
+# The translations of the interface's messages are JSON, which cannot carry
+# an SPDX header comment. They come from Weblate, whose translators
+# contribute under the project's license.
+[[annotations]]
+path = "src/locales/*.json"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 OSMDiffs contributors"
+SPDX-License-Identifier = "MIT"

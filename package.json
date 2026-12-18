@@ -10,20 +10,22 @@
     "npm": ">=10"
   },
   "scripts": {
-    "dev": "npm run sprite && npm run payments && vite",
-    "build": "npm run sprite && npm run payments && vite build",
+    "dev": "npm run sprite && npm run payments && npm run messages && vite",
+    "build": "npm run sprite && npm run payments && npm run messages && vite build",
     "preview": "vite preview",
     "sprite": "node scripts/build-sprite.mjs",
     "payments": "node scripts/build-payments.mjs",
+    "messages": "node scripts/build-messages.mjs",
     "lint": "eslint .",
-    "typecheck": "npm run payments && tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.node.json",
-    "test": "npm run payments && vitest run"
+    "typecheck": "npm run payments && npm run messages && tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.node.json",
+    "test": "npm run payments && npm run messages && vitest run"
   },
   "dependencies": {
     "@mapbox/vector-tile": "3.0.0",
     "fzstd": "0.1.1",
     "hyparquet": "1.33.2",
     "maplibre-gl": "6.20.0",
+    "messageformat": "4.1.0",
     "pbf": "5.2.1",
     "pmtiles": "4.5.0",
     "react": "19.3.1",

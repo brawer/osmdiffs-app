@@ -22,7 +22,7 @@ import type { KeyIndex } from '../../lib/data/editsByKey.ts';
 import type { CameraCorrection } from '../conflation/cameraCorrection.ts';
 import type { OsmElementState } from '../conflation/useOsmElement.ts';
 import { relationLabel } from '../conflation/relations.ts';
-import { CLASS_LABELS } from './classes.ts';
+import { classLabel } from './classes.ts';
 import { formatMeters } from './format.ts';
 import IconDisc from './IconDisc.tsx';
 import { OsmVersion, SourceLabel, type SourceHead } from './SourceLabel.tsx';
@@ -110,7 +110,7 @@ export default function ContextDetail({ detail, osm, keyIndex, correction, draft
   const atpName = record.name ?? record.brand ?? row?.atpTags.name ?? row?.atpTags.brand;
   const name =
     (matched ? (osmTags.name ?? osmTags.brand ?? atpName) : (atpName ?? side?.tags?.name ?? side?.tags?.brand)) ??
-    CLASS_LABELS[record.class];
+    classLabel(record.class);
   const mark = { class: record.class, icon: record.icon };
   const changed = record.osm?.version !== undefined && osm.status === 'found' && osm.version !== record.osm.version;
   // A matched place whose tags are compared names both sources in the

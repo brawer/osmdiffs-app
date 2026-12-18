@@ -1,0 +1,54 @@
+# SPDX-FileCopyrightText: 2026 Sascha Brawer <sascha@brawer.ch>
+# SPDX-License-Identifier: MIT
+#
+# The interface's messages in English, the language they are written in
+# and translated from (osmdiffs-app#124). Edit this file by hand; the
+# translations next to it, such as de-CH.json, come from Weblate.
+# scripts/build-messages.mjs checks all of them and compiles them to
+# messages.gen.json for the app (npm run messages), which formats them
+# with t() in src/lib/messages.ts.
+#
+# Each message has an id, which the code uses and translators see, and is
+# written in Unicode MessageFormat 2 (https://messageformat.unicode.org/).
+# Give it either as a plain string or, with a note that tells translators
+# where it appears and what it means, as { message, note }:
+#
+#   some.id: Plain text
+#   other.id:
+#     message: "{$count} edits"
+#     note: How many edits a place has.
+#
+# Ids are lowercase words separated by dots; keep an id when you reword
+# its English message, so its translations get marked for review instead
+# of being lost.
+
+# The kinds of places (the `class` in edits.pmtiles), as named in the
+# map's legend, where each can be hidden, and as a stand-in name for a
+# place that has no name of its own.
+class.shopping:
+  message: Shopping
+  note: A kind of place, for shops of all sorts and marketplaces.
+class.services:
+  message: Services
+  note: A kind of place, for banks, post offices, car repair and other services.
+class.food:
+  message: Food & drink
+  note: A kind of place, for restaurants, cafés, bars, fast food and bakeries.
+class.infrastructure:
+  message: Infrastructure
+  note: A kind of place, for facilities such as ATMs, charging stations, parking, toilets and parcel lockers.
+class.health:
+  message: Health
+  note: A kind of place, for pharmacies, doctors, dentists, hospitals and vets.
+class.leisure:
+  message: Leisure
+  note: A kind of place, for parks, sports, museums, cinemas, campsites and other attractions.
+class.lodging:
+  message: Lodging
+  note: A kind of place, for hotels, hostels, guest houses and mountain huts.
+class.tree:
+  message: Trees
+  note: A kind of place, for single trees, each mapped on its own.
+class.other:
+  message: Other
+  note: A kind of place, for anything that fits none of the other kinds.
