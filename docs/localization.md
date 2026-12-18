@@ -30,26 +30,67 @@ the interface language, falling back from `de-CH` to `de` to English.
 
 ## Weblate
 
-Weblate holds the messages as XLIFF 2.0, one file per language, in a component
-without a repository. `scripts/l10n.mjs` converts between those files and
-`src/locales/`:
+Weblate holds the messages as XLIFF 2.0, one file per language, in a
+component without a repository. Every Monday, the
+[`weblate` workflow](../.github/workflows/weblate.yml) syncs it with
+`src/locales/` by running `scripts/sync-weblate.mjs`:
+
+1. It downloads each language's file from Weblate.
+2. It brings each file up to date with `en.yaml`, keeping the translators'
+   work: it adds new messages, drops removed ones, and marks a translation
+   for review when its English message has changed.
+3. It uploads only the files that step 2 changed. Most weeks, en.yaml didn't
+   change, so nothing is uploaded and nothing translators did in the
+   meantime can be overwritten.
+4. It writes the finished translations to `src/locales/<language>.json`,
+   leaving out the ones that are missing, marked for review, or not valid
+   MessageFormat 2. If any of them changed, it opens a pull request from the
+   `weblate/translations` branch, or updates the open one.
+
+A language that has translations in git but not on Weblate is added there.
+To run the workflow by hand, use "Run workflow" on its page in the Actions
+tab; "dry run" uploads nothing and opens no pull request.
+
+`scripts/l10n.mjs` does steps 2 and 4 on local files, without Weblate:
 
 ```sh
 node scripts/l10n.mjs export DIR   # src/locales/ → DIR/*.xliff
 node scripts/l10n.mjs import DIR   # DIR/*.xliff → src/locales/*.json
 ```
 
-`export` writes `DIR/en.xliff`, the template for new languages, and a file for
-each language. Put Weblate's current files in `DIR` first: `export` brings them
-up to date with `en.yaml` and keeps the translators' work, marking a
-translation for review when its English message has changed. A language
-without a file in `DIR` starts from its JSON in `src/locales/`.
+### Quirks
 
-`import` takes the finished translations from each file, leaving out the ones
-that are missing, marked for review, or not valid MessageFormat 2.
+- Weblate doesn't know MessageFormat 2, so translators edit messages such
+  as `{$count} edits` as text. Each message's id is shown as its context.
+- Weblate doesn't show the notes yet, because Translate Toolkit 3.21, which
+  reads the files for Weblate, looks for them in the wrong place
+  ([translate#6856](https://github.com/translate/translate/issues/6856)).
+- The template for new languages, `en.xliff`, stays as it was when the
+  component was created, since Weblate takes new source files only for
+  formats it can merge itself
+  ([weblate#16691](https://github.com/WeblateOrg/weblate/issues/16691),
+  [translate#6857](https://github.com/translate/translate/issues/6857)). A
+  language added on Weblate starts with the messages of that template, and
+  the next sync adds the rest.
 
-Weblate doesn't know MessageFormat 2, so translators edit messages such as
-`{$count} edits` as text. Each message's id is shown as its context. Weblate
-doesn't show the notes yet, because Translate Toolkit 3.21, which reads the
-files for Weblate, looks for them in the wrong place
-([translate#6856](https://github.com/translate/translate/issues/6856)).
+### Setting it up
+
+1. On [Hosted Weblate](https://hosted.weblate.org/), create a project and,
+   in it, a component from uploaded files: run
+   `node scripts/l10n.mjs export /tmp/l10n` and upload `/tmp/l10n/en.xliff`.
+   Choose these settings:
+   - file format: XLIFF 2.0 translation file;
+   - file mask: `*.xliff`, and template for new translations: `en.xliff`,
+     with no monolingual base language file;
+   - source language: English;
+   - language code style: BCP 47, so that files are named like `de-CH.xliff`;
+   - license: MIT.
+2. In the project's settings, under API access, create a project token, and
+   add it as the repository secret `WEBLATE_TOKEN`.
+3. Add the repository variable `WEBLATE_COMPONENT`, set to
+   `<project>/<component>` as in the component's URL.
+
+The pull requests come from the brawer-release-bot GitHub App, as
+release-please's do (see [RELEASING.md](../RELEASING.md)), because GitHub
+runs no CI for a pull request that the workflow's built-in token opens.
+Without the App, the workflow still syncs, but opens no pull request.

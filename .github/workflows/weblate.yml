@@ -1,0 +1,115 @@
+# SPDX-FileCopyrightText: 2026 Sascha Brawer <sascha@brawer.ch>
+# SPDX-License-Identifier: MIT
+#
+# Once a week, syncs the interface's messages with Hosted Weblate
+# (osmdiffs-app#124, docs/localization.md): uploads what changed in
+# src/locales/en.yaml, and proposes the translators' finished work as a
+# pull request that updates src/locales/<language>.json.
+#
+# Little happens in a week without changes: scripts/sync-weblate.mjs
+# uploads only the files that en.yaml changed, and no pull request is
+# opened or updated unless a translation changed.
+#
+# The pull request comes from the brawer-release-bot GitHub App, like
+# release-please's (see RELEASING.md), not from the built-in GITHUB_TOKEN:
+# GitHub starts no workflows for a pull request that GITHUB_TOKEN opens or
+# pushes to, so CI would never check the translations.
+#
+# Setup, in the repository's Actions settings:
+# - variable WEBLATE_COMPONENT: "<project>/<component>", as in the
+#   component's URL on Weblate;
+# - secret WEBLATE_TOKEN: a Weblate API token that can upload to it;
+# - optional variable WEBLATE_URL, for a Weblate other than Hosted Weblate.
+# Until WEBLATE_COMPONENT is set, the job is skipped.
+
+name: weblate
+
+on:
+  schedule:
+    - cron: '17 4 * * 1' # Mondays, 04:17 UTC
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Upload nothing to Weblate and open no pull request
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: weblate
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    if: vars.WEBLATE_COMPONENT != ''
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+
+      - run: npm ci
+
+      - name: Sync with Weblate
+        run: node scripts/sync-weblate.mjs ${DRY_RUN:+--dry-run}
+        env:
+          DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
+          WEBLATE_TOKEN: ${{ secrets.WEBLATE_TOKEN }}
+          WEBLATE_COMPONENT: ${{ vars.WEBLATE_COMPONENT }}
+          WEBLATE_URL: ${{ vars.WEBLATE_URL }}
+
+      # The same check as the build's, so that a pull request never brings
+      # translations that the app would drop.
+      - run: npm run messages
+
+      - name: See whether translations changed
+        id: diff
+        run: |
+          git add --intent-to-add src/locales/
+          if git diff --quiet -- src/locales/; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "No translation changed." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            git diff --stat -- src/locales/
+          fi
+
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        if: steps.diff.outputs.changed == 'true' && !inputs.dry_run && vars.RELEASE_PLEASE_APP_CLIENT_ID != ''
+        id: app-token
+        with:
+          client-id: ${{ vars.RELEASE_PLEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_PLEASE_APP_PRIVATE_KEY }}
+          permission-contents: write # push the branch
+          permission-pull-requests: write # open the pull request
+
+      - name: Propose the translations
+        if: steps.app-token.outputs.token != ''
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          REPO: ${{ github.repository }}
+          BRANCH: weblate/translations
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git checkout -B "$BRANCH"
+          git add src/locales/
+          git commit -q -m 'chore(l10n): update translations from Weblate'
+          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" "HEAD:refs/heads/${BRANCH}"
+          open=$(gh api "repos/${REPO}/pulls?state=open&head=${REPO%%/*}:${BRANCH}" --jq length)
+          if [ "$open" = 0 ]; then
+            gh api "repos/${REPO}/pulls" \
+              -f title='chore(l10n): update translations from Weblate' \
+              -f head="$BRANCH" -f base=main \
+              -f body='The finished translations from Weblate, by the weekly weblate workflow. See docs/localization.md.' \
+              --jq .html_url >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Updated the open pull request from ${BRANCH}." >> "$GITHUB_STEP_SUMMARY"
+          fi
