@@ -54,7 +54,15 @@ const text = (el: Element | null) => el?.textContent?.replace(/\s+/g, ' ').trim(
 describe('ContactCard', () => {
   it('groups the lines and counts what waits for review', () => {
     const host = render({});
-    expect([...host.querySelectorAll('.card__group-title')].map(text)).toEqual(['Name', 'Address', 'Contact', 'Times', 'More']);
+    // A restaurant's card offers payment methods even without any tags.
+    expect([...host.querySelectorAll('.card__group-title')].map(text)).toEqual([
+      'Name',
+      'Address',
+      'Contact',
+      'Times',
+      'Payment',
+      'More',
+    ]);
     expect(text(host.querySelector('.card__count'))).toBe('3 to review');
     expect(text(host.querySelector('.card__address .card__value'))).toBe('Bahnhofplatz 1');
     expect(host.querySelector('.card__address .card__line--review')).not.toBeNull();

@@ -33,6 +33,11 @@ fill it.
 `npm run dev` and `npm run build` first write the map's icon sprite to
 `public/sprites/` (gitignored), from the Maki and Temaki packages; see
 [scripts/sprite.mjs](scripts/sprite.mjs). `npm run sprite` does just that.
+They, and `npm run typecheck` and `npm test`, also compile the payment
+methods of the contact card from
+[payments.yaml](src/features/edits/payments/payments.yaml) to a gitignored
+JSON file; see [docs/payments.md](docs/payments.md). `npm run payments` does
+just that.
 
 ```sh
 npm run build      # -> dist/

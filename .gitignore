@@ -12,3 +12,8 @@ dist/
 # against the real range-reading code paths. Fetched manually; never
 # committed (conflated.pmtiles alone is ~4 GB).
 /data/
+
+# The payment methods for the contact card, compiled by
+# scripts/build-payments.mjs from payments.yaml on every `npm run dev`,
+# `build`, `typecheck` and `test`.
+/src/features/edits/payments/payments.gen.json

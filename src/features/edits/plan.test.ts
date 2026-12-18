@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 import type { TagChange } from '../../lib/data/editsTiles.ts';
-import { applyPlan, decide, planOf, sourceValue, suggestion, valueAfter, type Decisions } from './plan.ts';
+import { applyPlan, decide, emptyRow, planOf, sourceValue, suggestion, valueAfter, type Decisions } from './plan.ts';
 import { sheetRows } from './sheetRows.ts';
 import { tagRows } from './tagDiff.ts';
 
@@ -130,6 +130,20 @@ describe('planOf', () => {
     ]);
   });
 
+  it('adds tags under keys that the sheet has no line for, after the lines', () => {
+    const decisions: Decisions = {
+      'payment:twint': { kind: 'set', value: 'yes' },
+      'payment:cash': { kind: 'set', value: 'no' },
+      // Nothing to remove where there is no tag.
+      'payment:visa': { kind: 'remove' },
+    };
+    expect(planOf(rows, decisions).slice(-2)).toEqual([
+      { key: 'payment:cash', from: null, to: 'no', whose: 'mapper' },
+      { key: 'payment:twint', from: null, to: 'yes', whose: 'mapper' },
+    ]);
+    expect(planOf(rows, decisions)).toHaveLength(planOf(rows, {}).length + 2);
+  });
+
   it('is empty when everything is dropped or set back', () => {
     const decisions: Decisions = {
       opening_hours: { kind: 'drop' },
@@ -155,5 +169,14 @@ describe('applyPlan', () => {
     expect(after.phone).toBe('+41 44 211 06 60');
     expect('opening_hours:covid19' in after).toBe(false);
     expect(after.name).toBe('Burger King');
+  });
+});
+
+describe('emptyRow', () => {
+  it('is a line that neither source has', () => {
+    const empty = emptyRow('payment:twint');
+    expect(valueAfter(empty, undefined)).toBeNull();
+    expect(decide(empty, 'yes')).toEqual({ kind: 'set', value: 'yes' });
+    expect(decide(empty, null)).toBeUndefined();
   });
 });

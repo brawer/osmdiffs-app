@@ -1,0 +1,1148 @@
+# yaml-language-server: $schema=./payments.schema.json
+# SPDX-FileCopyrightText: 2026 Sascha Brawer <sascha@brawer.ch>
+# SPDX-License-Identifier: MIT
+#
+# The payment methods that the contact card's Payment group knows: what to
+# call them, which logo to show, which kind they are, and where people use
+# them. Edit this file by hand; scripts/build-payments.mjs checks it and
+# compiles it to payments.gen.json for the app (npm run payments). The
+# fields are described in payments.schema.json, and the rules for adding a
+# method in docs/payments.md.
+#
+# status: from the OSM wiki. A key with its own wiki page takes that page's
+# status; a key listed on Key:payment:* or its data subpages takes the
+# family's "de facto" (or "deprecated" where the wiki marks it so). Keys the
+# wiki does not mention have no status. Checked 2026-12-18.
+version: 2
+
+categories:
+  cash:            { order: 1,  name: { default: Cash } }
+  generic_cards:   { order: 2,  name: { default: Cards & contactless } }
+  card_network:    { order: 3,  name: { default: Card networks } }
+  mobile_wallet:   { order: 4,  name: { default: Mobile wallets } }
+  instant_bank:    { order: 5,  name: { default: Instant bank } }
+  transit_ic:      { order: 6,  name: { default: Transit & IC cards } }
+  meal_voucher:    { order: 7,  name: { default: Meal & food vouchers } }
+  service_voucher: { order: 8,  name: { default: Benefit & leisure } }
+  fuel_cards:      { order: 9,  name: { default: Fuel & fleet cards } }
+  bnpl:            { order: 10, name: { default: "Buy now, pay later" } }
+  crypto:          { order: 11, name: { default: Crypto } }
+
+methods:
+  # ============================================================================
+  # 1. CASH & VOUCHER BASELINES
+  # ============================================================================
+  cash:
+    name: { default: Cash }
+    logo: drawn/cash
+    category: cash
+    regions: ["001"]
+    status: in_use
+
+  coins:
+    name: { default: Coins }
+    logo: drawn/coins
+    category: cash
+    parents: [cash]
+    regions: ["001"]
+    status: de_facto
+
+  notes:
+    name: { default: Banknotes }
+    logo: drawn/notes
+    category: cash
+    parents: [cash]
+    regions: ["001"]
+    status: de_facto
+
+  cheque:
+    name: { default: Cheque }
+    logo: drawn/cheque
+    osm_keys: [checks]
+    category: cash
+    regions: [US, CA, GB, FR, IN]
+    status: de_facto
+
+  # ============================================================================
+  # 2. GENERIC CARDS & CONTACTLESS (Also serve as parent grouping nodes)
+  # ============================================================================
+  cards:
+    name: { default: Cards }
+    logo: drawn/card
+    category: generic_cards
+    regions: ["001"]
+    status: de_facto
+
+  credit_cards:
+    name: { default: Credit cards }
+    logo: drawn/card-credit
+    category: generic_cards
+    parents: [cards]
+    regions: ["001"]
+    status: de_facto
+
+  debit_cards:
+    name: { default: Debit cards }
+    logo: drawn/card
+    category: generic_cards
+    parents: [cards]
+    regions: ["001"]
+    status: de_facto
+
+  contactless:
+    name: { default: Contactless }
+    logo: drawn/contactless
+    osm_keys: [nfc]
+    category: generic_cards
+    parents: [cards]
+    regions: ["001"]
+    status: de_facto
+
+  prepaid_cards:
+    name: { default: Prepaid cards }
+    logo: drawn/card
+    osm_keys: [stored_value_card]
+    category: generic_cards
+    parents: [cards]
+    regions: ["001"]
+
+  # ============================================================================
+  # 3. CARD NETWORKS (Global & Domestic)
+  # ============================================================================
+  visa:
+    name: { default: Visa }
+    logo: simple-icons/visa
+    label: false # the logo spells the name
+    category: card_network
+    parents: [credit_cards, debit_cards]
+    regions: ["001"]
+    status: de_facto
+
+  visa_debit:
+    name: { default: Visa Debit }
+    logo: simple-icons/visa
+    category: card_network
+    parents: [debit_cards, visa]
+    regions: ["001"]
+    status: de_facto
+
+  visa_electron:
+    name: { default: Visa Electron }
+    logo: simple-icons/visa
+    category: card_network
+    parents: [debit_cards, visa]
+    regions: ["001"]
+    status: deprecated
+    replaced_by: visa_debit
+
+  mastercard:
+    name: { default: Mastercard }
+    logo: drawn/mastercard
+    aliases: [MC]
+    category: card_network
+    parents: [credit_cards, debit_cards]
+    regions: ["001"]
+    status: de_facto
+
+  maestro:
+    name: { default: Maestro }
+    logo: drawn/maestro
+    category: card_network
+    parents: [debit_cards]
+    regions: ["001"]
+    status: de_facto
+
+  american_express:
+    name: { default: American Express }
+    logo: drawn/amex
+    aliases: [Amex]
+    category: card_network
+    parents: [credit_cards]
+    regions: ["001"]
+    status: de_facto
+
+  diners_club:
+    name: { default: Diners Club }
+    logo: simple-icons/dinersclub
+    category: card_network
+    parents: [credit_cards]
+    regions: ["001"]
+    status: de_facto
+
+  discover_card:
+    name: { default: Discover }
+    logo: simple-icons/discover
+    category: card_network
+    parents: [credit_cards]
+    regions: [US, CA, MX]
+    status: de_facto
+
+  jcb:
+    name: { default: JCB }
+    logo: simple-icons/jcb
+    label: false # the logo spells the name
+    category: card_network
+    parents: [credit_cards]
+    regions: ["001"]
+    priority: { JP: 1 }
+    status: de_facto
+
+  unionpay:
+    name:
+      default: UnionPay
+      zh-Hans: 银联
+      zh-Hant: 銀聯
+    category: card_network
+    parents: [credit_cards, debit_cards]
+    regions: ["001"]
+    priority: { CN: 2, HK: 2, MO: 2 }
+    status: de_facto
+
+  # Domestic European & Global Debit Schemes
+  girocard:
+    name: { default: Girocard }
+    aliases: [EC-Karte]
+    osm_keys: [ec_cards]
+    category: card_network
+    parents: [debit_cards]
+    regions: [DE]
+    priority: { DE: 1 }
+    status: de_facto
+
+  postfinance_card:
+    name: { default: PostFinance Card }
+    short: PostFinance
+    osm_keys: [post_finance]
+    category: card_network
+    parents: [debit_cards]
+    regions: [CH, LI]
+    priority: { CH: 3 }
+    status: de_facto
+
+  cb:
+    name: { default: Cartes Bancaires }
+    aliases: [CB, Carte Bleue]
+    osm_keys: [carte_bleue]
+    category: card_network
+    parents: [debit_cards, credit_cards]
+    regions: [FR]
+    priority: { FR: 1 }
+    status: de_facto
+
+  bancontact:
+    name: { default: Bancontact }
+    category: card_network
+    parents: [debit_cards]
+    regions: [BE]
+    priority: { BE: 1 }
+    status: de_facto
+
+  bancomat:
+    name: { default: Bancomat }
+    aliases: [PagoBANCOMAT]
+    category: card_network
+    parents: [debit_cards]
+    regions: [IT]
+    priority: { IT: 1 }
+    status: de_facto
+
+  dankort:
+    name: { default: Dankort }
+    category: card_network
+    parents: [debit_cards]
+    regions: [DK]
+    priority: { DK: 1 }
+    status: de_facto
+
+  interac:
+    name: { default: Interac }
+    category: card_network
+    parents: [debit_cards]
+    regions: [CA]
+    priority: { CA: 1 }
+    status: de_facto
+
+  eftpos:
+    name: { default: EFTPOS }
+    category: card_network
+    parents: [debit_cards]
+    regions: [AU, NZ]
+    priority: { AU: 1, NZ: 1 }
+    status: de_facto
+
+  elo:
+    name: { default: Elo }
+    category: card_network
+    parents: [credit_cards, debit_cards]
+    regions: [BR]
+    priority: { BR: 2 }
+    status: de_facto
+
+  hipercard:
+    name: { default: Hipercard }
+    category: card_network
+    parents: [credit_cards]
+    regions: [BR]
+
+  rupay:
+    name: { default: RuPay }
+    category: card_network
+    parents: [credit_cards, debit_cards]
+    regions: [IN]
+    priority: { IN: 2 }
+    status: de_facto
+
+  mada:
+    name: { default: mada }
+    category: card_network
+    parents: [debit_cards]
+    regions: [SA]
+    priority: { SA: 1 }
+    status: de_facto
+
+  mir:
+    name:
+      default: Mir
+      ru: Мир
+    category: card_network
+    parents: [debit_cards, credit_cards]
+    regions: [RU]
+    priority: { RU: 1 }
+    status: de_facto
+
+  # ============================================================================
+  # 4. MOBILE WALLETS & QR SYSTEMS
+  # ============================================================================
+  qr_code:
+    name: { default: QR code }
+    logo: drawn/qr
+    category: mobile_wallet
+    regions: ["001"]
+    status: in_use
+
+  apple_pay:
+    name: { default: Apple Pay }
+    logo: simple-icons/applepay
+    category: mobile_wallet
+    parents: [contactless]
+    regions: ["001"]
+    status: de_facto
+
+  google_pay:
+    name: { default: Google Pay }
+    logo: simple-icons/googlepay
+    osm_keys: [android_pay]
+    category: mobile_wallet
+    parents: [contactless]
+    regions: ["001"]
+    status: de_facto
+
+  samsung_pay:
+    name: { default: Samsung Pay }
+    logo: simple-icons/samsungpay
+    label: false # the logo spells the name
+    category: mobile_wallet
+    parents: [contactless]
+    regions: ["001"]
+    priority: { KR: 1 }
+    status: de_facto
+
+  paypal:
+    name: { default: PayPal }
+    logo: simple-icons/paypal
+    label: false # the logo spells the name
+    category: mobile_wallet
+    regions: ["001"]
+    status: de_facto
+
+  twint:
+    name: { default: TWINT }
+    label: false # the logo spells the name
+    logo: drawn/twint
+    dark: invert # a black badge; light on dark paper
+    category: mobile_wallet
+    parents: [qr_code]
+    regions: [CH]
+    priority: { CH: 1 }
+    status: de_facto
+
+  satispay:
+    name: { default: Satispay }
+    category: mobile_wallet
+    parents: [qr_code]
+    regions: [IT]
+    priority: { IT: 2 }
+    status: de_facto
+
+  payconiq:
+    name: { default: Payconiq }
+    category: mobile_wallet
+    parents: [qr_code]
+    regions: [BE, LU]
+    priority: { BE: 2, LU: 1 }
+    status: de_facto
+
+  mbway:
+    osm_keys: [mb_way]
+    name: { default: MB WAY }
+    category: mobile_wallet
+    parents: [qr_code]
+    regions: [PT]
+    priority: { PT: 1 }
+    status: de_facto
+
+  venmo:
+    name: { default: Venmo }
+    logo: simple-icons/venmo
+    category: mobile_wallet
+    parents: [qr_code]
+    regions: [US]
+    status: de_facto
+
+  cash_app:
+    name: { default: Cash App }
+    logo: simple-icons/cashapp
+    category: mobile_wallet
+    parents: [qr_code]
+    regions: [US, GB]
+    status: de_facto
+
+  alipay:
+    name:
+      default: Alipay
+      zh-Hans: 支付宝
+      zh-Hant: 支付寶
+    logo: simple-icons/alipay
+    category: mobile_wallet
+    parents: [qr_code]
+    regions: ["001"]
+    priority: { CN: 1, HK: 2, MO: 1 }
+    status: de_facto
+
+  wechat:
+    name:
+      default: WeChat Pay
+      zh-Hans: 微信支付
+      zh-Hant: 微信支付
+    logo: simple-icons/wechat
+    aliases: [WeChat]
+    category: mobile_wallet
+    parents: [qr_code]
+    regions: ["001"]
+    priority: { CN: 1, HK: 3, MO: 2 }
+    status: de_facto
+
+  paypay:
+    name: { default: PayPay }
+    category: mobile_wallet
+    parents: [qr_code]
+    regions: [JP]
+    priority: { JP: 1 }
+    status: de_facto
+
+  rakuten_pay:
+    name:
+      default: Rakuten Pay
+      ja: 楽天ペイ
+    category: mobile_wallet
+    parents: [qr_code]
+    regions: [JP]
+    priority: { JP: 3 }
+    status: de_facto
+
+  d_barai:
+    name:
+      default: dBarai
+      ja: d払い
+    category: mobile_wallet
+    parents: [qr_code]
+    regions: [JP]
+    status: de_facto
+
+  au_pay:
+    name: { default: au PAY }
+    category: mobile_wallet
+    parents: [qr_code]
+    regions: [JP]
+    status: de_facto
+
+  quicpay:
+    name: { default: QUICPay }
+    category: mobile_wallet
+    parents: [contactless]
+    regions: [JP]
+    status: de_facto
+
+  id:
+    name: { default: iD }
+    category: mobile_wallet
+    parents: [contactless]
+    regions: [JP]
+    status: de_facto
+
+  kakaopay:
+    name:
+      default: KakaoPay
+      ko: 카카오페이
+    category: mobile_wallet
+    parents: [qr_code]
+    regions: [KR]
+    priority: { KR: 1 }
+    status: de_facto
+
+  naver_pay:
+    name:
+      default: Naver Pay
+      ko: 네이버페이
+    category: mobile_wallet
+    parents: [qr_code]
+    regions: [KR]
+    priority: { KR: 2 }
+
+  grabpay:
+    name: { default: GrabPay }
+    category: mobile_wallet
+    parents: [qr_code]
+    regions: [SG, MY, PH, TH, VN, ID]
+    status: de_facto
+
+  gopay_id:
+    name: { default: GoPay }
+    category: mobile_wallet
+    parents: [qr_code]
+    regions: [ID]
+    status: de_facto
+
+  ovo:
+    name: { default: OVO }
+    category: mobile_wallet
+    parents: [qr_code]
+    regions: [ID]
+    status: de_facto
+
+  dana:
+    name: { default: DANA }
+    category: mobile_wallet
+    parents: [qr_code]
+    regions: [ID]
+    status: de_facto
+
+  shopeepay:
+    name: { default: ShopeePay }
+    category: mobile_wallet
+    parents: [qr_code]
+    regions: [ID, SG, MY, TH, VN, PH]
+    status: de_facto
+
+  gcash:
+    name: { default: GCash }
+    category: mobile_wallet
+    parents: [qr_code]
+    regions: [PH]
+    priority: { PH: 1 }
+    status: de_facto
+
+  maya:
+    name: { default: Maya }
+    aliases: [PayMaya]
+    category: mobile_wallet
+    parents: [qr_code]
+    regions: [PH]
+    priority: { PH: 2 }
+    status: de_facto
+
+  touchngo_ewallet:
+    name: { default: Touch 'n Go eWallet }
+    aliases: [TNG]
+    category: mobile_wallet
+    parents: [qr_code]
+    regions: [MY]
+    priority: { MY: 1 }
+    status: de_facto
+
+  mercado_pago:
+    name: { default: Mercado Pago }
+    logo: simple-icons/mercadopago
+    category: mobile_wallet
+    parents: [qr_code]
+    regions: [AR, BR, MX, CL, CO, PE, UY]
+    priority: { AR: 1 }
+    status: de_facto
+
+  mpesa:
+    name: { default: M-Pesa }
+    category: mobile_wallet
+    regions: [KE, TZ, MZ, CD, LS, GH, EG]
+    priority: { KE: 1, TZ: 1 }
+
+  # ============================================================================
+  # 5. INSTANT BANK & ACCOUNT-TO-ACCOUNT
+  # ============================================================================
+  wire_transfer:
+    name:
+      default: Bank transfer
+      de: Überweisung
+      fr: Virement bancaire
+    logo: drawn/bank
+    osm_keys: [bank_transfer]
+    category: instant_bank
+    regions: ["001"]
+    status: de_facto
+
+  sepa:
+    name:
+      default: SEPA Direct Debit
+      de: SEPA-Lastschrift
+      fr: Prélèvement SEPA
+    logo: simple-icons/sepa
+    category: instant_bank
+    parents: [wire_transfer]
+    regions: [EU, CH, GB, "NO", IS, LI]
+    status: de_facto
+
+  ideal:
+    name: { default: iDEAL }
+    category: instant_bank
+    parents: [wire_transfer]
+    regions: [NL]
+    priority: { NL: 1 }
+
+  bizum:
+    name: { default: Bizum }
+    category: instant_bank
+    parents: [wire_transfer]
+    regions: [ES]
+    priority: { ES: 1 }
+
+  swish:
+    name: { default: Swish }
+    category: instant_bank
+    parents: [wire_transfer, qr_code]
+    regions: [SE]
+    priority: { SE: 1 }
+    status: de_facto
+
+  vipps:
+    name: { default: Vipps }
+    category: instant_bank
+    parents: [wire_transfer, qr_code]
+    regions: ["NO"]
+    priority: { "NO": 1 }
+    status: de_facto
+
+  mobilepay:
+    name: { default: MobilePay }
+    category: instant_bank
+    parents: [wire_transfer, qr_code]
+    regions: [DK, FI]
+    priority: { DK: 2, FI: 1 }
+    status: de_facto
+
+  blik:
+    name: { default: BLIK }
+    category: instant_bank
+    parents: [wire_transfer]
+    regions: [PL]
+    priority: { PL: 1 }
+    status: de_facto
+
+  pix:
+    name: { default: Pix }
+    logo: simple-icons/pix
+    category: instant_bank
+    parents: [wire_transfer, qr_code]
+    regions: [BR]
+    priority: { BR: 1 }
+
+  upi:
+    name: { default: UPI }
+    category: instant_bank
+    parents: [wire_transfer, qr_code]
+    regions: [IN]
+    priority: { IN: 1 }
+    status: de_facto
+
+  paynow:
+    name: { default: PayNow }
+    category: instant_bank
+    parents: [wire_transfer, qr_code]
+    regions: [SG]
+    priority: { SG: 1 }
+
+  promptpay:
+    name: { default: PromptPay }
+    category: instant_bank
+    parents: [wire_transfer, qr_code]
+    regions: [TH]
+    priority: { TH: 1 }
+
+  zelle:
+    name: { default: Zelle }
+    logo: simple-icons/zelle
+    category: instant_bank
+    parents: [wire_transfer]
+    regions: [US]
+    status: de_facto
+
+  # ============================================================================
+  # 6. TRANSIT & STORED-VALUE IC CARDS
+  # ============================================================================
+  icsf:
+    name:
+      default: Transit IC Card
+      ja: 交通系ICカード
+    category: transit_ic
+    parents: [prepaid_cards, contactless]
+    regions: [JP]
+    priority: { JP: 2 }
+    status: de_facto
+
+  suica:
+    name: { default: Suica }
+    category: transit_ic
+    parents: [icsf]
+    regions: [JP]
+    status: de_facto
+
+  pasmo:
+    name: { default: PASMO }
+    category: transit_ic
+    parents: [icsf]
+    regions: [JP]
+    status: de_facto
+
+  icoca:
+    name: { default: ICOCA }
+    category: transit_ic
+    parents: [icsf]
+    regions: [JP]
+    status: de_facto
+
+  nanaco:
+    name: { default: nanaco }
+    category: transit_ic
+    parents: [prepaid_cards, contactless]
+    regions: [JP]
+    status: de_facto
+
+  waon:
+    name: { default: WAON }
+    category: transit_ic
+    parents: [prepaid_cards, contactless]
+    regions: [JP]
+    status: de_facto
+
+  edy:
+    osm_keys: [rakuten_edy]
+    name:
+      default: Rakuten Edy
+      ja: 楽天Edy
+    category: transit_ic
+    parents: [prepaid_cards, contactless]
+    regions: [JP]
+    status: de_facto
+
+  octopus:
+    name:
+      default: Octopus
+      zh-Hant: 八達通
+      zh-Hans: 八达通
+    category: transit_ic
+    parents: [prepaid_cards, contactless]
+    regions: [HK, MO]
+    priority: { HK: 1 }
+    status: de_facto
+
+  oyster:
+    name: { default: Oyster }
+    category: transit_ic
+    parents: [prepaid_cards, contactless]
+    regions: [GB]
+    status: de_facto
+
+
+  sube:
+    name: { default: SUBE }
+    category: transit_ic
+    parents: [prepaid_cards, contactless]
+    regions: [AR]
+    status: de_facto
+
+  # ============================================================================
+  # 7. MEAL & FOOD VOUCHERS
+  # ============================================================================
+  voucher:
+    name: { default: Vouchers }
+    logo: drawn/voucher
+    category: service_voucher
+    regions: ["001"]
+
+  meal_voucher:
+    osm_keys: [voucher_meal]
+    name:
+      default: Meal voucher
+      de: Essensgutschein
+      fr: Titre-restaurant
+      it: Buono pasto
+    logo: drawn/voucher
+    category: meal_voucher
+    parents: [voucher]
+    regions: ["001"]
+    status: de_facto
+
+  edenred_card:
+    name: { default: Edenred }
+    aliases: [Ticket Restaurant]
+    # One method for card and paper vouchers; split later if needed.
+    osm_keys: [edenred, edenred_voucher, edenred_ticket, ticket_restaurant]
+    category: meal_voucher
+    parents: [meal_voucher]
+    regions: [FR, DE, BE, CH, IT, ES, PT, BR, MX, CZ, SK, RO, FI, SE]
+    status: de_facto
+
+  sodexo:
+    name: { default: Pluxee (Sodexo) }
+    aliases: [Pluxee, Sodexo]
+    osm_keys: [pluxee]
+    category: meal_voucher
+    parents: [meal_voucher]
+    regions: [FR, DE, BE, IT, ES, BR, PL, CZ, RO]
+    status: in_use
+
+  ebt:
+    name: { default: EBT / SNAP }
+    aliases: [SNAP, Food Stamps]
+    osm_keys: [snap, snap_ebt]
+    category: meal_voucher
+    regions: [US]
+    status: de_facto
+
+  # ============================================================================
+  # 8. BENEFIT, LEISURE & GIFT VOUCHERS
+  # ============================================================================
+  reka:
+    name: { default: Reka }
+    short: REKA
+    category: service_voucher
+    parents: [voucher]
+    regions: [CH, LI]
+    priority: { CH: 2, LI: 5 }
+
+  gift_card:
+    name: { default: Gift card }
+    logo: drawn/gift
+    category: service_voucher
+    parents: [voucher]
+    regions: ["001"]
+    status: de_facto
+
+  # ============================================================================
+  # 9. FUEL & FLEET CARDS
+  # ============================================================================
+  fuel_cards:
+    name: { default: Fuel cards }
+    logo: drawn/fuel
+    category: fuel_cards
+    regions: ["001"]
+
+  dkv:
+    name: { default: DKV }
+    short: DKV
+    category: fuel_cards
+    parents: [fuel_cards]
+    regions: [EU, CH, GB, "NO"]
+    status: de_facto
+
+  uta:
+    name: { default: UTA }
+    short: UTA
+    category: fuel_cards
+    parents: [fuel_cards]
+    regions: [EU, CH, GB, "NO"]
+    status: de_facto
+
+  # ============================================================================
+  # 10. BUY NOW, PAY LATER (BNPL)
+  # ============================================================================
+  klarna:
+    name: { default: Klarna }
+    logo: simple-icons/klarna
+    category: bnpl
+    regions: [SE, DE, AT, CH, NL, BE, FI, "NO", DK, GB, US, AU]
+
+  afterpay:
+    name: { default: Afterpay }
+    logo: simple-icons/afterpay
+    aliases: [Clearpay]
+    category: bnpl
+    regions: [AU, NZ, US, CA, GB]
+
+  # ============================================================================
+  # 11. CRYPTOCURRENCIES
+  # ============================================================================
+  cryptocurrencies:
+    name: { default: Cryptocurrencies }
+    category: crypto
+    regions: ["001"]
+    status: de_facto
+
+  onchain:
+    name: { default: Bitcoin }
+    logo: simple-icons/bitcoin
+    aliases: [BTC, Bitcoin on-chain]
+    category: crypto
+    parents: [cryptocurrencies]
+    regions: ["001"]
+    status: de_facto
+
+  lightning:
+    name: { default: Lightning Network }
+    logo: simple-icons/lightning
+    aliases: [BTC Lightning]
+    category: crypto
+    parents: [onchain]
+    regions: ["001"]
+    status: de_facto
+
+  ethereum:
+    name: { default: Ethereum }
+    logo: simple-icons/ethereum
+    aliases: [ETH]
+    category: crypto
+    parents: [cryptocurrencies]
+    regions: ["001"]
+    status: deprecated
+
+  litecoin:
+    name: { default: Litecoin }
+    logo: simple-icons/litecoin
+    aliases: [LTC]
+    category: crypto
+    parents: [cryptocurrencies]
+    regions: ["001"]
+    status: deprecated
+  lightning_contactless:
+    name: { default: "Lightning, contactless" }
+    logo: simple-icons/lightning
+    aliases: [Bolt Card]
+    category: crypto
+    parents: [lightning, contactless]
+    regions: ["001"]
+    status: de_facto
+
+  # ============================================================================
+  # 12. ADDED FROM TAGINFO (keys with 1,000+ uses that were missing).
+  #     Names, regions and parents are first guesses: please review.
+  # ============================================================================
+  app:
+    name: { default: App }
+    logo: drawn/phone
+    category: mobile_wallet
+    regions: ["001"]
+    status: de_facto
+
+  electronic_purses:
+    name: { default: Electronic purses }
+    logo: drawn/card
+    category: generic_cards
+    parents: [prepaid_cards]
+    regions: ["001"]
+    status: de_facto
+
+  membership_card:
+    name: { default: Membership card }
+    logo: drawn/card
+    category: generic_cards
+    regions: ["001"]
+    status: de_facto
+
+  mastercard_contactless:
+    name: { default: Mastercard contactless }
+    aliases: [PayPass]
+    logo: drawn/mastercard
+    category: card_network
+    parents: [mastercard, contactless]
+    regions: ["001"]
+    status: de_facto
+
+  visa_contactless:
+    name: { default: Visa contactless }
+    logo: simple-icons/visa
+    aliases: [payWave]
+    category: card_network
+    parents: [visa, contactless]
+    regions: ["001"]
+    status: de_facto
+
+  mastercard_electronic:
+    name: { default: Mastercard Electronic }
+    logo: drawn/mastercard
+    category: card_network
+    parents: [mastercard, debit_cards]
+    regions: ["001"]
+
+  v_pay:
+    name: { default: V PAY }
+    category: card_network
+    parents: [visa, debit_cards]
+    regions: [EU, CH]
+    status: deprecated
+
+  telephone_cards:
+    name: { default: Phone cards }
+    logo: drawn/card
+    category: generic_cards
+    parents: [prepaid_cards]
+    regions: ["001"]
+    status: de_facto
+
+  account_cards:
+    name: { default: Account cards }
+    logo: drawn/card
+    category: generic_cards
+    regions: ["001"]
+    status: de_facto
+
+  china_t-union:
+    name:
+      default: China T-Union
+      zh-Hans: 交通联合
+    category: transit_ic
+    parents: [prepaid_cards, contactless]
+    regions: [CN]
+    status: de_facto
+
+  ep_easycard:
+    name:
+      default: EasyCard
+      zh-Hant: 悠遊卡
+    category: transit_ic
+    parents: [electronic_purses, contactless]
+    regions: [TW]
+    priority: { TW: 1 }
+    status: de_facto
+
+  ep_ipass:
+    name:
+      default: iPASS
+      zh-Hant: 一卡通
+    category: transit_ic
+    parents: [electronic_purses, contactless]
+    regions: [TW]
+    priority: { TW: 2 }
+    status: de_facto
+
+  ep_icash:
+    name: { default: icash }
+    category: transit_ic
+    parents: [electronic_purses, contactless]
+    regions: [TW]
+
+  ep_easywallet:
+    name: { default: EasyWallet }
+    category: mobile_wallet
+    regions: [TW]
+
+  ep_linepay:
+    name: { default: LINE Pay (electronic purse) }
+    category: mobile_wallet
+    parents: [electronic_purses]
+    regions: [TW]
+
+  line_pay:
+    name: { default: LINE Pay }
+    category: mobile_wallet
+    parents: [qr_code]
+    regions: [JP, TW, TH]
+    status: de_facto
+
+  ep_geldkarte:
+    name: { default: GeldKarte }
+    category: generic_cards
+    parents: [electronic_purses]
+    regions: [DE]
+    status: deprecated
+
+  troika:
+    name:
+      default: Troika
+      ru: Тройка
+    category: transit_ic
+    parents: [prepaid_cards, contactless]
+    regions: [RU]
+
+  strelka:
+    name:
+      default: Strelka
+      ru: Стрелка
+    category: transit_ic
+    parents: [prepaid_cards, contactless]
+    regions: [RU]
+
+  podorozhnik:
+    name:
+      default: Podorozhnik
+      ru: Подорожник
+    category: transit_ic
+    parents: [prepaid_cards, contactless]
+    regions: [RU]
+
+  sbp:
+    name:
+      default: Faster Payments System
+      ru: СБП
+    aliases: [SBP]
+    category: instant_bank
+    parents: [wire_transfer, qr_code]
+    regions: [RU]
+    status: de_facto
+
+  social_cards:
+    name: { default: Social cards }
+    logo: drawn/card
+    category: generic_cards
+    regions: [RU]
+
+  sms:
+    name: { default: SMS }
+    logo: drawn/phone
+    category: mobile_wallet
+    regions: ["001"]
+    status: de_facto
+
+  via_verde:
+    name: { default: Via Verde }
+    category: fuel_cards
+    regions: [PT]
+    status: de_facto
+
+  prepaid_ticket:
+    name: { default: Prepaid ticket }
+    logo: drawn/voucher
+    category: transit_ic
+    regions: ["001"]
+    status: de_facto
+
+  easypark:
+    name: { default: EasyPark }
+    category: mobile_wallet
+    parents: [app]
+    regions: [EU, CH, "NO", GB]
+    status: de_facto
+
+  merpay:
+    name:
+      default: Merpay
+      ja: メルペイ
+    category: mobile_wallet
+    parents: [qr_code]
+    regions: [JP]
+    status: de_facto
+
+  routex:
+    name: { default: Routex }
+    category: fuel_cards
+    parents: [fuel_cards]
+    regions: [EU, GB]
+    status: de_facto
+

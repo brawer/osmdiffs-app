@@ -1,0 +1,131 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/brawer/osmdiffs-app/src/features/edits/payments/payments.schema.json",
+  "title": "Payment methods",
+  "description": "The payment methods that the contact card's Payment group knows (payments.yaml). scripts/build-payments.mjs checks the rules that a schema can't, such as parents that resolve; see docs/payments.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "categories", "methods"],
+  "properties": {
+    "version": {
+      "description": "The format's version. 2 for this schema.",
+      "const": 2
+    },
+    "categories": {
+      "description": "The kinds of payment method, each a section of the editor, by id.",
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/id" },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["order", "name"],
+        "properties": {
+          "order": {
+            "description": "Where the section goes in the editor: 1 first.",
+            "type": "integer",
+            "minimum": 1
+          },
+          "name": { "$ref": "#/$defs/name" }
+        }
+      }
+    },
+    "methods": {
+      "description": "The payment methods, by id. The id is the key's suffix in OpenStreetMap: visa for payment:visa.",
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/id" },
+      "additionalProperties": { "$ref": "#/$defs/method" }
+    }
+  },
+  "$defs": {
+    "id": {
+      "description": "Lowercase letters, digits, underscores and hyphens, as in OpenStreetMap's payment:* keys.",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]*$"
+    },
+    "name": {
+      "description": "What to call it: `default` in English, and optionally by BCP 47 language tag, such as de or zh-Hant. The app falls back from the reader's language tag to its language, then to default.",
+      "type": "object",
+      "required": ["default"],
+      "properties": {
+        "default": { "type": "string", "minLength": 1 }
+      },
+      "propertyNames": { "pattern": "^(default|[a-z]{2,3}(-[A-Za-z0-9]{2,8})*)$" },
+      "additionalProperties": { "type": "string", "minLength": 1 }
+    },
+    "method": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "category", "regions"],
+      "properties": {
+        "name": { "$ref": "#/$defs/name" },
+        "aliases": {
+          "description": "Other names that search finds, in any language, such as PayPass or MC.",
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true
+        },
+        "osm_keys": {
+          "description": "Other spellings of the key in OpenStreetMap, without payment:, such as checks for cheque. The editor edits a place's tag under the spelling it already has, and never rewrites one into another.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/id" },
+          "uniqueItems": true
+        },
+        "logo": {
+          "description": "The logo: simple-icons/<slug> from the simple-icons package, or drawn/<name> from logos/drawn/<name>.svg. Without one, the editor shows `short`, or else the name, as a name mark.",
+          "type": "string",
+          "pattern": "^(simple-icons|drawn)/[a-z0-9-]+$"
+        },
+        "dark": {
+          "description": "How the logo looks on dark paper. none: as on light paper. invert: light and dark swapped, for a black badge such as TWINT's. auto: a one-colour logo in the text colour. Defaults to auto for simple-icons and none otherwise.",
+          "enum": ["none", "invert", "auto"]
+        },
+        "short": {
+          "description": "A short name mark, such as DKV, for a method without a logo whose name is long.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 12
+        },
+        "label": {
+          "description": "Whether the editor writes the name under the logo. false for logos that spell the whole name, such as Visa's; the name stays as the cell's accessible name and tooltip.",
+          "type": "boolean",
+          "default": true
+        },
+        "category": {
+          "description": "The id of the method's kind, in categories.",
+          "$ref": "#/$defs/id"
+        },
+        "parents": {
+          "description": "Broader methods that this one belongs to, such as credit_cards for visa. Only for grouping and search: setting a method never sets its parents.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/id" },
+          "uniqueItems": true
+        },
+        "regions": {
+          "description": "Where the method is used: \"001\" for the whole world, EU for the European Union, or ISO 3166-1 alpha-2 country codes, as in CLDR. Quote \"001\", and \"NO\", which YAML would otherwise read as false.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "pattern": "^(001|[A-Z]{2})$" },
+          "uniqueItems": true
+        },
+        "priority": {
+          "description": "Where the method goes in its section, by country: 1 first. Methods without a priority for the place's country follow, by how often OpenStreetMap uses them.",
+          "type": "object",
+          "propertyNames": { "pattern": "^[A-Z]{2}$" },
+          "additionalProperties": { "type": "integer", "minimum": 1 }
+        },
+        "status": {
+          "description": "The key's status on the OpenStreetMap wiki. The editor offers a deprecated method only to places that already have its tag.",
+          "enum": ["de_facto", "in_use", "approved", "proposed", "draft", "deprecated", "discardable", "obsolete", "imported"]
+        },
+        "replaced_by": {
+          "description": "For a deprecated method: the id of the method that replaces it.",
+          "$ref": "#/$defs/id"
+        },
+        "abstract": {
+          "description": "A grouping that nobody tags, only for parents and search. The editor never shows it as a cell. CI checks that OpenStreetMap has no such tag.",
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

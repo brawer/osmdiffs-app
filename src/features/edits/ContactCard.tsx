@@ -24,10 +24,13 @@
 // the screen, just above the on-screen keyboard, with Cancel and Done;
 // the panel hides until it closes, so the map stays in view above it.
 //
+// Payment methods are a grid of logos, with an editor of their own
+// (payments/PaymentGroup.tsx).
+//
 // What the mapper decides goes into the place's plan (plan.ts), which
 // the footer's editor links and Copy read.
 
-import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { onTapOutside } from '../../lib/press.ts';
 import {
   addressLines,
@@ -39,10 +42,14 @@ import {
   pendingReview,
   REVIEW_LABELS,
   shownValue,
+  type CardGroup,
   type Icon,
   type Review,
 } from './cardLines.ts';
-import { decide, fieldValue, sourceValue, valueAfter, type Decisions, type LineDecision } from './plan.ts';
+import { classAccent } from './classes.ts';
+import PaymentGroup from './payments/PaymentGroup.tsx';
+import { countryOf, isFuelStation, isPaymentKey } from './payments/paymentModel.ts';
+import { decide, emptyRow, fieldValue, sourceValue, valueAfter, type Decisions, type LineDecision } from './plan.ts';
 import type { SheetRow } from './sheetRows.ts';
 import { SourceHeadCell, type Mark, type SourceHead } from './SourceLabel.tsx';
 import { TagValue, type LabelOf } from './TagDiff.tsx';
@@ -369,6 +376,13 @@ export interface ContactCardProps {
 
 const NO_KEYS: ReadonlySet<string> = new Set();
 
+// The value of `open` while the Payment group's editor is open.
+export const PAYMENT_OPEN = 'payment:*';
+
+// The kinds of place where people pay, whose card offers a Payment
+// group even before it has any payment tags.
+const PAYABLE = new Set(['shopping', 'services', 'food', 'lodging', 'health', 'leisure']);
+
 export default function ContactCard({
   rows,
   decisions,
@@ -388,7 +402,7 @@ export default function ContactCard({
   const [addressOpen, setAddressOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const editable = !!onOpen && !!onDecide;
-  const focus = editable && open !== undefined && rows.some((r) => r.key === open);
+  const focus = editable && open !== undefined && (open === PAYMENT_OPEN || rows.some((r) => r.key === open));
   // Without a way to settle them, lines ask for nothing.
   const reviews = new Map(rows.map((r) => [r.key, editable ? pendingReview(r, decisions, reviewed) : undefined]));
   const toReview = [...reviews.values()].filter(Boolean).length;
@@ -477,7 +491,7 @@ export default function ContactCard({
   };
 
   return (
-    <div className={`card ${focus ? 'card--focus' : ''}`}>
+    <div className={`card ${focus ? 'card--focus' : ''}`} style={classAccent(mark.class) as CSSProperties}>
       <div className="card__summary">
         <span className={`card__count ${toReview ? 'card__count--review' : ''}`}>
           {create && !editable
@@ -499,7 +513,36 @@ export default function ContactCard({
           )}
         </span>
       </div>
-      {cardGroups(rows).map((group) => {
+      {withPayment(cardGroups(rows), rows, decisions, editable && !create && PAYABLE.has(mark.class)).map((group) => {
+        if (group.id === 'payment') {
+          const values: Record<string, string | null> = {};
+          for (const row of group.rows) {
+            values[row.key] = create ? shownValue(row, decisions[row.key], 'new') : valueAfter(row, decisions[row.key]);
+          }
+          const tags = [
+            Object.fromEntries(rows.map((r) => [r.key, r.osm])),
+            Object.fromEntries(rows.map((r) => [r.key, r.atp])),
+          ];
+          const feeRow = rows.find((r) => r.key === 'fee') ?? emptyRow('fee');
+          return (
+            <PaymentGroup
+              key="payment"
+              rows={group.rows}
+              values={values}
+              reviews={reviews}
+              edited={group.rows.some((r) => decisions[r.key])}
+              country={countryOf(tags)}
+              fuel={isFuelStation(tags)}
+              feeRow={feeRow}
+              feeValue={valueAfter(feeRow, decisions.fee)}
+              sourceName={sourceName ?? 'AllThePlaces'}
+              open={open === PAYMENT_OPEN}
+              onOpen={editable && (!focus || open === PAYMENT_OPEN) ? (o) => onOpen!(o ? PAYMENT_OPEN : undefined) : undefined}
+              onDecide={(key, decision) => onDecide?.(key, decision)}
+              onReview={(key) => onReview?.(key)}
+            />
+          );
+        }
         let shown = group.rows;
         let hidden = 0;
         if (group.id === 'other' && !moreOpen && !create) {
@@ -528,4 +571,26 @@ export default function ContactCard({
       })}
     </div>
   );
+}
+
+// The card's groups with the Payment group, which also holds the payment
+// keys that the mapper has added, and which, when `always`, shows even
+// before the place has any payment tags.
+function withPayment(
+  groups: CardGroup[],
+  rows: readonly SheetRow[],
+  decisions: Decisions,
+  always: boolean,
+): CardGroup[] {
+  const lines = new Set(rows.map((r) => r.key));
+  const added = Object.keys(decisions)
+    .filter((key) => isPaymentKey(key) && !lines.has(key))
+    .sort()
+    .map(emptyRow);
+  const payment = groups.find((g) => g.id === 'payment');
+  if (!payment && added.length === 0 && !always) return groups;
+  const group: CardGroup = { id: 'payment', rows: [...(payment?.rows ?? []), ...added] };
+  const rest = groups.filter((g) => g.id !== 'payment');
+  const at = rest.findIndex((g) => g.id === 'other');
+  return at < 0 ? [...rest, group] : [...rest.slice(0, at), group, ...rest.slice(at)];
 }
