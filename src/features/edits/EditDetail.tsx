@@ -4,13 +4,14 @@
 // The detail panel for a suggested edit (osmdiffs-app#52), top to bottom:
 // the icon and name with the action and topics; the store page as the
 // evidence; the OpenStreetMap element, or the place a new one goes into;
-// the status box with the warnings and what a live check found; for a
-// modify, the tag sheet: the element's tags beside the AllThePlaces
-// place's, with what the edit does on each row's edge (EditSheet), or
-// for a new place its tags; and where the edit comes from. The footer with the editor links is rendered by the side
-// panel, pinned to its bottom (EditActions).
+// the status box with the warnings and what a live check found; the
+// place's tags as a contact card (ContactCard), with what OpenStreetMap
+// and the source say and what the edit does, or for a new place the tags
+// it gets; and where the edit comes from. The footer with the editor
+// links is rendered by the side panel, pinned to its bottom
+// (EditActions).
 
-import { Fragment, useEffect, type ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import Link from '../../components/Link.tsx';
 import { toSpider } from '../../components/linkTo.ts';
 import type { KeyIndex } from '../../lib/data/editsByKey.ts';
@@ -22,17 +23,13 @@ import { CLASS_LABELS } from './classes.ts';
 import { formatMeters } from './format.ts';
 import IconDisc from './IconDisc.tsx';
 import KeyEditsLink from './KeyEditsLink.tsx';
-import BreakableKey from '../../components/BreakableKey.tsx';
 import ContactCard from './ContactCard.tsx';
-import EditSheet from './EditSheet.tsx';
-import { hasExperiment } from '../../lib/experiments.ts';
 import type { SheetDraft } from './useSheetDraft.ts';
 import { applyPlan, planOf, type Decisions } from './plan.ts';
 import { atpFromChanges, osmFromChanges, sheetRows } from './sheetRows.ts';
 import { OsmVersion, type SourceHead } from './SourceLabel.tsx';
 import { atpMapUrl, osmLink, osmUrl, spiderNames } from './sourceLinks.ts';
-import { TagValue, type LabelOf } from './TagDiff.tsx';
-import { qidsIn, tagRows, tagsAfter, type TagRow } from './tagDiff.ts';
+import { qidsIn, tagRows } from './tagDiff.ts';
 import { samePlaceSource, useEditAtp } from './useEditAtp.ts';
 import type { EditDetailState } from './useEditDetail.ts';
 import StatusBox from './StatusBox.tsx';
@@ -67,47 +64,17 @@ function title(record: EditRecord, after: Record<string, string>, atp: Record<st
 }
 
 // The brand, operator and network of the place after the edit, each a
-// link to all of its edits when it has any (osmdiffs-app#54).
-const KEY_ROLES = [
-  ['brand', 'Brand'],
-  ['operator', 'Operator'],
-  ['network', 'Network'],
-] as const;
-
-function KeyRows({ after, keyIndex, labelOf }: { after: Record<string, string>; keyIndex: KeyIndex | undefined; labelOf: LabelOf }) {
-  if (!keyIndex) return null;
-  return (
-    <>
-      {KEY_ROLES.flatMap(([role, title]) =>
-        qidsIn(after[`${role}:wikidata`])
-          .filter((qid) => keyIndex.wikidata[qid])
-          .map((qid) => (
-            <Fragment key={`${role}/${qid}`}>
-              <dt>{title}</dt>
-              <dd>
-                {keyIndex.wikidata[qid]!.name ?? labelOf(qid) ?? after[role] ?? qid} ·{' '}
-                <KeyEditsLink kind="wikidata" keyId={qid} index={keyIndex} short />
-              </dd>
-            </Fragment>
-          )),
-      )}
-    </>
-  );
-}
+// link to all of their edits when they have any (osmdiffs-app#54).
+const KEY_ROLES = ['brand', 'operator', 'network'] as const;
 
 interface FactsProps {
   record: EditRecord;
-  after: Record<string, string>;
-  keyIndex: KeyIndex | undefined;
-  labelOf: LabelOf;
 }
 
-// The element itself is named in the head of the tag sheet, and a
-// modify's brand links to its edits there; this is for a new place.
-function Facts({ record, after, keyIndex, labelOf }: FactsProps) {
+// The place a new one goes into.
+function Facts({ record }: FactsProps) {
   return (
     <dl className="edit__facts">
-      {record.action === 'create' && <KeyRows after={after} keyIndex={keyIndex} labelOf={labelOf} />}
       {record.host && (
         <>
           <dt>Inside</dt>
@@ -124,22 +91,6 @@ function Facts({ record, after, keyIndex, labelOf }: FactsProps) {
           </dd>
         </>
       )}
-    </dl>
-  );
-}
-
-// The tags of a new place, each marked as added.
-function NewTags({ rows, labelOf }: { rows: TagRow[]; labelOf: LabelOf }) {
-  return (
-    <dl className="tag-list tag-list--added">
-      {rows.map((row) => (
-        <div key={row.key} className="tag-list__row">
-          <dt><BreakableKey text={row.key} /></dt>
-          <dd>
-            <TagValue value={row.proposed ?? row.atp ?? ''} labelOf={labelOf} />
-          </dd>
-        </div>
-      ))}
     </dl>
   );
 }
@@ -214,6 +165,20 @@ function atpHead(record: EditRecord, source: EditSource, keyIndex: KeyIndex | un
   };
 }
 
+// For a new place, the head of the source's side: a link to the
+// AllThePlaces map where the place is, and the spiders that found it.
+function createHead(record: EditRecord, keyIndex: KeyIndex | undefined): SourceHead {
+  const same = record.sources.filter((s) => s.relation !== 'located_in');
+  return {
+    href: atpMapUrl(record.atpPosition ?? record.position),
+    title: 'This spot on the AllThePlaces map',
+    name: spiderNames(
+      (same.length > 0 ? same : record.sources).map((s) => s.spider),
+      keyIndex?.spider,
+    ),
+  };
+}
+
 // The head of the OpenStreetMap column: a link to the element, and its
 // version, checked against the live one.
 function osmHead(element: NonNullable<EditRecord['osm']>, live: OsmElementState): SourceHead {
@@ -223,12 +188,11 @@ function osmHead(element: NonNullable<EditRecord['osm']>, live: OsmElementState)
   };
 }
 
-// After the brand, operator and network, a link to all of their edits
-// (osmdiffs-app#54).
+// After the brand, operator and network, a link to all of their edits.
 function keyEditLinks(after: Record<string, string>, keyIndex: KeyIndex | undefined): Record<string, ReactNode> {
   const links: Record<string, ReactNode> = {};
   if (!keyIndex) return links;
-  for (const [role] of KEY_ROLES) {
+  for (const role of KEY_ROLES) {
     const qid = qidsIn(after[`${role}:wikidata`]).find((q) => keyIndex.wikidata[q]);
     if (qid) links[role] = <KeyEditsLink kind="wikidata" keyId={qid} index={keyIndex} short />;
   }
@@ -256,10 +220,15 @@ export default function EditDetail({ detail, osm, keyIndex, conflated, draft }: 
     : [];
   const labelOf = useWikidataLabels(qids, keyIndex);
   const source = record && record.action !== 'create' ? samePlaceSource(record) : undefined;
-  const rowsOfSheet =
-    record && record.action !== 'create' && record.osm
-      ? sheetRows(rows, live ?? osmFromChanges(record.changes), source ? (atpTags ?? atpFromChanges(record.changes)) : undefined)
-      : undefined;
+  // A new place's lines have no OpenStreetMap side, and the source's
+  // side holds the tags the edit gives it.
+  const rowsOfSheet = !record
+    ? undefined
+    : record.action === 'create'
+      ? sheetRows(rows, {}, atpFromChanges(record.changes))
+      : record.osm
+        ? sheetRows(rows, live ?? osmFromChanges(record.changes), source ? (atpTags ?? atpFromChanges(record.changes)) : undefined)
+        : undefined;
   const decisions = draft?.decisions ?? NO_DECISIONS;
   // The footer plans from the same lines.
   const setRows = draft?.setRows;
@@ -281,8 +250,9 @@ export default function EditDetail({ detail, osm, keyIndex, conflated, draft }: 
   }
 
   const create = record.action === 'create';
-  const after = create || !record.osm ? tagsAfter(rows, undefined) : applyPlan(live ?? osmFromChanges(record.changes), planOf(rowsOfSheet ?? [], decisions));
-  const sourceHead = source ? atpHead(record, source, keyIndex) : undefined;
+  const before = create ? {} : (live ?? osmFromChanges(record.changes));
+  const after = applyPlan(before, planOf(rowsOfSheet ?? [], decisions));
+  const sourceHead = create ? createHead(record, keyIndex) : source ? atpHead(record, source, keyIndex) : undefined;
   const warned = new Set(record.warnings.flatMap((code) => warningText(code, undefined).key ?? []));
   return (
     <article className="edit">
@@ -291,53 +261,26 @@ export default function EditDetail({ detail, osm, keyIndex, conflated, draft }: 
         <h2 className="edit__title">{title(record, after, atpTags)}</h2>
       </header>
       <StatusBox lines={editStatus(record, osm)} />
-      <Facts record={record} after={after} keyIndex={keyIndex} labelOf={labelOf} />
+      <Facts record={record} />
       {record.osm && osm.status === 'loading' && <p className="edit__status">Checking OpenStreetMap…</p>}
-      {create && (
+      {rowsOfSheet && (create || (record.osm && osm.status !== 'deleted')) && (
         <section className="edit__section">
-          <h3 className="edit__section-title">
-            <span>Tags for the new node</span>
-            <span>
-              {rows.length} {rows.length === 1 ? 'tag' : 'tags'}
-            </span>
-          </h3>
-          <NewTags rows={rows} labelOf={labelOf} />
-        </section>
-      )}
-      {!create && record.osm && osm.status !== 'deleted' && (
-        <section className="edit__section">
-          {hasExperiment('card') ? (
-            <ContactCard
-              rows={rowsOfSheet ?? []}
-              decisions={decisions}
-              reviewed={draft?.reviewed}
-              open={draft?.open}
-              onOpen={draft?.setOpen}
-              onDecide={draft?.decide}
-              onReview={draft?.review}
-              mark={record}
-              osmHead={osmHead(record.osm, osm)}
-              atpHead={sourceHead}
-              labelOf={labelOf}
-              warnedKeys={warned}
-              extras={keyEditLinks(after, keyIndex)}
-            />
-          ) : (
-            <EditSheet
-              rows={rowsOfSheet ?? []}
-              decisions={decisions}
-              open={draft?.open}
-              onOpen={draft?.setOpen}
-              onDecide={draft?.decide}
-              mark={record}
-              osmHead={osmHead(record.osm, osm)}
-              atpHead={sourceHead}
-              version={record.osm.version}
-              labelOf={labelOf}
-              warnedKeys={warned}
-              extras={keyEditLinks(after, keyIndex)}
-            />
-          )}
+          <ContactCard
+            rows={rowsOfSheet}
+            decisions={decisions}
+            reviewed={draft?.reviewed}
+            open={draft?.open}
+            onOpen={draft?.setOpen}
+            onDecide={draft?.decide}
+            onReview={draft?.review}
+            create={create}
+            mark={record}
+            osmHead={record.osm && osmHead(record.osm, osm)}
+            atpHead={sourceHead}
+            labelOf={labelOf}
+            warnedKeys={warned}
+            extras={keyEditLinks(after, keyIndex)}
+          />
         </section>
       )}
       <Sources sources={record.sources} keyIndex={keyIndex} />

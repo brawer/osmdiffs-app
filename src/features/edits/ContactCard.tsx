@@ -1,15 +1,16 @@
 // SPDX-FileCopyrightText: 2026 Sascha Brawer <sascha@brawer.ch>
 // SPDX-License-Identifier: MIT
 
-// The tag sheet as a contact card, as in an address book (experiment
-// `card`, ?x=card): for people who don't know OpenStreetMap's tags. The
+// A place's tags as a contact card, as in an address book, so that
+// people who don't know OpenStreetMap's tags can review an edit. The
 // lines come in groups (cardLines.ts), each with a dimmed icon and, where
-// the icon doesn't say it, a few words; one value per line, in a larger
-// size than the sheet's. A web address is plain text, so that a click
-// on it opens the line rather than the page. A line where OpenStreetMap and the source
+// the icon doesn't say it, a few words; one value per line, in a large
+// size. A web address is plain text, so that a click on it opens the
+// line rather than the page. A line where OpenStreetMap and the source
 // disagree, or where only the source has a value, or where the edit
 // would remove a tag, has a yellow outline and says why, until a person
-// settles it.
+// settles it. For a new place, every tag is new, so no line is marked:
+// the card just lists the tags the place will get, each editable.
 //
 // Clicking a line opens it in place: a field with its value, and under
 // it a menu with OpenStreetMap's value and the source's. Picking one, or
@@ -21,8 +22,8 @@
 // the screen, just above the on-screen keyboard, with Cancel and Done;
 // the panel hides until it closes, so the map stays in view above it.
 //
-// The lines, decisions and plan are the tag sheet's (plan.ts), so the
-// footer's editor links read the same changes either way.
+// What the mapper decides goes into the place's plan (plan.ts), which
+// the footer's editor links and Copy read.
 
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { onTapOutside } from '../../lib/press.ts';
@@ -157,7 +158,14 @@ interface Option {
 
 // The values to offer for a line: OpenStreetMap's and the source's, as
 // one when they agree.
-function optionsOf(row: SheetRow, sourceName: string | undefined): Option[] {
+// For a new place: the source's value, or none.
+function optionsOf(row: SheetRow, sourceName: string | undefined, create: boolean): Option[] {
+  if (create) {
+    return [
+      { who: sourceName ?? 'AllThePlaces', value: sourceValue(row) ?? null },
+      { who: 'Leave out', value: null },
+    ];
+  }
   const osm = row.osm ?? null;
   const options: Option[] = [{ who: 'OpenStreetMap', value: osm }];
   if (row.agreement !== 'none') {
@@ -176,6 +184,7 @@ function OpenLine({
   icon,
   caption,
   sourceName,
+  create,
   note,
   onPick,
   onCancel,
@@ -185,6 +194,7 @@ function OpenLine({
   icon: Icon | undefined;
   caption: string | undefined;
   sourceName: string | undefined;
+  create: boolean;
   note: string;
   onPick: (value: string | null) => void;
   onCancel: () => void;
@@ -194,7 +204,7 @@ function OpenLine({
   const lineRef = useRef<HTMLLIElement>(null);
   const fieldRef = useRef<HTMLTextAreaElement>(null);
   const current = fieldValue(text);
-  const options = optionsOf(row, sourceName);
+  const options = optionsOf(row, sourceName, create);
 
   useEffect(() => {
     const field = fieldRef.current;
@@ -304,12 +314,16 @@ interface LineProps {
   warned: boolean;
   labelOf: LabelOf;
   extra: ReactNode;
+  // Whether the line is a tag of a new place, which is edited only once
+  // the mapper changes it.
+  create: boolean;
   onOpen: (() => void) | undefined;
 }
 
-function Line({ row, decision, review, icon, caption, warned, labelOf, extra, onOpen }: LineProps) {
-  const value = shownValue(row, decision, review);
-  const edited = valueAfter(row, decision) !== (row.osm ?? null);
+function Line({ row, decision, review, icon, caption, warned, labelOf, extra, create, onOpen }: LineProps) {
+  // A new place's tag shows the source's value, as a new one does.
+  const value = shownValue(row, decision, create ? 'new' : review);
+  const edited = create ? decision !== undefined : valueAfter(row, decision) !== (row.osm ?? null);
   return (
     <li
       className={`card__line ${review ? 'card__line--review' : ''} ${edited && !review ? 'card__line--edited' : ''}`}
@@ -335,7 +349,8 @@ export interface ContactCardProps {
   rows: readonly SheetRow[];
   decisions: Decisions;
   mark: Mark;
-  osmHead: SourceHead;
+  // The head of the OpenStreetMap side; none for a new place.
+  osmHead: SourceHead | undefined;
   atpHead: SourceHead | undefined;
   labelOf: LabelOf;
   warnedKeys: ReadonlySet<string>;
@@ -346,6 +361,9 @@ export interface ContactCardProps {
   onOpen?: ((key: string | undefined) => void) | undefined;
   onDecide?: ((key: string, decision: LineDecision | undefined) => void) | undefined;
   onReview?: ((key: string) => void) | undefined;
+  // A new place: every line is a tag it gets, none waits for review,
+  // and all are shown.
+  create?: boolean | undefined;
 }
 
 const NO_KEYS: ReadonlySet<string> = new Set();
@@ -364,12 +382,13 @@ export default function ContactCard({
   onOpen,
   onDecide,
   onReview,
+  create = false,
 }: ContactCardProps) {
   const [addressOpen, setAddressOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const editable = !!onOpen && !!onDecide;
   const focus = editable && open !== undefined && rows.some((r) => r.key === open);
-  const reviews = new Map(rows.map((r) => [r.key, pendingReview(r, decisions, reviewed)]));
+  const reviews = new Map(rows.map((r) => [r.key, create ? undefined : pendingReview(r, decisions, reviewed)]));
   const toReview = [...reviews.values()].filter(Boolean).length;
   const sourceName = atpHead?.name;
 
@@ -385,7 +404,8 @@ export default function ContactCard({
           icon={icon}
           caption={caption}
           sourceName={sourceName}
-          note={lineNote(row.plan, row.key, warned)}
+          create={create}
+          note={create ? '' : lineNote(row.plan, row.key, warned)}
           onPick={(value) => {
             onDecide!(row.key, decide(row, value));
             onReview?.(row.key);
@@ -406,6 +426,7 @@ export default function ContactCard({
         warned={warned}
         labelOf={labelOf}
         extra={extras?.[row.key]}
+        create={create}
         onOpen={editable && !focus ? () => onOpen!(row.key) : undefined}
       />
     );
@@ -415,7 +436,7 @@ export default function ContactCard({
   const address = (parts: SheetRow[]) => {
     const tags: Record<string, string> = {};
     for (const row of parts) {
-      const value = shownValue(row, decisions[row.key], reviews.get(row.key));
+      const value = shownValue(row, decisions[row.key], create ? 'new' : reviews.get(row.key));
       if (value !== null) tags[row.key] = value;
     }
     const lines = addressLines(tags);
@@ -457,12 +478,18 @@ export default function ContactCard({
     <div className={`card ${focus ? 'card--focus' : ''}`}>
       <div className="card__summary">
         <span className={`card__count ${toReview ? 'card__count--review' : ''}`}>
-          {toReview === 0 ? 'Nothing to review' : `${toReview} to review`}
+          {create
+            ? `${rows.length} ${rows.length === 1 ? 'tag' : 'tags'}`
+            : toReview === 0
+              ? 'Nothing to review'
+              : `${toReview} to review`}
         </span>
         <span className="card__heads">
-          <span className="card__head">
-            <SourceHeadCell mark={mark} atp={false} head={osmHead} />
-          </span>
+          {osmHead && (
+            <span className="card__head">
+              <SourceHeadCell mark={mark} atp={false} head={osmHead} />
+            </span>
+          )}
           {atpHead && (
             <span className="card__head">
               <SourceHeadCell mark={mark} atp head={atpHead} />
@@ -473,7 +500,7 @@ export default function ContactCard({
       {cardGroups(rows).map((group) => {
         let shown = group.rows;
         let hidden = 0;
-        if (group.id === 'other' && !moreOpen) {
+        if (group.id === 'other' && !moreOpen && !create) {
           shown = group.rows.filter((r) => reviews.get(r.key) || r.key === open || decisions[r.key]);
           hidden = group.rows.length - shown.length;
         }

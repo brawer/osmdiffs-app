@@ -1,24 +1,14 @@
 // SPDX-FileCopyrightText: 2026 Sascha Brawer <sascha@brawer.ch>
 // SPDX-License-Identifier: MIT
 
-// What a mapper makes of a place's tag sheet (osmdiffs-app#110). Each
-// line of the sheet holds facts that never change while the panel is
-// open: OpenStreetMap's value, the source's value, and whether the
-// pipeline pre-approves writing the source's value. On top of these,
-// the mapper may decide something for a line (a LineDecision), and
-// planOf() turns the lines and decisions into the list of changes that
-// the footer's editor links, Copy changes and, later, the upload read,
-// so that they can't disagree.
-//
-// A line is in one of three states, named the same in code, docs and
-// the user interface:
-//
-// - edited: the line writes a value that differs from OpenStreetMap's,
-//   or removes the tag, because the pipeline pre-approved the change and
-//   the mapper kept it, or because the mapper said so;
-// - different: nothing is edited, but OpenStreetMap's value and the
-//   source's differ as strings, or only the source has the key;
-// - same: everything else, including a value set back to OpenStreetMap's.
+// What a mapper makes of a place's tags on its contact card
+// (osmdiffs-app#110, ContactCard). Each line holds facts that never
+// change while the panel is open: OpenStreetMap's value, the source's
+// value, and whether the pipeline pre-approves writing the source's
+// value. On top of these, the mapper may decide something for a line (a
+// LineDecision), and planOf() turns the lines and decisions into the
+// list of changes that the footer's editor links, Copy and, later, the
+// upload read, so that they can't disagree.
 
 import type { SheetRow } from './sheetRows.ts';
 
@@ -35,8 +25,6 @@ export type LineDecision =
 
 export type Decisions = Readonly<Record<string, LineDecision>>;
 
-export type LineState = 'same' | 'different' | 'edited';
-
 export interface PlannedChange {
   key: string;
   // OpenStreetMap's value now; null when it has no such tag.
@@ -50,7 +38,7 @@ export interface PlannedChange {
 
 // The states of a change in tagDiff.ts that write a value. A change
 // that someone made on OpenStreetMap since the run (a conflict) isn't
-// pre-approved: the line starts as different, with the change's note.
+// pre-approved: the line waits for review, with the change's note.
 const WRITES = new Set(['add', 'change', 'remove']);
 
 // The value of a line in the source column, undefined for no tag. For a
@@ -92,14 +80,6 @@ export function valueAfter(row: SheetRow, decision: LineDecision | undefined): s
   }
 }
 
-export function lineState(row: SheetRow, decision: LineDecision | undefined): LineState {
-  if (valueAfter(row, decision) !== (row.osm ?? null)) return 'edited';
-  // A key that only the source has differs too; one that only
-  // OpenStreetMap has doesn't, since the source just doesn't know it.
-  const source = sourceValue(row);
-  return source !== undefined && source !== row.osm ? 'different' : 'same';
-}
-
 // The decision that gives a line `value` (null for no tag), or undefined
 // when that is what the line has by default, so that a value set back
 // to the default leaves no trace.
@@ -130,14 +110,6 @@ export function applyPlan(tags: Readonly<Record<string, string>>, plan: readonly
     else after[change.key] = change.to;
   }
   return after;
-}
-
-// The value the field starts with: for a different line, the source's,
-// so that Done takes it; otherwise the line's value as it stands. Empty
-// for no tag.
-export function initialText(row: SheetRow, decision: LineDecision | undefined, state: LineState): string {
-  const value = state === 'different' ? (sourceValue(row) ?? null) : valueAfter(row, decision);
-  return value ?? '';
 }
 
 // What the field says, as a tag value: null for no tag. Values in

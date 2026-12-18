@@ -59,6 +59,11 @@ describe('cardGroups', () => {
     expect(cardGroups([row('amenity')]).map((g) => g.id)).toEqual(['other']);
   });
 
+  it('puts phone numbers before email', () => {
+    const contact = cardGroups(rows).find((g) => g.id === 'contact')!;
+    expect(contact.rows.map((r) => r.key)).toEqual(['phone', 'email']);
+  });
+
   it('puts the address in the order of a form', () => {
     const address = cardGroups(rows).find((g) => g.id === 'address')!;
     expect(address.rows.map((r) => r.key)).toEqual(['addr:street', 'addr:housenumber', 'addr:street_address', 'addr:city']);

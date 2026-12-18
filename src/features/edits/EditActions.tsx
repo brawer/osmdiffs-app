@@ -30,8 +30,8 @@ import { onTapOutside, useFlash } from '../../lib/press.ts';
 import type { OsmElementState } from '../conflation/useOsmElement.ts';
 import { classAccent } from './classes.ts';
 import { changesAsText, idUrl, josmRequests } from './editorLinks.ts';
-import type { PlannedChange } from './plan.ts';
-import { tagRows, tagsAfter, tagsAsText } from './tagDiff.ts';
+import { applyPlan, type PlannedChange } from './plan.ts';
+import { tagsAsText } from './tagDiff.ts';
 import { isVerified, markVerified, preferredEditor, setPreferredEditor, verifyPages, type Editor } from './verify.ts';
 
 type Status = '' | 'copied' | 'josm-failed' | 'josm-skipped' | 'copy-failed';
@@ -93,9 +93,10 @@ export default function EditActions({
     };
   }, [menuOpen, flash]);
 
-  // For a new place, all of its tags; otherwise the chosen changes.
+  // For a new place, all of its tags as chosen on its card; otherwise
+  // the chosen changes.
   const copy = () => {
-    const text = create ? tagsAsText(tagsAfter(tagRows(record.changes, undefined), undefined)) : changesAsText(plan);
+    const text = create ? tagsAsText(applyPlan({}, plan)) : changesAsText(plan);
     navigator.clipboard.writeText(text).then(
       () => setStatus('copied'),
       () => setStatus('copy-failed'),

@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 import type { TagChange } from '../../lib/data/editsTiles.ts';
-import { applyPlan, decide, lineState, planOf, sourceValue, suggestion, valueAfter, type Decisions } from './plan.ts';
+import { applyPlan, decide, planOf, sourceValue, suggestion, valueAfter, type Decisions } from './plan.ts';
 import { sheetRows } from './sheetRows.ts';
 import { tagRows } from './tagDiff.ts';
 
@@ -74,39 +74,6 @@ describe('suggestion', () => {
     for (const key of ['website', 'email', 'fax', 'contact:email', 'name', 'addr:street']) {
       expect(suggestion(row(key)), key).toBeUndefined();
     }
-  });
-});
-
-describe('lineState', () => {
-  it('starts pre-approved changes as edited', () => {
-    expect(lineState(row('opening_hours'), undefined)).toBe('edited');
-    expect(lineState(row('phone'), undefined)).toBe('edited');
-    expect(lineState(row('opening_hours:covid19'), undefined)).toBe('edited');
-  });
-
-  it('marks differing strings as different, and nothing else', () => {
-    expect(lineState(row('addr:street'), undefined)).toBe('different');
-    expect(lineState(row('website'), undefined)).toBe('different');
-    expect(lineState(row('email'), undefined)).toBe('different');
-    expect(lineState(row('fax'), undefined)).toBe('different');
-    expect(lineState(row('name'), undefined)).toBe('same');
-    expect(lineState(row('contact:email'), undefined)).toBe('same');
-    // Only OpenStreetMap has the key: the source just doesn't know it.
-    expect(lineState(row('check_date'), undefined)).toBe('same');
-  });
-
-  it('counts a key that only the source has as different', () => {
-    const only = sheetRows([], { name: 'Burger King' }, { name: 'Burger King', operator: 'Dripfaff GmbH' });
-    expect(only.map((r) => lineState(r, undefined))).toEqual(['same', 'different']);
-  });
-
-  it('follows the mapper’s decision', () => {
-    expect(lineState(row('opening_hours'), { kind: 'drop' })).toBe('different');
-    expect(lineState(row('addr:street'), { kind: 'set', value: 'Bahnhofpl.' })).toBe('edited');
-    expect(lineState(row('addr:street'), { kind: 'set', value: 'Bahnhofplatz' })).toBe('different');
-    expect(lineState(row('name'), { kind: 'set', value: 'Burger King' })).toBe('same');
-    expect(lineState(row('check_date'), { kind: 'remove' })).toBe('edited');
-    expect(lineState(row('phone'), { kind: 'remove' })).toBe('different');
   });
 });
 

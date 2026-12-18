@@ -23,11 +23,12 @@ const live = {
 };
 const atp = { name: 'Burger King', 'addr:street': 'Bahnhofpl.', 'addr:housenumber': '1', opening_hours: 'Mo-Su 09:00-23:00', phone: '044 211 06 60' };
 
-function render(decisions: Decisions, reviewed: ReadonlySet<string> = new Set(), open?: string): HTMLElement {
+function render(decisions: Decisions, reviewed: ReadonlySet<string> = new Set(), open?: string, create = false): HTMLElement {
   const host = document.createElement('div');
   host.innerHTML = renderToStaticMarkup(
     <ContactCard
-      rows={sheetRows(tagRows(changes, live), live, atp)}
+      rows={create ? sheetRows(tagRows(newPlace, undefined), {}, { name: 'Burger King', amenity: 'fast_food' }) : sheetRows(tagRows(changes, live), live, atp)}
+      create={create}
       decisions={decisions}
       reviewed={reviewed}
       open={open}
@@ -42,6 +43,11 @@ function render(decisions: Decisions, reviewed: ReadonlySet<string> = new Set(),
   );
   return host;
 }
+
+const newPlace: TagChange[] = [
+  { key: 'name', old: null, new: 'Burger King', reason: 'missing_in_osm' },
+  { key: 'amenity', old: null, new: 'fast_food', reason: 'missing_in_osm' },
+];
 
 const text = (el: Element | null) => el?.textContent?.replace(/\s+/g, ' ').trim();
 
@@ -74,5 +80,35 @@ describe('ContactCard', () => {
     const host = render({}, new Set(), 'opening_hours');
     const options = [...host.querySelectorAll('.card__option')].map(text);
     expect(options).toEqual(['OpenStreetMapMo-Sa 09:00-24:00', 'Burger KingMo-Su 09:00-23:00']);
+  });
+
+  it('lists a new place’s tags, with nothing to review', () => {
+    const host = render({}, new Set(), undefined, true);
+    expect(text(host.querySelector('.card__count'))).toBe('2 tags');
+    expect(host.querySelector('.card__line--review')).toBeNull();
+    expect(text(host.querySelector('.card__more'))).toBeUndefined();
+    expect([...host.querySelectorAll('.card__value')].map(text)).toEqual(['Burger King', 'amenityfast_food']);
+  });
+
+  it('shows the source’s tags where there is no edit', () => {
+    const host = document.createElement('div');
+    host.innerHTML = renderToStaticMarkup(
+      <ContactCard
+        rows={sheetRows([], {}, { name: 'Burger King' })}
+        decisions={{}}
+        create
+        mark={{ class: 'food' }}
+        osmHead={undefined}
+        atpHead={{ href: 'https://alltheplaces.xyz/', name: 'Burger King' }}
+        labelOf={() => undefined}
+        warnedKeys={new Set()}
+      />,
+    );
+    expect(text(host.querySelector('.card__value'))).toBe('Burger King');
+  });
+
+  it('offers a new place’s value, or none', () => {
+    const host = render({}, new Set(), 'amenity', true);
+    expect([...host.querySelectorAll('.card__option')].map(text)).toEqual(['Burger Kingfast_food', 'Leave outNo value']);
   });
 });
