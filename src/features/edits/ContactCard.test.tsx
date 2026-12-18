@@ -82,10 +82,11 @@ describe('ContactCard', () => {
     expect(options).toEqual(['OpenStreetMapMo-Sa 09:00-24:00', 'Burger KingMo-Su 09:00-23:00']);
   });
 
-  it('lists a new place’s tags, with nothing to review', () => {
+  it('asks to review every tag of a new place', () => {
     const host = render({}, new Set(), undefined, true);
-    expect(text(host.querySelector('.card__count'))).toBe('2 tags');
-    expect(host.querySelector('.card__line--review')).toBeNull();
+    expect(text(host.querySelector('.card__count'))).toBe('2 to review');
+    expect(host.querySelectorAll('.card__line--review')).toHaveLength(2);
+    expect(text(render({}, new Set(['name', 'amenity']), undefined, true).querySelector('.card__count'))).toBe('Nothing to review');
     expect(text(host.querySelector('.card__more'))).toBeUndefined();
     expect([...host.querySelectorAll('.card__value')].map(text)).toEqual(['Burger King', 'amenityfast_food']);
   });
@@ -105,6 +106,8 @@ describe('ContactCard', () => {
       />,
     );
     expect(text(host.querySelector('.card__value'))).toBe('Burger King');
+    expect(text(host.querySelector('.card__count'))).toBe('1 tag');
+    expect(host.querySelector('.card__line--review')).toBeNull();
   });
 
   it('offers a new place’s value, or none', () => {

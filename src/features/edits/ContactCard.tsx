@@ -9,8 +9,10 @@
 // line rather than the page. A line where OpenStreetMap and the source
 // disagree, or where only the source has a value, or where the edit
 // would remove a tag, has a yellow outline and says why, until a person
-// settles it. For a new place, every tag is new, so no line is marked:
-// the card just lists the tags the place will get, each editable.
+// settles it. For a new place, every tag is new and waits for review,
+// so that mappers confirm each one rather than accept the edit blindly;
+// a card that can't be edited, such as AllThePlaces' tags of a place
+// without an edit, marks none.
 //
 // Clicking a line opens it in place: a field with its value, and under
 // it a menu with OpenStreetMap's value and the source's. Picking one, or
@@ -361,8 +363,7 @@ export interface ContactCardProps {
   onOpen?: ((key: string | undefined) => void) | undefined;
   onDecide?: ((key: string, decision: LineDecision | undefined) => void) | undefined;
   onReview?: ((key: string) => void) | undefined;
-  // A new place: every line is a tag it gets, none waits for review,
-  // and all are shown.
+  // A new place: every line is a tag it gets, and all are shown.
   create?: boolean | undefined;
 }
 
@@ -388,7 +389,8 @@ export default function ContactCard({
   const [moreOpen, setMoreOpen] = useState(false);
   const editable = !!onOpen && !!onDecide;
   const focus = editable && open !== undefined && rows.some((r) => r.key === open);
-  const reviews = new Map(rows.map((r) => [r.key, create ? undefined : pendingReview(r, decisions, reviewed)]));
+  // Without a way to settle them, lines ask for nothing.
+  const reviews = new Map(rows.map((r) => [r.key, editable ? pendingReview(r, decisions, reviewed) : undefined]));
   const toReview = [...reviews.values()].filter(Boolean).length;
   const sourceName = atpHead?.name;
 
@@ -478,7 +480,7 @@ export default function ContactCard({
     <div className={`card ${focus ? 'card--focus' : ''}`}>
       <div className="card__summary">
         <span className={`card__count ${toReview ? 'card__count--review' : ''}`}>
-          {create
+          {create && !editable
             ? `${rows.length} ${rows.length === 1 ? 'tag' : 'tags'}`
             : toReview === 0
               ? 'Nothing to review'
