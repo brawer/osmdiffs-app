@@ -44,7 +44,7 @@ import {
   type OsmMatch,
 } from './lib/data/editsTiles.ts';
 import { selectionToString, type Camera, type Route, type Selection } from './lib/route.ts';
-import { appDirection } from './lib/language.ts';
+import { appDirection, formatNumber } from './lib/language.ts';
 import { lookupElement } from './lib/data/osmApi.ts';
 import { flashThen } from './lib/press.ts';
 import { getRoute, navigate, useRoute } from './lib/useRoute.ts';
@@ -232,7 +232,7 @@ function BackToKey({ label, edits }: { label: string; edits: number | undefined 
   return (
     <button type="button" className="key-pill" onClick={() => select(undefined)}>
       ‹ {label}
-      {edits !== undefined && ` · ${new Intl.NumberFormat().format(edits)} ${edits === 1 ? 'edit' : 'edits'}`}
+      {edits !== undefined && ` · ${formatNumber(edits)} ${edits === 1 ? 'edit' : 'edits'}`}
     </button>
   );
 }

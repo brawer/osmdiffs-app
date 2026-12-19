@@ -13,8 +13,7 @@ import { countBy, type KeyKind } from '../../lib/data/editsByKey.ts';
 import type { KeyEditsState, KeyIndexState } from './useEditsByKey.ts';
 import { actionCount, keyLabel } from './keyLabel.ts';
 import { topicLabel } from './words.ts';
-
-const numberFormat = new Intl.NumberFormat();
+import { formatNumber } from '../../lib/language.ts';
 
 interface KeySummaryProps {
   kind: KeyKind;
@@ -45,7 +44,7 @@ export default function KeySummary({ kind, keyId, index, edits }: KeySummaryProp
               'Loading the edits…'
             ) : (
               <>
-                <b>{numberFormat.format(total)}</b> suggested {total === 1 ? 'edit' : 'edits'}
+                <b>{formatNumber(total)}</b> suggested {total === 1 ? 'edit' : 'edits'}
                 {actions.length > 1 && (
                   <span className="key-summary__actions">
                     {actions.map(([action, n]) => actionCount(action, n)).join(' · ')}
@@ -53,7 +52,7 @@ export default function KeySummary({ kind, keyId, index, edits }: KeySummaryProp
                 )}
                 {context > 0 && (
                   <span className="key-summary__actions">
-                    and {numberFormat.format(context)} {context === 1 ? 'place' : 'places'} from AllThePlaces with no
+                    and {formatNumber(context)} {context === 1 ? 'place' : 'places'} from AllThePlaces with no
                     edit
                   </span>
                 )}
@@ -68,7 +67,7 @@ export default function KeySummary({ kind, keyId, index, edits }: KeySummaryProp
                   <span className="key-summary__bar" aria-hidden="true">
                     <span style={{ width: `${(100 * n) / most}%` }} />
                   </span>
-                  <span className="key-summary__count">{numberFormat.format(n)}</span>
+                  <span className="key-summary__count">{formatNumber(n)}</span>
                 </li>
               ))}
             </ul>

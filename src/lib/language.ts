@@ -96,3 +96,21 @@ export function setAppLanguage(tag: string | undefined, root: HTMLElement | unde
   root.lang = current;
   root.dir = textDirection(current);
 }
+
+const numberFormats = new Map<string, Intl.NumberFormat>();
+
+// A number such as a count of edits, written the way the interface
+// language writes it: "16,183" in English and Hebrew, "16.183" in German,
+// "16'183" in Swiss German. Not in the browser's language, which can
+// differ from the interface's: "16'183" from a Swiss browser comes out
+// as "183'16" on a right-to-left page, because Unicode's bidirectional
+// algorithm treats the apostrophe as a neutral between two numbers, and
+// places it the way the page runs.
+export function formatNumber(n: number): string {
+  let format = numberFormats.get(current);
+  if (!format) {
+    format = new Intl.NumberFormat(current);
+    numberFormats.set(current, format);
+  }
+  return format.format(n);
+}

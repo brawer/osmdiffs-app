@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { afterEach, describe, expect, it } from 'vitest';
-import { appDirection, appLanguage, parseLanguage, setAppLanguage, textDirection } from './language.ts';
+import { appDirection, appLanguage, formatNumber, parseLanguage, setAppLanguage, textDirection } from './language.ts';
 
 describe('parseLanguage', () => {
   it('canonicalizes BCP 47 tags', () => {
@@ -51,5 +51,24 @@ describe('setAppLanguage', () => {
     expect(root).toEqual({ lang: 'ar', dir: 'rtl' });
     setAppLanguage(undefined, root);
     expect(root).toEqual({ lang: 'en', dir: 'ltr' });
+  });
+});
+
+describe('formatNumber', () => {
+  afterEach(() => setAppLanguage(undefined));
+
+  it('writes numbers the way the interface language does', () => {
+    expect(formatNumber(16183)).toBe('16,183');
+    setAppLanguage('de-CH');
+    expect(formatNumber(16183)).toBe("16'183");
+    setAppLanguage('de');
+    expect(formatNumber(16183)).toBe('16.183');
+  });
+
+  it('keeps numbers in order on right-to-left pages', () => {
+    // Unlike the apostrophe of a Swiss browser, the comma separates
+    // digits in either direction (Unicode bidi rule W4).
+    setAppLanguage('he');
+    expect(formatNumber(16183)).toBe('16,183');
   });
 });

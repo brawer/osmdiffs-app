@@ -10,6 +10,7 @@
 import type { CSSProperties } from 'react';
 import { CLASS_KEYS, type ClassKey } from '../../lib/data/editsTiles.ts';
 import { classLabel, classToken } from './classes.ts';
+import { formatNumber } from '../../lib/language.ts';
 
 interface EditsLegendProps {
   // Undefined until the map has data.
@@ -19,8 +20,6 @@ interface EditsLegendProps {
   // Only these classes get a row, as on a map filtered to one key.
   only?: ReadonlySet<ClassKey> | undefined;
 }
-
-const numberFormat = new Intl.NumberFormat();
 
 export default function EditsLegend({ counts, hidden, onToggle, only }: EditsLegendProps) {
   // Trees and edits of no known class only get a row once there are some,
@@ -37,7 +36,7 @@ export default function EditsLegend({ counts, hidden, onToggle, only }: EditsLeg
     <section className="legend-card">
       <h2 className="legend-card__title legend-card__title--split">
         <span>Edits in view</span>
-        {counts && <span className="legend-card__total">{numberFormat.format(total)}</span>}
+        {counts && <span className="legend-card__total">{formatNumber(total)}</span>}
       </h2>
       <ul className="legend-card__rows">
         {rows.map((key) => {
@@ -57,7 +56,7 @@ export default function EditsLegend({ counts, hidden, onToggle, only }: EditsLeg
                 />
                 <span className="legend-card__label">{classLabel(key)}</span>
                 <span className="legend-card__count">
-                  {!shown ? 'hidden' : counts ? numberFormat.format(counts[key] ?? 0) : '…'}
+                  {!shown ? 'hidden' : counts ? formatNumber(counts[key] ?? 0) : '…'}
                 </span>
               </button>
             </li>
