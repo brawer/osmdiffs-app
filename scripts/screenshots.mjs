@@ -60,7 +60,20 @@ function findMessages(mark) {
     const bottom = Math.max(...rects.map((r) => r.bottom));
     return { left, top, right, bottom };
   };
-  const inView = (b) => b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight;
+  // Whether the text is fully on screen: inside the viewport, not clipped
+  // by a scrolling or clipping ancestor (such as the legend in a bottom
+  // sheet), and not covered by something else.
+  const inView = (node, b) => {
+    if (b.left < 0 || b.top < 0 || b.right > innerWidth || b.bottom > innerHeight) return false;
+    for (let e = node.parentElement; e && e !== document.documentElement; e = e.parentElement) {
+      const style = getComputedStyle(e);
+      if (style.overflowX === 'visible' && style.overflowY === 'visible') continue;
+      const clip = e.getBoundingClientRect();
+      if (b.left < clip.left || b.top < clip.top || b.right > clip.right || b.bottom > clip.bottom) return false;
+    }
+    const hit = document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2);
+    return hit !== null && (node.parentElement.contains(hit) || hit.contains(node.parentElement));
+  };
   const found = new Map();
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -78,8 +91,8 @@ function findMessages(mark) {
 
   const node = found.get(mark);
   if (!node) return false;
-  if (!inView(bounds(node))) node.parentElement.scrollIntoView({ block: 'center', inline: 'center' });
-  return inView(bounds(node));
+  if (!inView(node, bounds(node))) node.parentElement.scrollIntoView({ block: 'center', inline: 'center' });
+  return inView(node, bounds(node));
 }
 
 // In the page: puts a mask over everything but the message with id `id`,
