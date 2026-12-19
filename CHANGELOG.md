@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.19.0](https://github.com/brawer/osmdiffs-app/compare/v1.18.0...v1.19.0) (2026-12-19)
+
+
+### 🆕 Features
+
+* screenshots and explanations for translators on Weblate ([#143](https://github.com/brawer/osmdiffs-app/issues/143)) ([831a82d](https://github.com/brawer/osmdiffs-app/commit/831a82df6de6d3e1d68602269d576184f60bce2f))
+
+
+### 🐞 Fixes
+
+* **l10n:** highlight messages that a scrolled sheet clipped ([#146](https://github.com/brawer/osmdiffs-app/issues/146)) ([5fdc3ad](https://github.com/brawer/osmdiffs-app/commit/5fdc3ade85c0616bf19e405d8238c4f1a4d05173))
+
 ## [1.18.0](https://github.com/brawer/osmdiffs-app/compare/v1.17.0...v1.18.0) (2026-12-18)
 
 
