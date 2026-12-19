@@ -3,12 +3,15 @@
 #
 # Once a week, syncs the interface's messages with Hosted Weblate
 # (osmdiffs-app#124, docs/localization.md): uploads what changed in
-# src/locales/en.yaml, and proposes the translators' finished work as a
-# pull request that updates src/locales/<language>.json.
+# src/locales/en.yaml, sets each message's explanation to its note there,
+# proposes the translators' finished work as a pull request that updates
+# src/locales/<language>.json, and puts screenshots of the app next to the
+# messages they show.
 #
 # Little happens in a week without changes: scripts/sync-weblate.mjs
-# uploads only the files that en.yaml changed, and no pull request is
-# opened or updated unless a translation changed.
+# uploads only the files that en.yaml changed, no pull request is opened
+# or updated unless a translation changed, and the screenshots are taken
+# again only when the app's code or messages changed.
 #
 # The pull request comes from the brawer-release-bot GitHub App, like
 # release-please's (see RELEASING.md), not from the built-in GITHUB_TOKEN:
@@ -20,7 +23,7 @@
 #   component's URL on Weblate;
 # - secret WEBLATE_TOKEN: a Weblate API token that can upload to it;
 # - optional variable WEBLATE_URL, for a Weblate other than Hosted Weblate.
-# Until WEBLATE_COMPONENT is set, the job is skipped.
+# Until WEBLATE_COMPONENT is set, the jobs are skipped.
 
 name: weblate
 
@@ -30,7 +33,7 @@ on:
   workflow_dispatch:
     inputs:
       dry_run:
-        description: Upload nothing to Weblate and open no pull request
+        description: Change nothing on Weblate and open no pull request
         type: boolean
         default: false
 
@@ -126,3 +129,79 @@ jobs:
           else
             echo "Updated the open pull request from ${BRANCH}." >> "$GITHUB_STEP_SUMMARY"
           fi
+
+  # Screenshots for translators: Weblate shows them next to the messages
+  # they contain. Taking them means building the app and loading the map
+  # with this week's data, so the job skips that when nothing that the
+  # screens show has changed since screenshots were last uploaded: the
+  # cache key is a hash of the app's code and messages, and a cache entry
+  # with that key exists only once they were uploaded. (GitHub drops cache
+  # entries unused for 7 days, so now and then the job takes the same
+  # screenshots again; that does no harm.)
+  screenshots:
+    needs: sync
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # What the English screens are made of; translations don't count.
+      - name: Hash what the screenshots show
+        id: hash
+        run: echo "key=screenshots-${HASH}" >> "$GITHUB_OUTPUT"
+        env:
+          HASH: ${{ hashFiles('src/**', '!src/locales/*.json', 'public/**', 'index.html', 'vite.config.ts', 'package-lock.json', 'scripts/screenshots.mjs', 'scripts/build-*.mjs') }}
+
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: done
+        with:
+          path: screenshots/screenshots.json
+          key: ${{ steps.hash.outputs.key }}
+          lookup-only: true
+
+      - name: Skip unchanged screenshots
+        if: steps.done.outputs.cache-hit == 'true'
+        run: echo "Screenshots are up to date on Weblate." >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: steps.done.outputs.cache-hit != 'true'
+        with:
+          node-version-file: .node-version
+          cache: npm
+
+      - if: steps.done.outputs.cache-hit != 'true'
+        run: npm ci && npx playwright install --with-deps chromium
+
+      - name: Take screenshots
+        if: steps.done.outputs.cache-hit != 'true'
+        env:
+          OSMDIFFS_DATA_ORIGIN: https://osmdiffs.brawer.ch
+        run: |
+          npm run build
+          npx vite preview --port 4173 --strictPort &
+          for i in $(seq 30); do curl -sf http://localhost:4173/ > /dev/null && break; sleep 1; done
+          node scripts/screenshots.mjs screenshots
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.done.outputs.cache-hit != 'true'
+        with:
+          name: screenshots
+          path: screenshots/
+          retention-days: 14
+
+      - name: Upload to Weblate
+        if: steps.done.outputs.cache-hit != 'true' && !inputs.dry_run
+        run: node scripts/upload-screenshots.mjs screenshots
+        env:
+          WEBLATE_TOKEN: ${{ secrets.WEBLATE_TOKEN }}
+          WEBLATE_COMPONENT: ${{ vars.WEBLATE_COMPONENT }}
+          WEBLATE_URL: ${{ vars.WEBLATE_URL }}
+
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.done.outputs.cache-hit != 'true' && !inputs.dry_run
+        with:
+          path: screenshots/screenshots.json
+          key: ${{ steps.hash.outputs.key }}

@@ -51,8 +51,38 @@ export function formatMessage(
   return id;
 }
 
+// Whether messages carry their ids, for screenshots (see tagMessage()).
+const tagging = globalThis.location !== undefined && new URLSearchParams(globalThis.location.search).get('l10n') === 'ids';
+
 // A message in the interface language, with the values for its variables,
 // such as t('edits.count', { count: 3 }).
 export function t(id: MessageId, values?: Record<string, unknown>): string {
-  return formatMessage(catalogs, appLanguage(), id, values);
+  const text = formatMessage(catalogs, appLanguage(), id, values);
+  return tagging ? tagMessage(id, text) : text;
 }
+
+// For the screenshots that translators see on Weblate, the page can be
+// opened with ?l10n=ids, and then every message carries its id in
+// invisible characters, so that scripts/screenshots.mjs can tell which
+// messages a screenshot shows. The id is spelled in Unicode's tag
+// characters (U+E0020 to U+E007E, one for each ASCII character), between
+// U+E0001 LANGUAGE TAG and U+E007F CANCEL TAG; browsers draw none of
+// them.
+const TAG_START = '\u{E0001}';
+const TAG_END = '\u{E007F}';
+
+export function tagMessage(id: string, text: string): string {
+  let tag = TAG_START;
+  for (const c of id) tag += String.fromCodePoint(0xe0000 + c.charCodeAt(0));
+  return text + tag + TAG_END;
+}
+
+// The ids that tagMessage() put into `text`, in order.
+export function taggedIds(text: string): string[] {
+  const ids: string[] = [];
+  for (const match of text.matchAll(/\u{E0001}([\u{E0020}-\u{E007E}]+)\u{E007F}/gu)) {
+    ids.push([...match[1]!].map((c) => String.fromCharCode(c.codePointAt(0)! - 0xe0000)).join(''));
+  }
+  return ids;
+}
+

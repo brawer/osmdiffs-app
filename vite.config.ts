@@ -126,12 +126,21 @@ for (const name of CREDITED) {
   if (version) versions[name] = version;
 }
 
+// With OSMDIFFS_DATA_ORIGIN set, such as to https://osmdiffs.brawer.ch,
+// the dev and preview servers fetch /data/* from there instead of the
+// local data/ folder, Range requests and all. The screenshots for
+// translators (scripts/screenshots.mjs) use this in CI, where there is no
+// local copy of the data.
+const dataOrigin = process.env.OSMDIFFS_DATA_ORIGIN;
+const dataProxy = dataOrigin ? { '/data': { target: dataOrigin, changeOrigin: true } } : undefined;
+
 export default defineConfig({
   base: '/',
   define: {
     __VERSIONS__: JSON.stringify(versions),
   },
-  plugins: [react(), serveLocalData(), fixMaplibreWorkerMjsExtensions()],
+  plugins: [react(), ...(dataProxy ? [] : [serveLocalData()]), fixMaplibreWorkerMjsExtensions()],
+  ...(dataProxy && { server: { proxy: dataProxy }, preview: { proxy: dataProxy } }),
   build: {
     outDir: 'dist',
     // The main bundle is mostly MapLibre's main module and React, which

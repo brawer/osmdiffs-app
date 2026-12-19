@@ -44,15 +44,16 @@ export class Weblate {
     this.sleep = sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
   }
 
-  async request(pathOrUrl, { method = 'GET', body, ok = [200] } = {}) {
+  async request(pathOrUrl, { method = 'GET', body, json, ok = [200] } = {}) {
     const url = pathOrUrl.startsWith('http') ? pathOrUrl : this.api + pathOrUrl;
     // Only ever send the token to Weblate itself, whatever URL it hands back.
     if (!url.startsWith(this.api)) throw new Error(`refusing to send the Weblate token to ${url}`);
-    const response = await this.fetch(url, {
-      method,
-      body,
-      headers: { Authorization: `Token ${this.token}`, Accept: 'application/json' },
-    });
+    const headers = { Authorization: `Token ${this.token}`, Accept: 'application/json' };
+    if (json !== undefined) {
+      headers['Content-Type'] = 'application/json';
+      body = JSON.stringify(json);
+    }
+    const response = await this.fetch(url, { method, body, headers });
     if (!ok.includes(response.status)) {
       const text = await response.text().catch(() => '');
       throw new Error(`${method} ${url}: HTTP ${response.status} ${text.slice(0, 500)}`);
@@ -66,13 +67,7 @@ export class Weblate {
 
   // The component's translations, the source language's included.
   async translations() {
-    const all = [];
-    for (let next = `components/${this.component}/translations/`; next; ) {
-      const page = await this.json(next);
-      all.push(...page.results);
-      next = page.next;
-    }
-    return all;
+    return this.list(`components/${this.component}/translations/`);
   }
 
   async download(translation) {
@@ -104,6 +99,65 @@ export class Weblate {
       if (Date.now() > deadline) throw new Error(`Weblate task ${taskUrl} didn't finish in time`);
       await this.sleep(delay);
     }
+  }
+
+  // Every page of a list, from its first URL.
+  async list(first) {
+    const all = [];
+    for (let next = first; next; ) {
+      const page = await this.json(next);
+      all.push(...page.results);
+      next = page.next;
+    }
+    return all;
+  }
+
+  async screenshots() {
+    return this.list(`components/${this.component}/screenshots/`);
+  }
+
+  // Adds a screenshot of `png` (bytes) by `name`, for the source language
+  // `language` (Weblate's code for it).
+  async addScreenshot(name, language, png) {
+    const [project, component] = this.component.split('/');
+    const form = new FormData();
+    form.set('name', name);
+    form.set('project_slug', project);
+    form.set('component_slug', component);
+    form.set('language_code', language);
+    form.set('image', new Blob([png], { type: 'image/png' }), 'screenshot.png');
+    return this.json('screenshots/', { method: 'POST', body: form, ok: [200, 201] });
+  }
+
+  async replaceScreenshot(screenshot, png) {
+    const form = new FormData();
+    form.set('image', new Blob([png], { type: 'image/png' }), 'screenshot.png');
+    await this.request(screenshot.file_url, { method: 'POST', body: form, ok: [200, 201] });
+  }
+
+  async linkScreenshot(screenshot, unitId) {
+    const form = new FormData();
+    form.set('unit_id', String(unitId));
+    await this.request(`${screenshot.url}units/`, { method: 'POST', body: form, ok: [200, 201] });
+  }
+
+  async deleteScreenshot(screenshot) {
+    await this.request(screenshot.url, { method: 'DELETE', ok: [200, 204] });
+  }
+
+  async unlinkScreenshot(screenshot, unitId) {
+    await this.request(`${screenshot.url}units/${unitId}/`, { method: 'DELETE', ok: [200, 204] });
+  }
+
+  // The source language's translation.
+  async source() {
+    const source = (await this.translations()).find((t) => t.is_source);
+    if (!source) throw new Error('Weblate component has no source language');
+    return source;
+  }
+
+  async setExplanation(unit, explanation) {
+    await this.request(unit.url, { method: 'PATCH', json: { explanation } });
   }
 
   async addLanguage(language) {
@@ -155,4 +209,80 @@ export async function sync(weblate, source, translations, { dryRun = false, log 
     out[p.language] = translationJson(source, checked.messages);
   }
   return { uploaded: dryRun ? [] : changed.map((p) => p.language), translations: out, warnings };
+}
+
+// The id at the end of a Weblate API URL, such as 42 in .../units/42/.
+function idOf(url) {
+  return Number(url.match(/(\d+)\/?$/)?.[1]);
+}
+
+/**
+ * Puts screenshots on Weblate, each with the messages it shows. `shots` is
+ * a list of { name, png, ids }, where png is the image's bytes and ids are
+ * message ids. A screenshot that Weblate has by that name gets the new
+ * image; one that it doesn't have is added. Each screenshot is then linked
+ * to exactly the messages in its ids. A shot may name its `screen`: then
+ * the screenshots on Weblate that are named after that screen, either
+ * just "<screen>" or "<screen>: <anything>", and that aren't in `shots`
+ * any more are deleted, since that screen no longer shows their message.
+ * Screenshots by other names are left alone. Returns warnings, such as
+ * for an id that Weblate doesn't know.
+ */
+export async function uploadScreenshots(weblate, shots, { log = () => {} } = {}) {
+  const warnings = [];
+  const source = await weblate.source();
+  const units = new Map();
+  for (const unit of await weblate.list(source.units_list_url)) units.set(unit.context, unit.id);
+  const existing = new Map();
+  for (const screenshot of await weblate.screenshots()) {
+    if (!existing.has(screenshot.name)) existing.set(screenshot.name, screenshot);
+  }
+  for (const { name, png, ids } of shots) {
+    let screenshot = existing.get(name);
+    if (screenshot) {
+      log(`replacing ${name}`);
+      await weblate.replaceScreenshot(screenshot, png);
+    } else {
+      log(`adding ${name}`);
+      screenshot = await weblate.addScreenshot(name, source.language.code, png);
+    }
+    const linked = new Set((screenshot.units ?? []).map(idOf));
+    const wanted = new Set();
+    for (const id of ids) {
+      const unit = units.get(id);
+      if (unit === undefined) warnings.push(`${name}: Weblate has no message ${id} yet`);
+      else wanted.add(unit);
+    }
+    for (const unit of wanted) if (!linked.has(unit)) await weblate.linkScreenshot(screenshot, unit);
+    for (const unit of linked) if (!wanted.has(unit)) await weblate.unlinkScreenshot(screenshot, unit);
+  }
+  const screens = new Set(shots.map((s) => s.screen).filter(Boolean));
+  const names = new Set(shots.map((s) => s.name));
+  const ours = (name) => screens.has(name) || [...screens].some((screen) => name.startsWith(`${screen}: `));
+  for (const screenshot of await weblate.screenshots()) {
+    if (names.has(screenshot.name) || !ours(screenshot.name)) continue;
+    log(`deleting ${screenshot.name}`);
+    await weblate.deleteScreenshot(screenshot);
+  }
+  return warnings;
+}
+
+/**
+ * Sets each message's explanation on Weblate to its note in en.yaml, as
+ * compiled by compileSource(), or clears it if it has none. Weblate can't
+ * read the notes from XLIFF 2.0 yet
+ * (https://github.com/translate/translate/issues/6856), and shows a
+ * message's explanation next to it instead. Returns the ids of the
+ * messages whose explanation changed; with `dryRun`, changes nothing.
+ */
+export async function syncExplanations(weblate, source, { dryRun = false } = {}) {
+  const changed = [];
+  for (const unit of await weblate.list((await weblate.source()).units_list_url)) {
+    if (!Object.hasOwn(source.messages, unit.context)) continue;
+    const note = source.notes[unit.context] ?? '';
+    if ((unit.explanation ?? '') === note) continue;
+    if (!dryRun) await weblate.setExplanation(unit, note);
+    changed.push(unit.context);
+  }
+  return changed;
 }

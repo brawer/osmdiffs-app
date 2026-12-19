@@ -3,8 +3,9 @@
 // SPDX-License-Identifier: MIT
 
 // Syncs the interface's messages with Hosted Weblate (see weblate.mjs and
-// docs/localization.md): uploads what changed in en.yaml, and writes the
-// finished translations to src/locales/<language>.json.
+// docs/localization.md): uploads what changed in en.yaml, sets each
+// message's explanation to its note there, and writes the finished
+// translations to src/locales/<language>.json.
 //
 //   WEBLATE_TOKEN=... WEBLATE_COMPONENT=project/component \
 //     node scripts/sync-weblate.mjs [--dry-run]
@@ -15,7 +16,7 @@
 import { appendFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { compileSource, DIR as LOCALES, readSources, SOURCE_LANGUAGE } from './messages.mjs';
-import { sync, Weblate } from './weblate.mjs';
+import { sync, syncExplanations, Weblate } from './weblate.mjs';
 
 const dryRun = process.argv.includes('--dry-run');
 
@@ -39,8 +40,10 @@ try {
 }
 
 let result;
+let explained;
 try {
   result = await sync(weblate, source, sources.translations, { dryRun, log: (line) => console.log(line) });
+  explained = await syncExplanations(weblate, source, { dryRun });
 } catch (e) {
   console.error(e.message);
   process.exit(1);
@@ -56,6 +59,7 @@ const summary = [
   `Weblate sync${dryRun ? ' (dry run)' : ''}: ${Object.keys(source.messages).length} messages.`,
   uploaded.length ? `Uploaded: ${uploaded.join(', ')}.` : 'Uploaded nothing; Weblate already had every message.',
   languages.length ? `Downloaded: ${languages.join(', ')}.` : 'No translations on Weblate yet.',
+  explained.length ? `${dryRun ? 'Explanations to set' : 'Explanations set'} from en.yaml's notes: ${explained.join(', ')}.` : 'Every explanation already matched its note in en.yaml.',
   ...warnings.map((w) => `Warning: ${w}`),
 ];
 console.log(summary.join('\n'));
