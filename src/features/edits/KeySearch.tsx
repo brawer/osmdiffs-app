@@ -23,8 +23,7 @@ import { searchKeys, type ExtraKeys, type KeyHit, type KeyKind } from '../../lib
 import { useFlash } from '../../lib/press.ts';
 import { getRoute, navigate } from '../../lib/useRoute.ts';
 import type { KeyIndexState } from './useEditsByKey.ts';
-
-const numberFormat = new Intl.NumberFormat();
+import { formatNumber } from '../../lib/language.ts';
 
 const GROUPS: { kind: KeyKind; title: string }[] = [
   { kind: 'wikidata', title: 'Brands, operators and networks' },
@@ -47,7 +46,7 @@ function optionLabel(hit: KeyHit): string {
   const edits =
     hit.edits === 0
       ? 'no suggested edits this week'
-      : `${numberFormat.format(hit.edits)} suggested ${hit.edits === 1 ? 'edit' : 'edits'}`;
+      : `${formatNumber(hit.edits)} suggested ${hit.edits === 1 ? 'edit' : 'edits'}`;
   return `${hit.label}${id}, ${edits}`;
 }
 
@@ -219,7 +218,7 @@ export default function KeySearch({ index, onWanted, filter, extra }: KeySearchP
                       {kind === 'wikidata' && hit.label !== hit.key && (
                         <span className="key-search__id">{hit.key}</span>
                       )}
-                      <span className="key-search__count">{none ? 'no edits' : numberFormat.format(hit.edits)}</span>
+                      <span className="key-search__count">{none ? 'no edits' : formatNumber(hit.edits)}</span>
                     </div>
                   );
                 })}

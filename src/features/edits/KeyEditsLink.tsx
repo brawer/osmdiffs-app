@@ -13,8 +13,7 @@ import type { ReactNode } from 'react';
 import Link from '../../components/Link.tsx';
 import { toKeyEdits } from '../../components/linkTo.ts';
 import type { KeyIndex, KeyKind } from '../../lib/data/editsByKey.ts';
-
-const numberFormat = new Intl.NumberFormat();
+import { formatNumber } from '../../lib/language.ts';
 
 interface KeyEditsLinkProps {
   kind: KeyKind;
@@ -36,9 +35,9 @@ export default function KeyEditsLink({ kind, keyId, index, className, children, 
     if (short) return null;
     return <p className={`${className ?? ''} key-edits--none`.trim()}>No suggested edits this week.</p>;
   }
-  const count = numberFormat.format(n);
+  const count = formatNumber(n);
   if (n === 0) {
-    const where = `${numberFormat.format(places)} ${places === 1 ? 'place' : 'places'}`;
+    const where = `${formatNumber(places)} ${places === 1 ? 'place' : 'places'}`;
     const link = (
       <Link to={toKeyEdits(kind, keyId)} className={short ? className : undefined}>
         {short ? `its ${where}` : `See its ${where} on the map →`}
