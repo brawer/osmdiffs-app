@@ -49,7 +49,7 @@ try {
 for (const w of warnings) console.warn(`warning: ${w}`);
 
 const summary = [
-  `Screenshots on Weblate: ${shots.map((s) => `${s.name} (${s.ids.length} messages)`).join(', ')}.`,
+  `Screenshots on Weblate: ${shots.length}, one for each message on each screen.`,
   ...warnings.map((w) => `Warning: ${w}`),
 ];
 console.log(summary.join('\n'));

@@ -65,12 +65,17 @@ node scripts/l10n.mjs import DIR   # DIR/*.xliff → src/locales/*.json
 ### Screenshots
 
 `scripts/screenshots.mjs` opens the screens that its `SCREENS` list names,
-in a production build of the app with this week's data, and takes a picture
-of each. It opens them with `?l10n=ids`, which makes `t()` append each
-message's id in invisible characters, so that the script can tell which
-messages are visible on each screen. `scripts/upload-screenshots.mjs` then
-puts the pictures on Weblate, linked to those messages, replacing the ones
-of the same name. To take them locally:
+in a production build of the app with this week's data. It opens them with
+`?l10n=ids`, which makes `t()` append each message's id in invisible
+characters, so that the script can find each message on the page. For each
+message that a screen shows, it scrolls the message into view if it is
+below the fold, puts a dark mask over everything else (an overlay with a
+hole of half an em around the text, which doesn't change the layout), and
+takes a picture, named `<screen>: <message id>`. It then lists the messages
+of `en.yaml` that no screen shows, in the log and the run's summary.
+`scripts/upload-screenshots.mjs` puts the pictures on Weblate, each linked
+to its message, replacing the ones of the same name and deleting the ones
+of a screen that no longer shows their message. To take them locally:
 
 ```sh
 npm run build
@@ -84,8 +89,9 @@ screenshots again only when the app's code or English messages changed, so
 a new week's data alone doesn't change them. Each run keeps them as an
 artifact for two weeks, to look at.
 
-To show translators another screen, add it to `SCREENS`. Keep the names of
-the existing ones, since Weblate keeps a screenshot by its name.
+When a message is on no screenshot, because it only shows after a click or
+on another page, add a screen to `SCREENS` that shows it. Keep the names of
+the existing screens, since Weblate keeps a screenshot by its name.
 
 ### Quirks
 

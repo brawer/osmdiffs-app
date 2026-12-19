@@ -139,6 +139,10 @@ function fakeSourceWeblate() {
     }
     if (method === 'POST' && /^screenshots\/\d+\/(file|units)\/$/.test(path)) return json(200, {});
     if (method === 'DELETE' && /^screenshots\/\d+\/units\/\d+\/$/.test(path)) return new Response(null, { status: 204 });
+    if (method === 'DELETE' && /^screenshots\/\d+\/$/.test(path)) {
+      state.screenshots = state.screenshots.filter((s) => s.url !== url);
+      return new Response(null, { status: 204 });
+    }
     return json(404, {});
   };
   const weblate = new Weblate({ url: 'https://weblate.example', token: 'secret', component: 'proj/comp', fetch });
@@ -178,5 +182,15 @@ describe('uploadScreenshots', () => {
       'POST screenshots/',
       'POST screenshots/8/units/',
     ]);
+  });
+
+  it("deletes its screens' screenshots that no message needs any more, and leaves others alone", async () => {
+    const { weblate, calls, state } = fakeSourceWeblate();
+    const shot = (id, name, extra = {}) => ({ id, name, url: `${API}screenshots/${id}/`, file_url: `${API}screenshots/${id}/file/`, units: [], ...extra });
+    state.screenshots = [shot(7, 'Map'), shot(9, 'Map: class.gone'), shot(10, 'Map: class.food', { units: [`${API}units/1/`] }), shot(11, 'Hand-made')];
+    const png = new Uint8Array([137, 80, 78, 71]);
+    await uploadScreenshots(weblate, [{ name: 'Map: class.food', screen: 'Map', png, ids: ['class.food'] }]);
+    expect(calls.filter((c) => !c.startsWith('GET'))).toEqual(['POST screenshots/10/file/', 'DELETE screenshots/7/', 'DELETE screenshots/9/']);
+    expect(state.screenshots.map((s) => s.name)).toEqual(['Map: class.food', 'Hand-made']);
   });
 });

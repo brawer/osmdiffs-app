@@ -141,6 +141,10 @@ export class Weblate {
     await this.request(`${screenshot.url}units/`, { method: 'POST', body: form, ok: [200, 201] });
   }
 
+  async deleteScreenshot(screenshot) {
+    await this.request(screenshot.url, { method: 'DELETE', ok: [200, 204] });
+  }
+
   async unlinkScreenshot(screenshot, unitId) {
     await this.request(`${screenshot.url}units/${unitId}/`, { method: 'DELETE', ok: [200, 204] });
   }
@@ -217,9 +221,12 @@ function idOf(url) {
  * a list of { name, png, ids }, where png is the image's bytes and ids are
  * message ids. A screenshot that Weblate has by that name gets the new
  * image; one that it doesn't have is added. Each screenshot is then linked
- * to exactly the messages in its ids. Screenshots that Weblate has by
- * other names are left alone. Returns warnings, such as for an id that
- * Weblate doesn't know.
+ * to exactly the messages in its ids. A shot may name its `screen`: then
+ * the screenshots on Weblate that are named after that screen, either
+ * just "<screen>" or "<screen>: <anything>", and that aren't in `shots`
+ * any more are deleted, since that screen no longer shows their message.
+ * Screenshots by other names are left alone. Returns warnings, such as
+ * for an id that Weblate doesn't know.
  */
 export async function uploadScreenshots(weblate, shots, { log = () => {} } = {}) {
   const warnings = [];
@@ -248,6 +255,14 @@ export async function uploadScreenshots(weblate, shots, { log = () => {} } = {})
     }
     for (const unit of wanted) if (!linked.has(unit)) await weblate.linkScreenshot(screenshot, unit);
     for (const unit of linked) if (!wanted.has(unit)) await weblate.unlinkScreenshot(screenshot, unit);
+  }
+  const screens = new Set(shots.map((s) => s.screen).filter(Boolean));
+  const names = new Set(shots.map((s) => s.name));
+  const ours = (name) => screens.has(name) || [...screens].some((screen) => name.startsWith(`${screen}: `));
+  for (const screenshot of await weblate.screenshots()) {
+    if (names.has(screenshot.name) || !ours(screenshot.name)) continue;
+    log(`deleting ${screenshot.name}`);
+    await weblate.deleteScreenshot(screenshot);
   }
   return warnings;
 }
