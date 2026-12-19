@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.19.1](https://github.com/brawer/osmdiffs-app/compare/v1.19.0...v1.19.1) (2026-12-19)
+
+
+### 🐞 Fixes
+
+* **l10n:** write numbers in the interface language, not the browser's ([#148](https://github.com/brawer/osmdiffs-app/issues/148)) ([d77055e](https://github.com/brawer/osmdiffs-app/commit/d77055e46bacbd062f4616cbf3beb2c3ae8a31d1))
+
 ## [1.19.0](https://github.com/brawer/osmdiffs-app/compare/v1.18.0...v1.19.0) (2026-12-19)
 
 
