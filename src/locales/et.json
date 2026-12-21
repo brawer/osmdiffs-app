@@ -1,0 +1,11 @@
+{
+  "class.shopping": "Ostlemine",
+  "class.services": "Teenused",
+  "class.food": "Toit ja jook",
+  "class.infrastructure": "Taristu",
+  "class.health": "Tervis",
+  "class.leisure": "Vaba aeg",
+  "class.lodging": "Majutus",
+  "class.tree": "Puud",
+  "class.other": "Muud"
+}
