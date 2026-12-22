@@ -30,6 +30,7 @@ import DataAge from './features/sources/DataAge.tsx';
 import SourcesPage from './features/sources/SourcesPage.tsx';
 import { useBom } from './features/sources/useBom.ts';
 import SpiderViews from './features/spiders/SpiderViews.tsx';
+import { useCameraStats } from './features/spiders/useCameraStats.ts';
 import { useSpiderStats } from './features/spiders/useSpiderStats.ts';
 import { ConflatedTiles } from './lib/data/conflatedTiles.ts';
 import { bboxBounds, type Bbox } from './lib/data/bbox.ts';
@@ -359,20 +360,26 @@ export default function App() {
   const [selLng, selLat] = selection && selection.kind !== 'osm' ? [selection.lng, selection.lat] : [];
 
   const view = route.view;
-  // For the spider pages; for a place missing from OpenStreetMap, which
-  // may be of a spider whose positions look copied from Google Maps; and
-  // for the search field, which finds spiders and brands without edits in
-  // it (osmdiffs-app#67).
+  // For the spider pages, and for the search field, which finds spiders
+  // and brands without edits in it (osmdiffs-app#67).
+  const wantsStats =
+    (view.kind !== 'map' && view.kind !== 'sources' && view.kind !== 'about') ||
+    (searchUsed && keyIndex.status !== 'idle' && keyIndex.status !== 'loading');
   const stats = useSpiderStats(
     datapackage,
-    (view.kind !== 'map' && view.kind !== 'sources' && view.kind !== 'about') ||
-      contextRow?.relation === 'missing_in_osm' ||
-      (searchUsed && keyIndex.status !== 'idle' && keyIndex.status !== 'loading'),
+    wantsStats,
     view.kind === 'spiders' || view.kind === 'spider',
   );
   const statsFile = stats.status === 'ready' ? stats.file : undefined;
   const selStats = contextRecord?.spider ? statsFile?.spiders.find((s) => s.spider === contextRecord.spider) : undefined;
-  const correction = cameraCorrection(contextRow, selStats);
+  // A place missing from OpenStreetMap may be of a spider whose positions
+  // look copied from Google Maps. Without the whole file at hand, only
+  // that spider's counts are read.
+  const cameraStats = useCameraStats(
+    datapackage,
+    contextRow?.relation === 'missing_in_osm' && !wantsStats && !statsFile ? contextRecord?.spider : undefined,
+  );
+  const correction = cameraCorrection(contextRow, selStats ?? cameraStats);
   // Where an unmatched place likely is, drawn when it is selected.
   const [likelyLng, likelyLat] = correction?.kind === 'guessed' ? correction.corrected : [];
   const searchExtra = useMemo(() => (statsFile ? keysFromStats(statsFile) : undefined), [statsFile]);

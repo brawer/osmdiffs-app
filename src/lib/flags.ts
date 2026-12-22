@@ -18,7 +18,7 @@ import {
   matchRateDropped,
   type Previous,
 } from './changes.ts';
-import type { BrandCount, Creates, SpiderStats, ValueCount } from './data/spiderStats.ts';
+import type { BrandCount, CameraStats, Creates, SpiderStats, ValueCount } from './data/spiderStats.ts';
 
 export type LikelyCause = 'spider' | 'matcher' | 'source' | 'license';
 
@@ -133,7 +133,7 @@ export interface CameraCounts {
   control: number;
 }
 
-export function cameraCounts(s: SpiderStats): CameraCounts | null {
+export function cameraCounts(s: CameraStats): CameraCounts | null {
   if (s.googleCameraCoordsHits === null) return null;
   return {
     exact: s.exactCoordsHits ?? 0,
@@ -142,7 +142,7 @@ export function cameraCounts(s: SpiderStats): CameraCounts | null {
   };
 }
 
-export function hasGoogleCameraCoords(s: SpiderStats): boolean {
+export function hasGoogleCameraCoords(s: CameraStats): boolean {
   const c = cameraCounts(s);
   return c !== null && c.hits >= 8 && c.hits >= 4 * (c.control + 1) && 10 * c.hits >= c.hits + c.exact;
 }

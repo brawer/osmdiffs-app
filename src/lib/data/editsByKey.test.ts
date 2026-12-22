@@ -7,6 +7,7 @@ import { zxyToTileId } from 'pmtiles';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BrandCount, SpiderStatsFile } from './spiderStats.ts';
 import {
+  FIRST_RANGE_BYTES,
   collectionBbox,
   countBy,
   fold,
@@ -225,6 +226,9 @@ describe('readIndex', () => {
     const { fetchFn, calls } = server(buildZip(keys, { a: migros, b: fiji }, { padding: 300 * 1024 }));
     const index = await readIndex('x.zip', fetchFn);
     expect(calls).toHaveLength(2);
+    // It starts where the first one ended.
+    expect(calls[0]).toBe(`bytes=0-${FIRST_RANGE_BYTES - 1}`);
+    expect(calls[1]).toMatch(new RegExp(`^bytes=${FIRST_RANGE_BYTES}-`));
     expect(index.spider.migros_ch?.edits).toBe(3);
   });
 

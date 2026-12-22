@@ -10,7 +10,7 @@
 
 import type { Position } from 'geojson';
 import type { ConflatedRecord } from '../../lib/data/conflatedTiles.ts';
-import type { SpiderStats } from '../../lib/data/spiderStats.ts';
+import type { CameraStats } from '../../lib/data/spiderStats.ts';
 import { hasGoogleCameraCoords } from '../../lib/flags.ts';
 
 export interface CameraCorrection {
@@ -31,7 +31,7 @@ export interface CameraCorrection {
 // a guess for an unmatched place needs it.
 export function cameraCorrection(
   record: ConflatedRecord | undefined,
-  stats: SpiderStats | undefined,
+  stats: CameraStats | undefined,
 ): CameraCorrection | undefined {
   const at = record?.atpPosition;
   if (!record || !at) return undefined;
