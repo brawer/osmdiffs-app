@@ -12,7 +12,7 @@
 
 import { decompress as zstd } from 'fzstd';
 import type { Bbox } from './bbox.ts';
-import { asyncBufferFromUrl, parquetMetadataAsync, parquetReadObjects, type FileMetaData } from 'hyparquet';
+import { asyncBufferFromUrl, parquetMetadataAsync, parquetReadObjects, type AsyncBuffer, type FileMetaData } from 'hyparquet';
 
 export interface RuleCount {
   rule: string;
@@ -189,6 +189,12 @@ export interface PreviousRef {
   // The date in its name, as 2026-11-09, or null if it has none.
   date: string | null;
 }
+
+// What tells whether a spider's positions look copied from Google Maps.
+export type CameraStats = Pick<
+  SpiderStats,
+  'exactCoordsHits' | 'googleCameraCoordsHits' | 'googleCameraCoordsControl' | 'googleCameraCoordsOffsetDeg'
+>;
 
 export interface SpiderStatsFile {
   spiders: SpiderStats[];
@@ -417,6 +423,40 @@ export async function readSpiderStats(file: ArrayBuffer | Awaited<ReturnType<typ
     hasCreates: hasColumn(metadata, 'creates'),
   };
   return result;
+}
+
+// The columns that say whether a spider's positions look copied from
+// Google Maps, and how far off they are.
+const CAMERA_COLUMNS = [
+  'spider',
+  'exact_coords_hits',
+  'google_camera_coords_hits',
+  'google_camera_coords_control',
+  'google_camera_coords_offset_deg',
+];
+
+// Enough for the footer of the 2026-12-09 planet (22 KB); a longer one
+// takes a second request.
+const FOOTER_BYTES = 32 * 1024;
+
+// One spider's camera counts, reading only their columns, about 5% of the
+// file. Undefined if the file doesn't have the spider.
+export async function readCameraStats(file: AsyncBuffer, spider: string): Promise<CameraStats | undefined> {
+  const metadata = await parquetMetadataAsync(file, { initialFetchSize: FOOTER_BYTES });
+  const raw = await parquetReadObjects({
+    file,
+    metadata,
+    // Older files may lack some; toSpiderStats makes them null.
+    columns: CAMERA_COLUMNS.filter((name) => hasColumn(metadata, name)),
+    filter: { spider: { $eq: spider } },
+    compressors: COMPRESSORS,
+  });
+  return raw[0] && toSpiderStats(raw[0]);
+}
+
+export async function fetchCameraStats(url: string, spider: string, byteLength?: number): Promise<CameraStats | undefined> {
+  const file = await asyncBufferFromUrl(byteLength === undefined ? { url } : { url, byteLength });
+  return readCameraStats(file, spider);
 }
 
 export async function fetchSpiderStats(url: string): Promise<SpiderStatsFile> {

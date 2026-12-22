@@ -160,8 +160,16 @@ export async function readIndex(url: string, fetchFn: Fetch = fetch): Promise<Ke
   if (head.length < 30 || u32(head, 0) !== 0x04034b50) throw new Error(`${url}: not a ZIP file`);
   const length = u32(head, 18);
   const start = 30 + u16(head, 26) + u16(head, 28);
-  const data =
-    start + length <= head.length ? head.subarray(start, start + length) : await range(url, start, length, fetchFn);
+  const end = start + length;
+  let data = head.subarray(start, end);
+  if (end > head.length) {
+    // Only what the first request didn't get.
+    const rest = await range(url, head.length, end - head.length, fetchFn);
+    const whole = new Uint8Array(length);
+    whole.set(data);
+    whole.set(rest, data.length);
+    data = whole;
+  }
   return parseIndex(JSON.parse(await inflate(data)));
 }
 
