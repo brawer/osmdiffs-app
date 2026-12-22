@@ -10,6 +10,7 @@ import { distanceMeters, type ContextRecord, type EditRecord } from '../../lib/d
 import type { CameraCorrection } from '../conflation/cameraCorrection.ts';
 import type { OsmElementState } from '../conflation/useOsmElement.ts';
 import { formatMeters } from './format.ts';
+import { osmUrl } from './sourceLinks.ts';
 import { streetLevelPages } from './verify.ts';
 import { noEditReason, warningText } from './words.ts';
 
@@ -51,10 +52,11 @@ export function editStatus(record: EditRecord, osm: OsmElementState): StatusLine
       });
     }
   }
-  for (const code of record.warnings) {
-    const w = warningText(code, record.host?.name);
+  for (const warning of record.warnings) {
+    const w = warningText(warning, record.host?.name);
     const line: StatusLine = { level: 'warning', text: w.text };
     if (w.lead) line.title = w.lead;
+    if (w.elements) line.links = w.elements.map((e) => ({ href: osmUrl(e), label: `${e.type}/${e.id}` }));
     lines.push(line);
   }
   return lines;

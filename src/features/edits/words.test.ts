@@ -17,14 +17,37 @@ describe('words', () => {
   });
 
   it('words warnings, with the tag they concern', () => {
-    expect(warningText('sources_disagree:email', undefined)).toEqual({
+    expect(warningText({ code: 'sources_disagree', params: ['email'] }, undefined)).toEqual({
       text: 'Sources gave different email values, so email isn’t changed. Check the store page.',
       key: 'email',
     });
-    expect(warningText('hours_outside_host', 'Sihlcity').text).toContain('when Sihlcity is closed');
-    expect(warningText('needs_street_level_verification', undefined).key).toBeUndefined();
-    expect(warningText('needs_street_level_verification', undefined).text).toContain('street-level photos');
-    expect(warningText('odd_thing', undefined).text).toBe('Odd thing.');
+    expect(warningText({ code: 'hours_outside_host', params: [] }, 'Sihlcity').text).toContain('when Sihlcity is closed');
+    expect(warningText({ code: 'needs_street_level_verification', params: [] }, undefined).key).toBeUndefined();
+    expect(warningText({ code: 'needs_street_level_verification', params: [] }, undefined).text).toContain('street-level photos');
+    expect(warningText({ code: 'odd_thing', params: [] }, undefined).text).toBe('Odd thing.');
+  });
+
+  it('quotes a phone number that isn’t valid', () => {
+    expect(warningText({ code: 'invalid_phone', params: ['phone', '0800 FLOWERS'] }, undefined)).toEqual({
+      text: 'The store’s phone number, “0800 FLOWERS”, isn’t valid, so we don’t suggest it.',
+      key: 'phone',
+    });
+    expect(warningText({ code: 'phone_without_country', params: ['fax', '030 4508 1234', 'DE'] }, undefined)).toEqual({
+      text: 'The store’s fax number, “030 4508 1234”, lacks its country code, so we don’t suggest it. It would be valid in DE.',
+      key: 'fax',
+    });
+  });
+
+  it('puts warnings about the side of town on the street', () => {
+    const conflict = warningText({ code: 'side_conflict', params: ['SE'] }, undefined);
+    expect(conflict.key).toBe('addr:street');
+    expect(conflict.text).toContain('address says SE,');
+    expect(warningText({ code: 'direction_differs', params: ['N'] }, undefined).text).toContain('address says N,');
+    expect(warningText({ code: 'direction_differs', params: [] }, undefined).text).toContain('gives none');
+    const nearby = warningText({ code: 'side_nearby', params: ['way/82546462'] }, undefined);
+    expect(nearby.key).toBe('addr:street');
+    expect(nearby.elements).toEqual([{ type: 'way', id: 82546462 }]);
+    expect(warningText({ code: 'side_nearby', params: [] }, undefined)).not.toHaveProperty('elements');
   });
 });
 

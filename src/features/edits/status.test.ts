@@ -47,7 +47,7 @@ describe('editStatus', () => {
   const edit = {
     action: 'modify',
     osm: { type: 'node', id: 1, version: 5 },
-    warnings: ['replaces_email'],
+    warnings: [{ code: 'replaces_email', params: [] }],
   } as unknown as EditRecord;
 
   it('says nothing when OpenStreetMap is unchanged and there are no warnings', () => {
@@ -61,6 +61,15 @@ describe('editStatus', () => {
       ['warning', 'Look before applying.'],
     ]);
     expect(lines[0]!.text).toContain('Version 5 then, 7 now.');
+  });
+
+  it('links the OpenStreetMap elements that a warning names', () => {
+    const warnings = [{ code: 'side_nearby', params: ['way/82546462', 'relation/456', 'odd'] }];
+    const [line] = editStatus({ ...edit, warnings }, { status: 'idle' });
+    expect(line!.links).toEqual([
+      { href: 'https://www.openstreetmap.org/way/82546462', label: 'way/82546462' },
+      { href: 'https://www.openstreetmap.org/relation/456', label: 'relation/456' },
+    ]);
   });
 
   it('is yellow when OpenStreetMap couldn’t be reached', () => {

@@ -253,7 +253,7 @@ export default function EditDetail({ detail, osm, keyIndex, conflated, draft }: 
   const before = create ? {} : (live ?? osmFromChanges(record.changes));
   const after = applyPlan(before, planOf(rowsOfSheet ?? [], decisions));
   const sourceHead = create ? createHead(record, keyIndex) : source ? atpHead(record, source, keyIndex) : undefined;
-  const warned = new Set(record.warnings.flatMap((code) => warningText(code, undefined).key ?? []));
+  const warned = new Set(record.warnings.flatMap((w) => warningText(w, undefined).key ?? []));
   return (
     <article className="edit">
       <header className="edit__head">

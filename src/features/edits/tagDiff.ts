@@ -83,8 +83,9 @@ export function qidsIn(value: string | null | undefined): string[] {
   return value ? value.split(';').map((v) => v.trim()).filter((v) => QID.test(v)) : [];
 }
 
-// Whether a warning about `key`, such as "email", concerns a tag such as
-// "contact:email".
+// Whether a warning about a key, such as "email", concerns a tag, which
+// may be its "contact:email" form.
 export function concerns(warnedKeys: ReadonlySet<string>, tag: string): boolean {
-  return warnedKeys.has(tag) || [...warnedKeys].some((k) => tag.endsWith(`:${k}`));
+  const bare = (key: string) => key.replace(/^contact:/, '');
+  return [...warnedKeys].some((k) => bare(k) === bare(tag));
 }
