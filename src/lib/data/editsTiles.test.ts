@@ -59,7 +59,7 @@ describe('parseEdit and findEdit', () => {
       '[{"key":"brand:wikidata","new":"Q791136","old":null,"reason":"missing_in_osm"},{"key":"opening_hours","new":"Mo-Fr 08:00-18:00","old":"Mo-Fr 08:00-18:00","reason":"needs_review","atp":"Mo-Fr 07:30-18:00"}]',
     sources:
       '[{"fid":4711,"atp_ref":"zr9","distance_m":7.4,"fetched":"2026-11-21","relation":"same","rule":"brand_name","source_url":"https://www.avis.com/zr9","spider":"avis"}]',
-    warnings: 'sources_disagree:phone',
+    warnings: '[{"code":"sources_disagree","params":["phone"]}]',
   };
   const point = (p: Record<string, string | number>, at: [number, number]) => ({
     layer: 'edits',
@@ -81,7 +81,7 @@ describe('parseEdit and findEdit', () => {
         { key: 'brand:wikidata', old: null, new: 'Q791136', reason: 'missing_in_osm' },
         { key: 'opening_hours', old: 'Mo-Fr 08:00-18:00', new: 'Mo-Fr 08:00-18:00', reason: 'needs_review', atp: 'Mo-Fr 07:30-18:00' },
       ],
-      warnings: ['sources_disagree:phone'],
+      warnings: [{ code: 'sources_disagree', params: ['phone'] }],
       sources: [
         {
           spider: 'avis',
@@ -104,6 +104,29 @@ describe('parseEdit and findEdit', () => {
 
   it('survives broken JSON', () => {
     expect(parseEdit({ id: 'x', changes: '[{', sources: 'null' }, [0, 0])).toMatchObject({ changes: [], sources: [] });
+  });
+
+  it('reads warnings, and drops malformed ones', () => {
+    const warnings = (value: string) => parseEdit({ id: 'x', warnings: value }, [0, 0])?.warnings;
+    expect(
+      warnings('[{"code":"invalid_phone","params":["phone","0800; FLOWERS"]},{"params":["a"]},null,{"code":"new_code","params":[1,"b"]},{"code":"bare"}]'),
+    ).toEqual([
+      { code: 'invalid_phone', params: ['phone', '0800; FLOWERS'] },
+      { code: 'new_code', params: ['b'] },
+      { code: 'bare', params: [] },
+    ]);
+    expect(warnings('[{"code":')).toEqual([]);
+    expect(warnings('[]')).toEqual([]);
+    expect(parseEdit({ id: 'x' }, [0, 0])?.warnings).toEqual([]);
+  });
+
+  it('reads the warnings of files from before they were JSON', () => {
+    const { warnings } = parseEdit({ id: 'x', warnings: 'sources_disagree:email;replaces_email;side_nearby:way/1,way/2' }, [0, 0])!;
+    expect(warnings).toEqual([
+      { code: 'sources_disagree', params: ['email'] },
+      { code: 'replaces_email', params: [] },
+      { code: 'side_nearby', params: ['way/1', 'way/2'] },
+    ]);
   });
 
   it('finds an edit by id, with where AllThePlaces put it', () => {

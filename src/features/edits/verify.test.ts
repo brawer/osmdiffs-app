@@ -85,7 +85,7 @@ describe('verifyPages for street-level checks', () => {
   it('offers photos nearby first', () => {
     const record = {
       position: [8.5538435, 47.3705417],
-      warnings: ['needs_street_level_verification'],
+      warnings: [{ code: 'needs_street_level_verification', params: [] }],
       sources: [{ spider: 'stadt_zuerich_ch', sourceUrl: 'https://www.stadt-zuerich.ch/brunnen/322' }],
       changes: [],
     } as unknown as EditRecord;

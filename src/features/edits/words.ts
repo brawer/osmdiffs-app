@@ -6,6 +6,7 @@
 // brawer/osmdiffs' docs/outputs/EDITS_PARQUET.md. A code the app doesn't
 // know yet is shown with its underscores as spaces.
 
+import { parseOsmRef, type EditWarning, type OsmRef } from '../../lib/data/editsTiles.ts';
 import type { TagRow, TagState } from './tagDiff.ts';
 
 export function plain(code: string): string {
@@ -28,6 +29,7 @@ export function topicLabel(topic: string): string {
 // What kind of value a key holds, for the sentences below.
 function valueKind(key: string): string {
   if (key === 'phone' || key.endsWith(':phone')) return 'phone number';
+  if (key === 'fax' || key.endsWith(':fax')) return 'fax number';
   if (key === 'email' || key.endsWith(':email')) return 'email address';
   if (key === 'website' || key.endsWith(':website') || key === 'url') return 'website';
   if (key === 'opening_hours') return 'opening hours';
@@ -94,14 +96,16 @@ export interface Warning {
   text: string;
   // The tag the warning is about, which gets a hint under its card.
   key?: string;
+  // OpenStreetMap elements to look at, linked after the text.
+  elements?: OsmRef[];
 }
 
-// A warning code, such as "replaces_email" or "sources_disagree:email",
-// in plain words.
-export function warningText(code: string, hostName: string | undefined): Warning {
-  const [name, arg] = code.split(':', 2) as [string, string | undefined];
-  switch (name) {
+// A warning, such as "replaces_email" or "sources_disagree" with the
+// param "email", in plain words.
+export function warningText({ code, params }: EditWarning, hostName: string | undefined): Warning {
+  switch (code) {
     case 'sources_disagree': {
+      const arg = params[0];
       const family = arg ? plain(arg) : 'some';
       const w: Warning = {
         text: `Sources gave different ${family} values, so ${family} isn’t changed. Check the store page.`,
@@ -142,6 +146,44 @@ export function warningText(code: string, hostName: string | undefined): Warning
         text: `This place would be open when ${hostName ?? 'the place it is in'} is closed according to OpenStreetMap. One of the two may be wrong.`,
         key: 'opening_hours',
       };
+    case 'invalid_phone':
+    case 'phone_without_country': {
+      const [key = 'phone', number, country] = params;
+      const kind = valueKind(key);
+      const quoted = number ? `, “${number}”,` : '';
+      return {
+        text:
+          code === 'invalid_phone'
+            ? `The store’s ${kind}${quoted} isn’t valid, so we don’t suggest it.`
+            : `The store’s ${kind}${quoted} lacks its country code, so we don’t suggest it.` +
+              (country ? ` It would be valid in ${country}.` : ''),
+        key,
+      };
+    }
+    case 'side_conflict':
+      return {
+        lead: 'Maybe the wrong side of town.',
+        text: `The store’s address says ${params.join(', ') || 'another direction'}, but the street we found for it is on another side of town.`,
+        key: 'addr:street',
+      };
+    case 'direction_differs':
+      return {
+        lead: 'Maybe another street.',
+        text: params.length
+          ? `The store’s address says ${params.join(', ')}, which doesn’t fit the name of the street we found for it.`
+          : 'The street we found has a direction in its name, but the store’s address gives none.',
+        key: 'addr:street',
+      };
+    case 'side_nearby': {
+      const elements = params.flatMap((p) => parseOsmRef(p) ?? []);
+      const w: Warning = {
+        lead: 'Maybe another street.',
+        text: `A street of the same name, but for the side of town, is nearby. Check which one the place is on${elements.length ? ':' : '.'}`,
+        key: 'addr:street',
+      };
+      if (elements.length) w.elements = elements;
+      return w;
+    }
     default:
       return { text: `${plain(code).replace(/^./, (c) => c.toUpperCase())}.` };
   }

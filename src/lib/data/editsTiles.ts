@@ -129,6 +129,14 @@ export interface EditSource {
   distanceM?: number;
 }
 
+// One entry of an edit's `warnings`: what a reviewer should check. What
+// the params mean depends on the code; both are listed in
+// https://github.com/brawer/osmdiffs/blob/main/docs/outputs/CONFLATED_PARQUET.md#warnings.
+export interface EditWarning {
+  code: string;
+  params: string[];
+}
+
 export interface OsmRef {
   type: OsmType;
   id: number;
@@ -149,7 +157,7 @@ export interface EditRecord {
   // For a modify: the element, and its version the edit was made for.
   osm?: OsmRef & { version?: number };
   changes: TagChange[];
-  warnings: string[];
+  warnings: EditWarning[];
   sources: EditSource[];
   // For a create inside another place: that place.
   host?: OsmRef & { name?: string };
@@ -211,6 +219,30 @@ export function parseSources(value: unknown): EditSource[] {
   });
 }
 
+// Files from before brawer/osmdiffs#1302 have a `;`-joined list with the
+// params after a colon, such as "sources_disagree:email;replaces_email",
+// instead of JSON.
+export function parseWarnings(value: unknown): EditWarning[] {
+  if (typeof value === 'string' && !value.trimStart().startsWith('[')) {
+    return list(value).flatMap((w) => {
+      const colon = w.indexOf(':');
+      const code = colon < 0 ? w : w.slice(0, colon);
+      const params = colon < 0 ? [] : w.slice(colon + 1).split(',').filter(Boolean);
+      return code ? [{ code, params }] : [];
+    });
+  }
+  return parseJsonArray(value).flatMap(({ code, params }) => {
+    if (typeof code !== 'string' || code === '') return [];
+    return [{ code, params: Array.isArray(params) ? params.filter((p): p is string => typeof p === 'string') : [] }];
+  });
+}
+
+// An element as a warning's params name it, such as "way/123".
+export function parseOsmRef(value: string): OsmRef | undefined {
+  const [, type, id] = /^([a-z]+)\/([1-9][0-9]*)$/.exec(value) ?? [];
+  return osmRef(type, Number(id));
+}
+
 function osmRef(type: unknown, id: unknown): OsmRef | undefined {
   if (typeof type !== 'string' || !OSM_TYPES.includes(type) || typeof id !== 'number') return undefined;
   return { type: type as OsmType, id };
@@ -228,7 +260,7 @@ export function parseEdit(props: Properties, position: Position): EditRecord | u
     importance: typeof props.importance === 'number' ? props.importance : 0,
     position,
     changes: parseChanges(props.changes),
-    warnings: list(props.warnings),
+    warnings: parseWarnings(props.warnings),
     sources: parseSources(props.sources),
   };
   const icon = iconOf(props);

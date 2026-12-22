@@ -415,7 +415,8 @@ export default function ContactCard({
 
   const line = (row: SheetRow, icon: Icon | undefined, caption: string | undefined) => {
     const decision = decisions[row.key];
-    const warned = !!row.plan && concerns(warnedKeys, row.key);
+    // Also on a line the edit leaves alone: a warning may say why it does.
+    const warned = concerns(warnedKeys, row.key);
     if (focus && row.key === open) {
       return (
         <OpenLine
@@ -462,6 +463,7 @@ export default function ContactCard({
     }
     const lines = addressLines(tags);
     const pending = parts.filter((r) => reviews.get(r.key)).length;
+    const warned = parts.some((r) => concerns(warnedKeys, r.key));
     const expanded = addressOpen || (focus && isAddressKey(open!));
     const toggle = () => setAddressOpen((o) => !o);
     return (
@@ -483,6 +485,7 @@ export default function ContactCard({
             aria-expanded={expanded}
             onClick={toggle}
           >
+            {warned && !expanded && <span aria-hidden="true">⚠ </span>}
             {pending ? (pending === 1 ? '1 to review' : `${pending} to review`) : ''}
             <span className={`card__chevron ${expanded ? 'card__chevron--open' : ''}`} aria-hidden="true">
               ›

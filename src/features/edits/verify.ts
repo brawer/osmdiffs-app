@@ -118,7 +118,7 @@ export function verifyPages(record: EditRecord, live?: Readonly<Record<string, s
     seen.add(norm);
     pages.push({ url, site: siteOf(url), via });
   };
-  if (record.warnings.some((w) => STREET_LEVEL_WARNINGS.has(w.split(':')[0]!))) {
+  if (record.warnings.some((w) => STREET_LEVEL_WARNINGS.has(w.code))) {
     for (const p of streetLevelPages(record.position)) {
       seen.add(sameUrl(p.url));
       pages.push(p);

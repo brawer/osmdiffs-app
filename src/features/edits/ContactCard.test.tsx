@@ -23,7 +23,7 @@ const live = {
 };
 const atp = { name: 'Burger King', 'addr:street': 'Bahnhofpl.', 'addr:housenumber': '1', opening_hours: 'Mo-Su 09:00-23:00', phone: '044 211 06 60' };
 
-function render(decisions: Decisions, reviewed: ReadonlySet<string> = new Set(), open?: string, create = false): HTMLElement {
+function render(decisions: Decisions, reviewed: ReadonlySet<string> = new Set(), open?: string, create = false, warnedKeys: ReadonlySet<string> = new Set()): HTMLElement {
   const host = document.createElement('div');
   host.innerHTML = renderToStaticMarkup(
     <ContactCard
@@ -38,7 +38,7 @@ function render(decisions: Decisions, reviewed: ReadonlySet<string> = new Set(),
       osmHead={{ href: 'https://www.openstreetmap.org/node/1' }}
       atpHead={{ href: 'https://alltheplaces.xyz/', name: 'Burger King' }}
       labelOf={() => undefined}
-      warnedKeys={new Set()}
+      warnedKeys={warnedKeys}
     />,
   );
   return host;
@@ -66,6 +66,16 @@ describe('ContactCard', () => {
     expect(text(host.querySelector('.card__count'))).toBe('3 to review');
     expect(text(host.querySelector('.card__address .card__value'))).toBe('Bahnhofplatz 1');
     expect(host.querySelector('.card__address .card__line--review')).not.toBeNull();
+  });
+
+  it('marks the lines that a warning concerns, also ones the edit leaves alone', () => {
+    const marked = (key: string) =>
+      [...render({}, undefined, undefined, false, new Set([key])).querySelectorAll('.card__line')]
+        .filter((li) => li.textContent?.includes('⚠'))
+        .map((li) => text(li.querySelector('.card__value')));
+    expect(marked('addr:street')).toEqual(['Bahnhofplatz 1']);
+    expect(marked('name')).toEqual(['Burger King']);
+    expect(marked('no_such_tag')).toEqual([]);
   });
 
   it('shows one value per line: the one it will have', () => {
