@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.20.0](https://github.com/brawer/osmdiffs-app/compare/v1.19.0...v1.20.0) (2026-12-22)
+
+
+### 🆕 Features
+
+* read warnings as code and params from edits.pmtiles ([#154](https://github.com/brawer/osmdiffs-app/issues/154)) ([f73139a](https://github.com/brawer/osmdiffs-app/commit/f73139a86a513a33bc3a47f2045e8f20e67e63a4))
+
+
+### 🐞 Fixes
+
+* **l10n:** write numbers in the interface language, not the browser's ([#148](https://github.com/brawer/osmdiffs-app/issues/148)) ([d77055e](https://github.com/brawer/osmdiffs-app/commit/d77055e46bacbd062f4616cbf3beb2c3ae8a31d1))
+
+
+### 🏎️ Performance
+
+* download less when a place is selected ([#152](https://github.com/brawer/osmdiffs-app/issues/152)) ([2c276e2](https://github.com/brawer/osmdiffs-app/commit/2c276e2e9ada68ea12e829511f4e000a82ccd2d6))
+
 ## [1.19.0](https://github.com/brawer/osmdiffs-app/compare/v1.18.0...v1.19.0) (2026-12-19)
 
 
