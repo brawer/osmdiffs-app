@@ -55,17 +55,17 @@ class.other:
   note: A kind of place, for anything that fits none of the other kinds.
 
 # What a reviewer should check before applying an edit (the `warnings` in
-# edits.pmtiles), in the box at the top of the panel. The lead is in bold,
-# and the text follows it on the same line.
+# edits.pmtiles), in the box at the top of the panel. The lead is a
+# short heading, and the text is below it.
 warning.position.corrected.lead:
   message: We moved this position.
-  note: Bold start of a warning about an edit, followed by warning.position.corrected.text.
+  note: Heading of a warning about an edit, followed by warning.position.corrected.text.
 warning.position.corrected.text:
   message: "The store’s coordinates look copied from Google Maps (by the store, not by us), which puts them west of the place’s true position. We looked {$distance} further east, so check that this is the right place."
-  note: Follows warning.position.corrected.lead. {$distance} is a length with its unit, such as “165 m”. The web address of a Google Maps page has the center of the map in it, not the place, so coordinates copied from there are too far west.
+  note: Shown below warning.position.corrected.lead. {$distance} is a length with its unit, such as “165 m”. The web address of a Google Maps page has the center of the map in it, not the place, so coordinates copied from there are too far west.
 warning.datum.converted.lead:
   message: We converted this position.
-  note: Bold start of a warning about an edit in mainland China, followed by warning.datum.converted.text.
+  note: Heading of a warning about an edit in mainland China, followed by warning.datum.converted.text.
 warning.datum.converted.text:
   message: "The store’s coordinates seem to be in the Chinese system {$system}, which is off by a few hundred meters, so we converted them. Check that the place is where the map shows it."
-  note: Follows warning.datum.converted.lead. {$system} is the name of a coordinate system, GCJ-02 or BD-09, which Chinese maps use instead of WGS-84.
+  note: Shown below warning.datum.converted.lead. {$system} is the name of a coordinate system, GCJ-02 or BD-09, which Chinese maps use instead of WGS-84.
