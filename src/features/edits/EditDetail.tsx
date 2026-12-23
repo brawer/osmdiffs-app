@@ -23,7 +23,6 @@ import { relationLabel } from '../conflation/relations.ts';
 import { classLabel } from './classes.ts';
 import { formatDay, formatMeters } from './format.ts';
 import IconDisc from './IconDisc.tsx';
-import KeyEditsLink from './KeyEditsLink.tsx';
 import ContactCard from './ContactCard.tsx';
 import type { SheetDraft } from './useSheetDraft.ts';
 import { applyPlan, planOf, type Decisions } from './plan.ts';
@@ -94,7 +93,7 @@ function Facts({ record }: FactsProps) {
 
 // Where the edit comes from, one line per source; how it matched is the
 // line's tooltip.
-function Sources({ sources, keyIndex }: { sources: EditSource[]; keyIndex: KeyIndex | undefined }) {
+function Sources({ sources }: { sources: EditSource[] }) {
   if (sources.length === 0) return null;
   return (
     <div className="edit__sources">
@@ -114,12 +113,6 @@ function Sources({ sources, keyIndex }: { sources: EditSource[]; keyIndex: KeyIn
         >
           From <Link to={toSpider(s.spider)}>{s.spider}</Link>
           {s.fetched && <>, {formatDay(s.fetched)}</>}
-          {keyIndex?.spider[s.spider] && (
-            <>
-              {' · '}
-              <KeyEditsLink kind="spider" keyId={s.spider} index={keyIndex} short />
-            </>
-          )}
         </p>
       ))}
     </div>
@@ -130,8 +123,7 @@ interface EditDetailProps {
   detail: EditDetailState;
   // The element as it is now, for a modify.
   osm: OsmElementState;
-  // The index of edits-by-key.zip, for the names of spiders and brands,
-  // and links to more edits of the same spider.
+  // The index of edits-by-key.zip, for the names of spiders and brands.
   keyIndex?: KeyIndex | undefined;
   // conflated.pmtiles, for all AllThePlaces tags of the edit's place.
   conflated?: ConflatedTiles | null | undefined;
@@ -268,7 +260,7 @@ export default function EditDetail({ detail, osm, keyIndex, conflated, draft }: 
           />
         </section>
       )}
-      <Sources sources={record.sources} keyIndex={keyIndex} />
+      <Sources sources={record.sources} />
     </article>
   );
 }

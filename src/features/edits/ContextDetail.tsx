@@ -31,7 +31,6 @@ import ContactCard from './ContactCard.tsx';
 import type { SheetDraft } from './useSheetDraft.ts';
 import { sheetRows } from './sheetRows.ts';
 import { streetLevelPages } from './verify.ts';
-import KeyEditsLink from './KeyEditsLink.tsx';
 import { qidsIn } from './tagDiff.ts';
 import type { ContextDetailState } from './useContextDetail.ts';
 import { useWikidataLabels } from './useWikidataLabels.ts';
@@ -237,12 +236,6 @@ export default function ContextDetail({ detail, osm, keyIndex, correction, draft
             <dd>
               <Link to={toSpider(record.spider)}>{record.spider}</Link>
               {record.fetched && <>, fetched {record.fetched}</>}
-              {keyIndex?.spider[record.spider] && (
-                <>
-                  {' · '}
-                  <KeyEditsLink kind="spider" keyId={record.spider} index={keyIndex} short />
-                </>
-              )}
             </dd>
             {(record.relation || record.distanceM !== undefined || record.rule) && (
               <>
