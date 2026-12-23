@@ -61,7 +61,7 @@ warning.position.corrected.lead:
   message: We moved this position.
   note: Bold start of a warning about an edit, followed by warning.position.corrected.text.
 warning.position.corrected.text:
-  message: "The store’s coordinates look copied from Google Maps, which puts them west of the place. We looked {$distance} further east, so check that this is the right place."
+  message: "The store’s coordinates look copied from Google Maps (by the store, not by us), which puts them west of the place’s true position. We looked {$distance} further east, so check that this is the right place."
   note: Follows warning.position.corrected.lead. {$distance} is a length with its unit, such as “165 m”. The web address of a Google Maps page has the center of the map in it, not the place, so coordinates copied from there are too far west.
 warning.datum.converted.lead:
   message: We converted this position.
