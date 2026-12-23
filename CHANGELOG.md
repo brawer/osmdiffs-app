@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.21.0](https://github.com/brawer/osmdiffs-app/compare/v1.20.0...v1.21.0) (2026-12-23)
+
+
+### 🆕 Features
+
+* show the warnings for corrected positions ([#160](https://github.com/brawer/osmdiffs-app/issues/160)) ([a3d44ef](https://github.com/brawer/osmdiffs-app/commit/a3d44efccecc07870dde96cf6a659d7485b2cc9e))
+
+
+### 🐞 Fixes
+
+* **l10n:** write distances and dates in the reader's language ([#163](https://github.com/brawer/osmdiffs-app/issues/163)) ([608ade2](https://github.com/brawer/osmdiffs-app/commit/608ade23bce3b795f3584cb4f0978c42276a67b4))
+
 ## [1.20.0](https://github.com/brawer/osmdiffs-app/compare/v1.19.0...v1.20.0) (2026-12-22)
 
 
