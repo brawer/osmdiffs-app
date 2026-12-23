@@ -327,14 +327,13 @@ interface LineProps {
   caption: string | undefined;
   warned: boolean;
   labelOf: LabelOf;
-  extra: ReactNode;
   // Whether the line is a tag of a new place, which is edited only once
   // the mapper changes it.
   create: boolean;
   onOpen: (() => void) | undefined;
 }
 
-function Line({ row, decision, review, icon, caption, warned, labelOf, extra, create, onOpen }: LineProps) {
+function Line({ row, decision, review, icon, caption, warned, labelOf, create, onOpen }: LineProps) {
   // A new place's tag shows the source's value, as a new one does.
   const value = shownValue(row, decision, create ? 'new' : review);
   const edited = create ? decision !== undefined : valueAfter(row, decision) !== (row.osm ?? null);
@@ -352,7 +351,6 @@ function Line({ row, decision, review, icon, caption, warned, labelOf, extra, cr
         ) : (
           <span>{/^https?:\/\//.test(value) ? value : <TagValue value={value} labelOf={labelOf} />}</span>
         )}
-        {extra && <span className="card__extra">{extra}</span>}
       </div>
       <LineButton review={review} warned={warned} edited={edited} name={row.key} onOpen={onOpen} />
     </li>
@@ -368,7 +366,6 @@ export interface ContactCardProps {
   atpHead: SourceHead | undefined;
   labelOf: LabelOf;
   warnedKeys: ReadonlySet<string>;
-  extras?: Readonly<Record<string, ReactNode>> | undefined;
   // The lines the mapper has settled; see SheetDraft.
   reviewed?: ReadonlySet<string> | undefined;
   open?: string | undefined;
@@ -396,7 +393,6 @@ export default function ContactCard({
   atpHead,
   labelOf,
   warnedKeys,
-  extras,
   reviewed = NO_KEYS,
   open,
   onOpen,
@@ -447,7 +443,6 @@ export default function ContactCard({
         caption={caption}
         warned={warned}
         labelOf={labelOf}
-        extra={extras?.[row.key]}
         create={create}
         onOpen={editable && !focus ? () => onOpen!(row.key) : undefined}
       />
