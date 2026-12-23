@@ -12,12 +12,14 @@
 # Each message has an id, which the code uses and translators see, and is
 # written in Unicode MessageFormat 2 (https://messageformat.unicode.org/).
 # Give it either as a plain string or, with a note that tells translators
-# where it appears and what it means, as { message, note }:
+# where it appears and what it means, and an example of what each variable
+# may stand for, as { message, note, examples }:
 #
 #   some.id: Plain text
 #   other.id:
 #     message: "{$count} edits"
 #     note: How many edits a place has.
+#     examples: { count: "12" }
 #
 # Ids are lowercase words separated by dots; keep an id when you reword
 # its English message, so its translations get marked for review instead
@@ -62,10 +64,12 @@ warning.position.corrected.lead:
   note: Heading of a warning about an edit, followed by warning.position.corrected.text.
 warning.position.corrected.text:
   message: "The store’s coordinates look copied from Google Maps (by the store, not by us), which puts them west of the place’s true position. We looked {$distance} further east, so check that this is the right place."
-  note: Shown below warning.position.corrected.lead. {$distance} is a length with its unit, such as “165 m”. The web address of a Google Maps page has the center of the map in it, not the place, so coordinates copied from there are too far west.
+  note: Shown below warning.position.corrected.lead. {$distance} is a length with its unit. The web address of a Google Maps page has the center of the map in it, not the place, so coordinates copied from there are too far west.
+  examples: { distance: 165 m }
 warning.datum.converted.lead:
   message: We converted this position.
   note: Heading of a warning about an edit in mainland China, followed by warning.datum.converted.text.
 warning.datum.converted.text:
   message: "The store’s coordinates seem to be in the Chinese system {$system}, which is off by a few hundred meters, so we converted them. Check that the place is where the map shows it."
-  note: Shown below warning.datum.converted.lead. {$system} is the name of a coordinate system, GCJ-02 or BD-09, which Chinese maps use instead of WGS-84.
+  note: Shown below warning.datum.converted.lead. {$system} is the name of a coordinate system that Chinese maps use instead of WGS-84, either GCJ-02 or BD-09.
+  examples: { system: GCJ-02 }

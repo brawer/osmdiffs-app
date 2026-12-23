@@ -20,6 +20,17 @@ describe('compileSource', () => {
     expect([...variables['edits.count']]).toEqual(['count']);
   });
 
+  it('reads examples of the variables, and adds them to the note', () => {
+    const text = (examples) => `a: { message: "{$distance} east", note: A shift., examples: ${examples} }`;
+    const { examples, notes, errors } = compileSource(text('{ distance: 165 m }'));
+    expect(errors).toBeUndefined();
+    expect(examples).toEqual({ a: { distance: '165 m' } });
+    expect(notes).toEqual({ a: 'A shift. {$distance} is, for example, “165 m”.' });
+    expect(compileSource(text('{ length: 165 m }')).errors[0]).toContain('has examples for {$length}, which');
+    expect(compileSource(text('165 m')).errors[0]).toContain('examples must be a mapping');
+    expect(compileSource(text('{ distance: 165 }')).errors[0]).toContain('examples must be a mapping');
+  });
+
   it('does not count .local variables as the code’s', () => {
     const { variables } = compileSource('a: ".local $n = {$count :number} {{{$n} items}}"');
     expect([...variables.a]).toEqual(['count']);
@@ -87,6 +98,12 @@ describe('compile', () => {
 
   it('stops on problems in en.yaml', () => {
     expect(compile({ source: 'a: "{"', translations: {} }).errors).toHaveLength(1);
+  });
+
+  it('has an example for every variable in the real en.yaml', () => {
+    const { variables, examples } = compileSource(readSources().source);
+    const missing = Object.keys(variables).flatMap((id) => [...variables[id]].filter((v) => !(v in examples[id])).map((v) => `${id}: ${v}`));
+    expect(missing).toEqual([]);
   });
 
   it('compiles the real catalogs without problems', () => {

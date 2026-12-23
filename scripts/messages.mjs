@@ -65,9 +65,18 @@ function check(text) {
   return { variables };
 }
 
+// A message's note for translators, with its variables' examples added.
+// XLIFF 2.0 could hold them as the `disp` of <ph> elements, but Weblate
+// doesn't show that yet (https://github.com/WeblateOrg/weblate/issues/23828).
+function noteWithExamples(note, examples) {
+  const sentences = Object.entries(examples).map(([name, value]) => `{$${name}} is, for example, “${value}”.`);
+  return [...(note === undefined ? [] : [note]), ...sentences].join(' ');
+}
+
 /**
  * Parses and checks en.yaml. Returns { errors } if it has problems, else
- * { messages, notes, variables }, each keyed by message id.
+ * { messages, notes, examples, variables }, each keyed by message id. The
+ * examples, such as { distance: '165 m' }, are also told in the notes.
  */
 export function compileSource(text) {
   const errors = [];
@@ -82,6 +91,7 @@ export function compileSource(text) {
   }
   const messages = {};
   const notes = {};
+  const examples = {};
   const variables = {};
   for (const [id, value] of Object.entries(doc)) {
     if (!ID.test(id)) {
@@ -90,16 +100,22 @@ export function compileSource(text) {
     }
     let message;
     let note;
+    let example = {};
     if (typeof value === 'string') {
       message = value;
     } else if (value !== null && typeof value === 'object' && !Array.isArray(value) && typeof value.message === 'string') {
-      const extra = Object.keys(value).filter((k) => k !== 'message' && k !== 'note');
-      if (extra.length) errors.push(`${id}: unknown ${extra.join(', ')}; a message has only message and note`);
+      const extra = Object.keys(value).filter((k) => !['message', 'note', 'examples'].includes(k));
+      if (extra.length) errors.push(`${id}: unknown ${extra.join(', ')}; a message has only message, note and examples`);
       if (value.note !== undefined && typeof value.note !== 'string') errors.push(`${id}: note must be text`);
+      if (value.examples !== undefined) {
+        const given = value.examples;
+        if (given !== null && typeof given === 'object' && Object.values(given).every((v) => typeof v === 'string')) example = given;
+        else errors.push(`${id}: examples must be a mapping from variables to text`);
+      }
       message = value.message;
       note = value.note;
     } else {
-      errors.push(`${id}: must be a message, or { message, note }`);
+      errors.push(`${id}: must be a message, or { message, note, examples }`);
       continue;
     }
     if (message.trim() === '') {
@@ -111,12 +127,18 @@ export function compileSource(text) {
       errors.push(`${id}: ${checked.error}`);
       continue;
     }
+    const unknown = Object.keys(example).filter((name) => !checked.variables.has(name));
+    if (unknown.length) {
+      errors.push(`${id}: has examples for ${unknown.map((v) => `{$${v}}`).join(', ')}, which the message doesn't use`);
+      continue;
+    }
     messages[id] = message;
-    if (note !== undefined) notes[id] = note;
+    examples[id] = example;
+    if (note !== undefined || Object.keys(example).length) notes[id] = noteWithExamples(note, example);
     variables[id] = checked.variables;
   }
   if (errors.length) return { errors };
-  return { messages, notes, variables };
+  return { messages, notes, examples, variables };
 }
 
 /**

@@ -23,15 +23,23 @@ import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { compileSource, readSources } from './messages.mjs';
+import { SAMPLE_PLACES, samplePath, serveSamplePlaces } from './sample-places.mjs';
 
 /* global document, getComputedStyle, NodeFilter, innerHeight, innerWidth -- findMessages() and maskAllBut() run in the page */
 
 // The screens to take. Keep the names: Weblate keeps a screenshot by its
 // name, "<screen>: <message id>", and replaces its image when one with the
-// same name comes again.
+// same name comes again. A screen with `sample` shows made-up places instead
+// of this week's edits, for messages that the live data may not need.
 export const SCREENS = [
   { name: 'Map', path: '/', viewport: { width: 1280, height: 800 } },
   { name: 'Map on a phone', path: '/', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
+  ...SAMPLE_PLACES.map((place) => ({
+    name: place.name,
+    path: samplePath(place),
+    sample: true,
+    viewport: { width: 1280, height: 800 },
+  })),
 ];
 
 // How long to let the map settle once the network is quiet, and after
@@ -151,9 +159,10 @@ export async function takeScreenshots(outDir, { baseUrl = 'http://localhost:4173
   const shots = [];
   try {
     for (const screen of screens) {
-      const { name, path, ...contextOptions } = screen;
+      const { name, path, sample, ...contextOptions } = screen;
       const context = await browser.newContext({ colorScheme: 'light', locale: 'en-US', ...contextOptions });
       const page = await context.newPage();
+      if (sample) await serveSamplePlaces(page);
       const url = new URL(path, baseUrl);
       url.searchParams.set('l10n', 'ids');
       await page.goto(url.href, { waitUntil: 'networkidle' });

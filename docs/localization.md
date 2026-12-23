@@ -14,8 +14,9 @@ one, it is in English.
 
 - `src/locales/en.yaml` has the English messages, written by hand in
   [Unicode MessageFormat 2](https://messageformat.unicode.org/). Each message
-  has an id, such as `class.food`, and can have a note for translators. The
-  comment at the top of the file explains the format.
+  has an id, such as `class.food`, and can have a note for translators. If it
+  has variables, it needs an example of what each may stand for. The comment
+  at the top of the file explains the format.
 - `src/locales/<language>.json`, such as `de-CH.json`, has the translations
   into one language, named by its BCP 47 tag. They come from Weblate; don't
   edit them by hand, since the next download from Weblate replaces them.
@@ -93,10 +94,23 @@ When a message is on no screenshot, because it only shows after a click or
 on another page, add a screen to `SCREENS` that shows it. Keep the names of
 the existing screens, since Weblate keeps a screenshot by its name.
 
+Warnings about a place can't rely on this week's data, since no place may
+have that problem anymore. Their screens show the made-up places of
+`scripts/sample-places.mjs` instead, which the script serves to the page in
+place of `edits.pmtiles` and the OpenStreetMap API. When you add a
+`warning.*` message to `en.yaml`, add a place that has it; a test fails
+until there is one.
+
 ### Quirks
 
 - Weblate doesn't know MessageFormat 2, so translators edit messages such
   as `{$count} edits` as text. Each message's id is shown as its context.
+- XLIFF 2.0 can give a placeholder a sample value for translators to see,
+  such as “165 m” for `{$distance}`, but Weblate doesn't show it
+  ([weblate#23828](https://github.com/WeblateOrg/weblate/issues/23828)).
+  So for now, the sync adds the `examples` of `en.yaml` to the message's note,
+  as text. Once Weblate shows them, `scripts/xliff.mjs` can write them as `disp`
+  instead, without changing `en.yaml`.
 - Weblate doesn't read the notes from the files yet, because Translate
   Toolkit 3.21, which reads them for Weblate, looks in the wrong place
   ([translate#6856](https://github.com/translate/translate/issues/6856)).
