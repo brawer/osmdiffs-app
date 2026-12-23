@@ -11,7 +11,7 @@
 // links is rendered by the side panel, pinned to its bottom
 // (EditActions).
 
-import { useEffect, type ReactNode } from 'react';
+import { useEffect } from 'react';
 import Link from '../../components/Link.tsx';
 import { toSpider } from '../../components/linkTo.ts';
 import type { KeyIndex } from '../../lib/data/editsByKey.ts';
@@ -63,10 +63,6 @@ function title(record: EditRecord, after: Record<string, string>, atp: Record<st
     classLabel(record.class)
   );
 }
-
-// The brand, operator and network of the place after the edit, each a
-// link to all of their edits when they have any (osmdiffs-app#54).
-const KEY_ROLES = ['brand', 'operator', 'network'] as const;
 
 interface FactsProps {
   record: EditRecord;
@@ -134,8 +130,8 @@ interface EditDetailProps {
   detail: EditDetailState;
   // The element as it is now, for a modify.
   osm: OsmElementState;
-  // The index of edits-by-key.zip, for links to more edits of the same
-  // brand or spider.
+  // The index of edits-by-key.zip, for the names of spiders and brands,
+  // and links to more edits of the same spider.
   keyIndex?: KeyIndex | undefined;
   // conflated.pmtiles, for all AllThePlaces tags of the edit's place.
   conflated?: ConflatedTiles | null | undefined;
@@ -193,17 +189,6 @@ function osmHead(element: NonNullable<EditRecord['osm']>, live: OsmElementState)
     ...osmLink(element),
     note: element.version !== undefined && <OsmVersion version={element.version} live={live} />,
   };
-}
-
-// After the brand, operator and network, a link to all of their edits.
-function keyEditLinks(after: Record<string, string>, keyIndex: KeyIndex | undefined): Record<string, ReactNode> {
-  const links: Record<string, ReactNode> = {};
-  if (!keyIndex) return links;
-  for (const role of KEY_ROLES) {
-    const qid = qidsIn(after[`${role}:wikidata`]).find((q) => keyIndex.wikidata[q]);
-    if (qid) links[role] = <KeyEditsLink kind="wikidata" keyId={qid} index={keyIndex} short />;
-  }
-  return links;
 }
 
 export default function EditDetail({ detail, osm, keyIndex, conflated, draft }: EditDetailProps) {
@@ -280,7 +265,6 @@ export default function EditDetail({ detail, osm, keyIndex, conflated, draft }: 
             atpHead={sourceHead}
             labelOf={labelOf}
             warnedKeys={warned}
-            extras={keyEditLinks(after, keyIndex)}
           />
         </section>
       )}

@@ -2307,10 +2307,6 @@ a.tag-url {
   overflow-wrap: anywhere;
 }
 
-.card__extra {
-  font-size: 0.875rem;
-}
-
 .card__none {
   color: var(--ink-faint);
   font-style: italic;
