@@ -113,19 +113,17 @@ describe('KeySearch (osmdiffs-app#67)', () => {
 });
 
 describe('KeyEditsLink without edits (osmdiffs-app#67)', () => {
-  const html = (keyId: string, kind: 'spider' | 'wikidata' = 'spider', short = false) =>
-    renderToStaticMarkup(<KeyEditsLink kind={kind} keyId={keyId} index={index} short={short} />);
+  const html = (keyId: string, kind: 'spider' | 'wikidata' = 'spider') =>
+    renderToStaticMarkup(<KeyEditsLink kind={kind} keyId={keyId} index={index} />);
 
   it('links a spider with only places that led to no edit to them', () => {
     expect(html('migros_de')).toContain('No suggested edits this week. <a');
     expect(html('migros_de')).toContain('See its 12 places on the map →');
     expect(html('migros_de')).toContain('href="/spiders/migros_de"');
-    expect(html('migros_de', 'spider', true)).toContain('its 12 places');
   });
 
   it('says so for a key that isn’t in the index', () => {
     expect(html('Q3', 'wikidata')).toBe('<p class="key-edits--none">No suggested edits this week.</p>');
-    expect(html('Q3', 'wikidata', true)).toBe('');
   });
 
   it('shows nothing before the index has loaded', () => {
