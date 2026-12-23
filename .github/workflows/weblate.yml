@@ -153,7 +153,7 @@ jobs:
         id: hash
         run: echo "key=screenshots-${HASH}" >> "$GITHUB_OUTPUT"
         env:
-          HASH: ${{ hashFiles('src/**', '!src/locales/*.json', 'public/**', 'index.html', 'vite.config.ts', 'package-lock.json', 'scripts/screenshots.mjs', 'scripts/build-*.mjs') }}
+          HASH: ${{ hashFiles('src/**', '!src/locales/*.json', 'public/**', 'index.html', 'vite.config.ts', 'package-lock.json', 'scripts/screenshots.mjs', 'scripts/sample-places.mjs', 'scripts/build-*.mjs') }}
 
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: done
