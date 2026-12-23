@@ -23,7 +23,8 @@ const formatters = new WeakMap<Catalogs, Map<string, MessageFormat>>();
 // for a more general one (de-CH, then de), else the English message. The
 // message is formatted for the reader's language even when it falls back
 // to a more general one, so that de-CH gets Swiss number formatting from
-// a translation into German, but English stays English.
+// a translation into German, but English stays English. A value can be a
+// function that gets this language, such as for a distance with its unit.
 export function formatMessage(
   catalogs: Catalogs,
   language: string,
@@ -46,7 +47,12 @@ export function formatMessage(
       mf = new MessageFormat(locale, source);
       cache.set(key, mf);
     }
-    return mf.format(values, (error) => console.warn(`message ${id} in ${tag}:`, error));
+    const resolved =
+      values &&
+      Object.fromEntries(
+        Object.entries(values).map(([name, value]) => [name, typeof value === 'function' ? (value(locale) as unknown) : value]),
+      );
+    return mf.format(resolved, (error) => console.warn(`message ${id} in ${tag}:`, error));
   }
   return id;
 }

@@ -21,7 +21,7 @@ import type { OsmElementState } from '../conflation/useOsmElement.ts';
 import { publishedPosition } from '../conflation/cameraCorrection.ts';
 import { relationLabel } from '../conflation/relations.ts';
 import { classLabel } from './classes.ts';
-import { formatMeters } from './format.ts';
+import { formatDay, formatMeters } from './format.ts';
 import IconDisc from './IconDisc.tsx';
 import KeyEditsLink from './KeyEditsLink.tsx';
 import ContactCard from './ContactCard.tsx';
@@ -117,7 +117,7 @@ function Sources({ sources, keyIndex }: { sources: EditSource[]; keyIndex: KeyIn
           }
         >
           From <Link to={toSpider(s.spider)}>{s.spider}</Link>
-          {s.fetched && <>, {formatFetched(s.fetched)}</>}
+          {s.fetched && <>, {formatDay(s.fetched)}</>}
           {keyIndex?.spider[s.spider] && (
             <>
               {' · '}
@@ -204,12 +204,6 @@ function keyEditLinks(after: Record<string, string>, keyIndex: KeyIndex | undefi
     if (qid) links[role] = <KeyEditsLink kind="wikidata" keyId={qid} index={keyIndex} short />;
   }
   return links;
-}
-
-// "28 Nov" for "2026-11-28", in the reader's language.
-function formatFetched(date: string): string {
-  const d = new Date(`${date}T00:00:00Z`);
-  return Number.isNaN(d.getTime()) ? date : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' });
 }
 
 export default function EditDetail({ detail, osm, keyIndex, conflated, draft }: EditDetailProps) {
