@@ -120,6 +120,23 @@ describe('parseEdit and findEdit', () => {
     expect(parseEdit({ id: 'x' }, [0, 0])?.warnings).toEqual([]);
   });
 
+  it('reads how far the position was moved, from the warning or else the source', () => {
+    const shift = (warnings: unknown[], sources: unknown[]) =>
+      parseEdit({ id: 'x', warnings: JSON.stringify(warnings), sources: JSON.stringify(sources) }, [0, 0])?.positionShiftDeg;
+    const warning = { code: 'position_corrected', params: ['google_camera', '0.0022116'] };
+    const source = { spider: 'c_and_a', relation: 'same' };
+    const old = { ...source, position: 'google_camera_coords', position_shift_deg: 0.0021 };
+    expect(shift([warning], [source])).toBe(0.0022116);
+    expect(shift([], [old])).toBe(0.0021);
+    expect(shift([warning], [old])).toBe(0.0022116);
+    expect(shift([{ ...warning, params: ['google_camera'] }], [source])).toBeUndefined();
+    expect(shift([], [source])).toBeUndefined();
+    // A place inside it doesn't count, but with several sources, the
+    // edit doesn't say which one was moved.
+    expect(shift([warning], [source, { spider: 'atm', relation: 'located_in' }])).toBe(0.0022116);
+    expect(shift([warning], [source, source])).toBeUndefined();
+  });
+
   it('reads the warnings of files from before they were JSON', () => {
     const { warnings } = parseEdit({ id: 'x', warnings: 'sources_disagree:email;replaces_email;side_nearby:way/1,way/2' }, [0, 0])!;
     expect(warnings).toEqual([

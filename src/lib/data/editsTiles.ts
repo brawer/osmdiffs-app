@@ -127,6 +127,9 @@ export interface EditSource {
   sourceUrl?: string;
   rule?: string;
   distanceM?: number;
+  // As EditRecord's, but for this source; only in files that still have
+  // it next to the warning `position_corrected`, or from before that.
+  positionShiftDeg?: number;
 }
 
 // One entry of an edit's `warnings`: what a reviewer should check. What
@@ -135,6 +138,33 @@ export interface EditSource {
 export interface EditWarning {
   code: string;
   params: string[];
+}
+
+// The `position` of a source that matched at a corrected position, with
+// `position_shift_deg` saying how far east that is. The warning
+// `position_corrected` says the same, and will replace the two
+// (brawer/osmdiffs#1323).
+const GOOGLE_CAMERA_COORDS = 'google_camera_coords';
+
+// The `position_shift_deg` of an edit's source, or of an AllThePlaces
+// point of conflated.pmtiles, if its position was corrected.
+export function legacyShiftDeg(props: Record<string, unknown>): number | undefined {
+  return props.position === GOOGLE_CAMERA_COORDS && typeof props.position_shift_deg === 'number'
+    ? props.position_shift_deg
+    : undefined;
+}
+
+// How far east, in degrees of longitude, the pipeline moved a position,
+// as a warning `position_corrected` with params such as
+// ["google_camera", "0.0022116"] says.
+export function correctedShiftDeg({ code, params }: EditWarning): number | undefined {
+  if (code !== 'position_corrected') return undefined;
+  const shift = Number.parseFloat(params[1] ?? '');
+  return Number.isFinite(shift) ? shift : undefined;
+}
+
+export function warnedShiftDeg(warnings: readonly EditWarning[]): number | undefined {
+  return warnings.map(correctedShiftDeg).find((shift) => shift !== undefined);
 }
 
 export interface OsmRef {
@@ -154,6 +184,12 @@ export interface EditRecord {
   position: Position;
   // Where AllThePlaces put the place, if 5 m or more from `position`.
   atpPosition?: Position;
+  // If its one source looks copied from a Google Maps URL and matched
+  // better moved east (brawer/osmdiffs#973): how far, in degrees of
+  // longitude. Subtract it from atpPosition to get the position that
+  // AllThePlaces gave. Not set for an edit of several sources, whose
+  // atpPosition isn't that of any one of them.
+  positionShiftDeg?: number;
   // For a modify: the element, and its version the edit was made for.
   osm?: OsmRef & { version?: number };
   changes: TagChange[];
@@ -215,6 +251,8 @@ export function parseSources(value: unknown): EditSource[] {
     if (typeof s.source_url === 'string') source.sourceUrl = s.source_url;
     if (typeof s.rule === 'string') source.rule = s.rule;
     if (typeof s.distance_m === 'number') source.distanceM = s.distance_m;
+    const shift = legacyShiftDeg(s);
+    if (shift !== undefined) source.positionShiftDeg = shift;
     return [source];
   });
 }
@@ -263,6 +301,11 @@ export function parseEdit(props: Properties, position: Position): EditRecord | u
     warnings: parseWarnings(props.warnings),
     sources: parseSources(props.sources),
   };
+  const same = record.sources.filter((s) => s.relation !== 'located_in');
+  if (same.length === 1) {
+    const shift = warnedShiftDeg(record.warnings) ?? same[0]!.positionShiftDeg;
+    if (shift !== undefined) record.positionShiftDeg = shift;
+  }
   const icon = iconOf(props);
   if (icon) record.icon = icon;
   const name = str(props.name);

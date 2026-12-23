@@ -172,7 +172,18 @@ describe('decodeTile and recordByFid', () => {
     expect(record!.atpPosition![1]).toBeCloseTo(KIOSK_ATP[1], 4);
   });
 
-  it('reads a position moved east from a Google Maps camera center', () => {
+  it.each([
+    ['the warning', { warnings: '[{"code":"position_corrected","params":["google_camera","0.0022"]}]' }],
+    ['the properties of older releases', { position: 'google_camera_coords', position_shift_deg: 0.0022 }],
+    [
+      'the warning first',
+      {
+        warnings: '[{"code":"side_nearby","params":[]},{"code":"position_corrected","params":["google_camera","0.0022"]}]',
+        position: 'google_camera_coords',
+        position_shift_deg: 0.0099,
+      },
+    ],
+  ])('reads a position moved east from a Google Maps camera center from %s', (_, how) => {
     const shift = 0.0022;
     const moved = encode({
       matched: [
@@ -183,8 +194,7 @@ describe('decodeTile and recordByFid', () => {
             part: 'atp',
             relation: 'same',
             spider: 'c_and_a',
-            position: 'google_camera_coords',
-            position_shift_deg: shift,
+            ...how,
           },
         },
       ],

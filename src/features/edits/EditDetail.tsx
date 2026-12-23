@@ -18,6 +18,7 @@ import type { KeyIndex } from '../../lib/data/editsByKey.ts';
 import type { ConflatedTiles } from '../../lib/data/conflatedTiles.ts';
 import type { EditRecord, EditSource } from '../../lib/data/editsTiles.ts';
 import type { OsmElementState } from '../conflation/useOsmElement.ts';
+import { publishedPosition } from '../conflation/cameraCorrection.ts';
 import { relationLabel } from '../conflation/relations.ts';
 import { classLabel } from './classes.ts';
 import { formatMeters } from './format.ts';
@@ -143,6 +144,12 @@ interface EditDetailProps {
   draft?: SheetDraft | undefined;
 }
 
+// AllThePlaces' own pin on its map, before any correction of ours.
+function atpHref(record: EditRecord): string {
+  const at = record.atpPosition ?? record.position;
+  return atpMapUrl(record.positionShiftDeg === undefined ? at : publishedPosition(at, record.positionShiftDeg));
+}
+
 // The head of the AllThePlaces column: a link to the AllThePlaces map
 // where the place is, and how far it is from the element, or how many
 // places there are when several sources make the edit.
@@ -155,7 +162,7 @@ function atpHead(record: EditRecord, source: EditSource, keyIndex: KeyIndex | un
         ? `${formatMeters(source.distanceM)} away`
         : 'At the same spot';
   return {
-    href: atpMapUrl(record.atpPosition ?? record.position),
+    href: atpHref(record),
     title: 'This spot on the AllThePlaces map',
     name: spiderNames(
       same.map((s) => s.spider),
@@ -170,7 +177,7 @@ function atpHead(record: EditRecord, source: EditSource, keyIndex: KeyIndex | un
 function createHead(record: EditRecord, keyIndex: KeyIndex | undefined): SourceHead {
   const same = record.sources.filter((s) => s.relation !== 'located_in');
   return {
-    href: atpMapUrl(record.atpPosition ?? record.position),
+    href: atpHref(record),
     title: 'This spot on the AllThePlaces map',
     name: spiderNames(
       (same.length > 0 ? same : record.sources).map((s) => s.spider),

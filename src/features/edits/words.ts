@@ -6,7 +6,11 @@
 // brawer/osmdiffs' docs/outputs/EDITS_PARQUET.md. A code the app doesn't
 // know yet is shown with its underscores as spaces.
 
-import { parseOsmRef, type EditWarning, type OsmRef } from '../../lib/data/editsTiles.ts';
+import type { Position } from 'geojson';
+import { correctedShiftDeg, distanceMeters, parseOsmRef, type EditWarning, type OsmRef } from '../../lib/data/editsTiles.ts';
+import { t } from '../../lib/messages.ts';
+import { publishedPosition } from '../conflation/cameraCorrection.ts';
+import { formatMeters } from './format.ts';
 import type { TagRow, TagState } from './tagDiff.ts';
 
 export function plain(code: string): string {
@@ -100,10 +104,38 @@ export interface Warning {
   elements?: OsmRef[];
 }
 
+// What people call the coordinate systems of `datum_converted`.
+const DATUM_NAMES: Record<string, string> = { gcj02: 'GCJ-02', bd09: 'BD-09' };
+
+function unknownWarning(code: string): Warning {
+  return { text: `${plain(code).replace(/^./, (c) => c.toUpperCase())}.` };
+}
+
 // A warning, such as "replaces_email" or "sources_disagree" with the
-// param "email", in plain words.
-export function warningText({ code, params }: EditWarning, hostName: string | undefined): Warning {
+// param "email", in plain words. `at` is where the place is, to tell
+// degrees of longitude in meters.
+export function warningText(warning: EditWarning, hostName: string | undefined, at?: Position): Warning {
+  const { code, params } = warning;
   switch (code) {
+    case 'position_corrected': {
+      const shift = correctedShiftDeg(warning);
+      // Another cause than Google Maps would need other words.
+      if (params[0] !== 'google_camera' || shift === undefined || !at) return unknownWarning(code);
+      return {
+        lead: t('warning.position.corrected.lead'),
+        text: t('warning.position.corrected.text', {
+          distance: formatMeters(distanceMeters(publishedPosition(at, shift), at)),
+        }),
+      };
+    }
+    case 'datum_converted': {
+      const datum = params[0];
+      if (!datum) return unknownWarning(code);
+      return {
+        lead: t('warning.datum.converted.lead'),
+        text: t('warning.datum.converted.text', { system: DATUM_NAMES[datum] ?? datum }),
+      };
+    }
     case 'sources_disagree': {
       const arg = params[0];
       const family = arg ? plain(arg) : 'some';
@@ -185,7 +217,7 @@ export function warningText({ code, params }: EditWarning, hostName: string | un
       return w;
     }
     default:
-      return { text: `${plain(code).replace(/^./, (c) => c.toUpperCase())}.` };
+      return unknownWarning(code);
   }
 }
 

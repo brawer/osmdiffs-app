@@ -1,8 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Sascha Brawer <sascha@brawer.ch>
 // SPDX-License-Identifier: MIT
 
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { setAppLanguage } from '../../lib/language.ts';
+import catalogs from '../../locales/messages.gen.json';
 import { noEditReason, reasonText, topicLabel, warningText } from './words.ts';
+
+afterEach(() => setAppLanguage(undefined, undefined));
 
 describe('words', () => {
   it('names topics, and unknown codes plainly', () => {
@@ -48,6 +52,48 @@ describe('words', () => {
     expect(nearby.key).toBe('addr:street');
     expect(nearby.elements).toEqual([{ type: 'way', id: 82546462 }]);
     expect(warningText({ code: 'side_nearby', params: [] }, undefined)).not.toHaveProperty('elements');
+  });
+});
+
+describe('warnings about a position we moved', () => {
+  // Values in a message are wrapped in invisible bidi isolates.
+  const words = (code: string, params: string[], at?: [number, number]) => {
+    const { lead, text } = warningText({ code, params }, undefined, at);
+    return { lead, text: text.replace(/[\u2066-\u2069]/g, '') };
+  };
+
+  it('says how far a Google Maps camera position was moved', () => {
+    const { lead, text } = words('position_corrected', ['google_camera', '0.0022'], [7.5905, 47.5555]);
+    expect(lead).toBe('We moved this position.');
+    expect(text).toContain('copied from Google Maps');
+    expect(text).toContain('165 m further east');
+  });
+
+  it('names the Chinese coordinate system', () => {
+    expect(words('datum_converted', ['gcj02']).lead).toBe('We converted this position.');
+    expect(words('datum_converted', ['gcj02']).text).toContain('Chinese system GCJ-02,');
+    expect(words('datum_converted', ['bd09']).text).toContain('Chinese system BD-09,');
+    expect(words('datum_converted', ['new1']).text).toContain('Chinese system new1,');
+  });
+
+  it('falls back to the code for params it doesn’t understand', () => {
+    const at: [number, number] = [7.5905, 47.5555];
+    expect(words('position_corrected', ['other_cause', '0.0022'], at).text).toBe('Position corrected.');
+    expect(words('position_corrected', ['google_camera', 'x'], at).text).toBe('Position corrected.');
+    expect(words('position_corrected', [], at).text).toBe('Position corrected.');
+    expect(words('datum_converted', []).text).toBe('Datum converted.');
+  });
+
+  it('has the words in every language, translated or in English', () => {
+    for (const language of Object.keys(catalogs)) {
+      setAppLanguage(language, undefined);
+      const moved = words('position_corrected', ['google_camera', '0.0022'], [7.5905, 47.5555]);
+      const converted = words('datum_converted', ['bd09']);
+      expect(moved.lead, language).toBeTruthy();
+      expect(moved.text, language).toContain('165 m');
+      expect(converted.lead, language).toBeTruthy();
+      expect(converted.text, language).toContain('BD-09');
+    }
   });
 });
 

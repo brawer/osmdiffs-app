@@ -28,6 +28,7 @@ import type { Geometry, Position } from 'geojson';
 import { PbfReader } from 'pbf';
 import { PMTiles } from 'pmtiles';
 import type { OsmType } from '../route.ts';
+import { legacyShiftDeg, parseWarnings, warnedShiftDeg } from './editsTiles.ts';
 
 export const MATCHED_LAYER = 'matched';
 export const UNMATCHED_LAYER = 'unmatched';
@@ -46,10 +47,6 @@ export function isKnownRelation(relation: string): relation is KnownRelation {
 }
 
 export type Properties = Record<string, string | number | boolean>;
-
-// The `position` of an AllThePlaces point moved east from a Google Maps
-// camera center, with `position_shift_deg` saying how far.
-export const GOOGLE_CAMERA_COORDS = 'google_camera_coords';
 
 // One conflated.parquet row, put back together from its detail features.
 export interface ConflatedRecord {
@@ -193,9 +190,8 @@ function assemble(parts: TileFeature[]): ConflatedRecord {
         record.atpTags = prefixed(props, 'atp:');
         const geometry = part.geometry();
         if (geometry.type === 'Point') record.atpPosition = geometry.coordinates;
-        if (props.position === GOOGLE_CAMERA_COORDS && typeof props.position_shift_deg === 'number') {
-          record.positionShiftDeg = props.position_shift_deg;
-        }
+        const shift = warnedShiftDeg(parseWarnings(props.warnings)) ?? legacyShiftDeg(props);
+        if (shift !== undefined) record.positionShiftDeg = shift;
         break;
       }
       case 'osm':

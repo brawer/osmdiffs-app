@@ -1520,31 +1520,30 @@ button.legend-card__row:hover {
   color: var(--ink-soft);
 }
 
+/* What to know before the tags (StatusBox.tsx): a rounded box of lines
+   like the contact card's groups, with the same columns for icon and
+   text. Warnings are only marked by their icon, since a yellow ground
+   means a line that waits for review; bad news has a pale red one. */
 .status-box {
-  display: grid;
-  gap: 6px;
-  margin: 0 0 12px;
+  margin: 0 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
 }
 
 .status-box__line {
   --status: var(--add);
   display: flex;
   align-items: flex-start;
-  gap: 8px;
-  margin: 0;
-  padding: 8px 10px;
-  border-inline-start: 3px solid var(--status);
-  border-start-end-radius: 8px;
-  border-end-end-radius: 8px;
-  background: color-mix(in srgb, var(--status) var(--tint), transparent);
+  gap: 12px;
+  padding: 10px 12px;
   color: var(--ink-soft);
-  font-size: 0.84rem;
+  font-size: 0.875rem;
   line-height: 1.4;
 }
 
-.status-box__line b {
-  color: var(--ink);
-  font-weight: 600;
+.status-box__line + .status-box__line {
+  border-top: 1px solid var(--border);
 }
 
 .status-box__line--warning {
@@ -1553,20 +1552,40 @@ button.legend-card__row:hover {
 
 .status-box__line--error {
   --status: var(--remove);
+  background: color-mix(in srgb, var(--remove) var(--tint), transparent);
 }
 
 .status-box__icon {
   flex: none;
-  display: grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-  margin-top: 1px;
-  border-radius: 50%;
-  background: var(--status);
-  color: var(--paper-raised);
-  font-size: 0.72rem;
-  font-weight: 700;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: var(--status);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.status-box__words {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.status-box__words b {
+  display: block;
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.status-box__words p {
+  margin: 0;
+}
+
+.status-box__words b ~ p {
+  margin-top: 2px;
 }
 
 .edit__section {
