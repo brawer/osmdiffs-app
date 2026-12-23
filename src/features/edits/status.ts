@@ -53,7 +53,7 @@ export function editStatus(record: EditRecord, osm: OsmElementState): StatusLine
     }
   }
   for (const warning of record.warnings) {
-    const w = warningText(warning, record.host?.name);
+    const w = warningText(warning, record.host?.name, record.atpPosition ?? record.position);
     const line: StatusLine = { level: 'warning', text: w.text };
     if (w.lead) line.title = w.lead;
     if (w.elements) line.links = w.elements.map((e) => ({ href: osmUrl(e), label: `${e.type}/${e.id}` }));

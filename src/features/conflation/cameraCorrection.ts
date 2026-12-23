@@ -27,6 +27,12 @@ export interface CameraCorrection {
   shiftDeg: number;
 }
 
+// Where AllThePlaces put a place that the pipeline moved `shiftDeg`
+// degrees of longitude east, to `corrected`.
+export function publishedPosition(corrected: Position, shiftDeg: number): Position {
+  return [corrected[0]! - shiftDeg, corrected[1]!];
+}
+
 // `stats` is the spider's row of spider-stats.parquet, if loaded; only
 // a guess for an unmatched place needs it.
 export function cameraCorrection(
@@ -38,7 +44,7 @@ export function cameraCorrection(
   const [lng, lat] = at as [number, number];
   if (record.positionShiftDeg !== undefined) {
     const shiftDeg = record.positionShiftDeg;
-    return { kind: 'moved', published: [lng - shiftDeg, lat], corrected: [lng, lat], shiftDeg };
+    return { kind: 'moved', published: publishedPosition(at, shiftDeg), corrected: [lng, lat], shiftDeg };
   }
   const offset = stats?.googleCameraCoordsOffsetDeg ?? null;
   if (record.relation === 'missing_in_osm' && stats && offset !== null && hasGoogleCameraCoords(stats)) {

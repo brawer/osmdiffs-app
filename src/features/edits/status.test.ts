@@ -72,6 +72,13 @@ describe('editStatus', () => {
     ]);
   });
 
+  it('tells the shift of a corrected position in meters where the place is', () => {
+    const warnings = [{ code: 'position_corrected', params: ['google_camera', '0.0022'] }];
+    const [line] = editStatus({ ...edit, position: [7.5905, 47.5555], warnings }, { status: 'idle' });
+    expect(line).toMatchObject({ level: 'warning', title: 'We moved this position.' });
+    expect(line!.text).toContain('165 m');
+  });
+
   it('is yellow when OpenStreetMap couldn’t be reached', () => {
     expect(editStatus({ ...edit, warnings: [] }, { status: 'error' })[0]!.level).toBe('warning');
   });
