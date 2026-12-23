@@ -121,10 +121,11 @@ export function warningText(warning: EditWarning, hostName: string | undefined, 
       const shift = correctedShiftDeg(warning);
       // Another cause than Google Maps would need other words.
       if (params[0] !== 'google_camera' || shift === undefined || !at) return unknownWarning(code);
+      const meters = distanceMeters(publishedPosition(at, shift), at);
       return {
         lead: t('warning.position.corrected.lead'),
         text: t('warning.position.corrected.text', {
-          distance: formatMeters(distanceMeters(publishedPosition(at, shift), at)),
+          distance: (language: string) => formatMeters(meters, language),
         }),
       };
     }

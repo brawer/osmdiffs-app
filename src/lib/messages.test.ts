@@ -26,6 +26,14 @@ describe('formatMessage', () => {
     expect(formatMessage(CATALOGS, 'fr', 'missing')).toBe('missing');
   });
 
+  it('gives a value that is a function the language of the text it goes into', () => {
+    const catalogs: Catalogs = { en: { a: '{$x} away', b: '{$x} away' }, de: { a: '{$x} entfernt' } };
+    const x = (language: string) => (language.startsWith('de') ? '1,5 km' : '1.5 km');
+    const format = (id: string) => formatMessage(catalogs, 'de-CH', id, { x }).replace(/[\u2066-\u2069]/g, '');
+    expect(format('a')).toBe('1,5 km entfernt');
+    expect(format('b')).toBe('1.5 km away');
+  });
+
   it('formats for the reader’s language, but English as English', () => {
     // The Swiss thousands separator is ’ or ', depending on the ICU version.
     const swiss = new Intl.NumberFormat('de-CH').format(12345);
