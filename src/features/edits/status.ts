@@ -3,8 +3,8 @@
 
 // What the status box at the top of a panel says. Red when OpenStreetMap
 // changed after the pipeline ran, so this run's verdict may be stale;
-// yellow for warnings, and for why a place led to no edit; green when a
-// matched place already agrees with OpenStreetMap.
+// yellow for warnings, and for a place that led to no new node; green
+// when nothing is suggested for a matched place.
 
 import { distanceMeters, type ContextRecord, type EditRecord } from '../../lib/data/editsTiles.ts';
 import type { CameraCorrection } from '../conflation/cameraCorrection.ts';
