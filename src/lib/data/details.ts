@@ -92,10 +92,6 @@ export interface DetailPoint {
   importance: number;
   // For a context point: "matched" or "unmatched".
   kind: string;
-  // For a place that OpenStreetMap lacks, how far east of the point it
-  // likely is, in degrees of longitude, if its spider's positions look
-  // copied from Google Maps.
-  likelyShiftDeg?: number;
   // Where AllThePlaces put the place, if 5 m or more away: the far end of
   // its link line, which only the tiles have.
   atpPosition?: Position;
@@ -127,7 +123,6 @@ export function detailPoint(
   else point.fid = fid as number;
   const icon = iconOf(props);
   if (icon) point.icon = icon;
-  if (typeof props.likely_shift_deg === 'number') point.likelyShiftDeg = props.likely_shift_deg;
   return point;
 }
 
@@ -277,7 +272,8 @@ export function contextRecord(point: DetailPoint, rows: readonly DetailRow[]): C
   if (atp.address_line) detail.addressLine = atp.address_line;
   const shift = warnedShiftDeg(row.warnings ?? []);
   if (shift !== undefined) detail.positionShiftDeg = shift;
-  if (point.likelyShiftDeg !== undefined) detail.likelyShiftDeg = point.likelyShiftDeg;
+  const likely = warnedShiftDeg(row.warnings ?? [], 'position_suspect');
+  if (likely !== undefined) detail.likelyShiftDeg = likely;
   return record;
 }
 

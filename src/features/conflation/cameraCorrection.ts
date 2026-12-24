@@ -10,8 +10,6 @@
 
 import type { Position } from 'geojson';
 import type { ContextRecord } from '../../lib/data/editsTiles.ts';
-import type { CameraStats } from '../../lib/data/spiderStats.ts';
-import { hasGoogleCameraCoords } from '../../lib/flags.ts';
 
 export interface CameraCorrection {
   // `moved`: the pipeline matched the place at the corrected position,
@@ -33,14 +31,9 @@ export function publishedPosition(corrected: Position, shiftDeg: number): Positi
   return [corrected[0]! - shiftDeg, corrected[1]!];
 }
 
-// `stats` is the spider's row of spider-stats.parquet, if loaded, as on
-// a map filtered to a spider or brand: there, the point of an unmatched
-// place comes from edits-by-key.zip, which lacks the likely shift that
-// the points of edits.pmtiles have.
-export function cameraCorrection(
-  record: ContextRecord | undefined,
-  stats: CameraStats | undefined,
-): CameraCorrection | undefined {
+// What the warnings of the place's row in details.zip say about its
+// position: `position_corrected`, or `position_suspect`.
+export function cameraCorrection(record: ContextRecord | undefined): CameraCorrection | undefined {
   if (!record) return undefined;
   const { positionShiftDeg, likelyShiftDeg } = record.detail;
   const at = record.atpPosition ?? record.position;
@@ -51,12 +44,6 @@ export function cameraCorrection(
   }
   if (likelyShiftDeg !== undefined) {
     const shiftDeg = likelyShiftDeg;
-    return { kind: 'guessed', published: [lng, lat], corrected: [lng + shiftDeg, lat], shiftDeg };
-  }
-  const offset = stats?.googleCameraCoordsOffsetDeg ?? null;
-  if (record.relation === 'missing_in_osm' && stats && offset !== null && hasGoogleCameraCoords(stats)) {
-    // The offset is ATP minus OSM, so the place lies the other way.
-    const shiftDeg = -offset;
     return { kind: 'guessed', published: [lng, lat], corrected: [lng + shiftDeg, lat], shiftDeg };
   }
   return undefined;

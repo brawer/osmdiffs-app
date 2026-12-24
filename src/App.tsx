@@ -423,8 +423,7 @@ export default function App() {
     view.kind === 'spiders' || view.kind === 'spider',
   );
   const statsFile = stats.status === 'ready' ? stats.file : undefined;
-  const selStats = contextRecord?.spider ? statsFile?.spiders.find((s) => s.spider === contextRecord.spider) : undefined;
-  const correction = cameraCorrection(contextRecord, selStats);
+  const correction = cameraCorrection(contextRecord);
   // Where an unmatched place likely is, drawn when it is selected.
   const [likelyLng, likelyLat] = correction?.kind === 'guessed' ? correction.corrected : [];
   const searchExtra = useMemo(() => (statsFile ? keysFromStats(statsFile) : undefined), [statsFile]);

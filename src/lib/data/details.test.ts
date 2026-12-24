@@ -215,6 +215,18 @@ describe('DetailsLookup', () => {
     expect(await details.lookupContext(AT, { spider: 'other' })).toBeUndefined();
   });
 
+  it('reads how far off a position likely is from its warning, not from the point', async () => {
+    const missing: DetailRow = { fid: 30, match: { relation: 'missing_in_osm' }, atp: { spider: 'c_and_a', tags: {} } };
+    const suspect = { ...missing, fid: 31, warnings: [{ code: 'position_suspect', params: ['google_camera', '0.0022116'] }] };
+    const { where, fetchFn } = archive([missing, suspect]);
+    const details = new DetailsLookup('details.zip', tiles(), fetchFn);
+    const detail = async (fid: number) =>
+      (await details.context(detailPoint('context', { ...where[0]!, fid, kind: 'unmatched', likely_shift_deg: 0.001 }, AT)!))?.detail;
+    expect((await detail(31))?.likelyShiftDeg).toBe(0.0022116);
+    expect((await detail(31))?.positionShiftDeg).toBeUndefined();
+    expect(await detail(30)).not.toHaveProperty('likelyShiftDeg');
+  });
+
   it('adds the link line to a place from a key’s GeoJSON', async () => {
     const { where, fetchFn } = archive([shop, cafe, atm]);
     const props = { ...where[0]!, id: 'aa' };
