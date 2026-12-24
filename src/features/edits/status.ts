@@ -55,12 +55,6 @@ export function editStatus(record: EditRecord, osm: OsmElementState): StatusLine
   if (record.osm) {
     const live = liveStatus(record.osm.version, osm, 'Each change below is checked against the current tags.');
     if (live) lines.push(live);
-    if (osm.status === 'error') {
-      lines.push({
-        level: 'warning',
-        text: 'Couldn’t load the element from OpenStreetMap, so the values below are from this run.',
-      });
-    }
   }
   const unchecked = uncheckedStatus(osm);
   if (unchecked) lines.push(unchecked);

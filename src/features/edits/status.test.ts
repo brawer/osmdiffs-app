@@ -10,6 +10,7 @@ const matched: ContextRecord = {
   class: 'food',
   position: [8.5, 47.4],
   osm: { type: 'node', id: 1, version: 5 },
+  detail: { linkKnown: true },
 };
 
 describe('contextStatus', () => {
@@ -79,10 +80,6 @@ describe('editStatus', () => {
     const [line] = editStatus({ ...edit, position: [7.5905, 47.5555], warnings }, { status: 'idle' });
     expect(line).toMatchObject({ level: 'warning', title: 'We moved this position.' });
     expect(line!.text).toContain('165 m');
-  });
-
-  it('is yellow when OpenStreetMap couldn’t be reached', () => {
-    expect(editStatus({ ...edit, warnings: [] }, { status: 'error' })[0]!.level).toBe('warning');
   });
 });
 

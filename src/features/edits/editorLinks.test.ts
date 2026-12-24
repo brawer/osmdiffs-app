@@ -147,12 +147,13 @@ describe('contextAsEdit', () => {
       position: [8.5, 47.25],
       spider: 'burger_king',
       osm: { type: 'node', id: 42 },
+      detail: { linkKnown: true },
     });
     expect(edit).toMatchObject({ action: 'modify', osm: { type: 'node', id: 42 }, changes: [], sources: [{ spider: 'burger_king' }] });
     expect(josmRequests(edit!, [{ key: 'name', from: 'A', to: 'B', whose: 'mapper' }]).urls[0]).toContain('addtags=name%3DB');
   });
 
   it('has nothing to open for a place OpenStreetMap lacks', () => {
-    expect(contextAsEdit({ kind: 'unmatched', class: 'food', position: [8.5, 47.25] })).toBeUndefined();
+    expect(contextAsEdit({ kind: 'unmatched', class: 'food', position: [8.5, 47.25], detail: { linkKnown: true } })).toBeUndefined();
   });
 });

@@ -9,9 +9,7 @@
 // pin, which lies west of the dot.
 
 import type { Position } from 'geojson';
-import type { ConflatedRecord } from '../../lib/data/conflatedTiles.ts';
-import type { CameraStats } from '../../lib/data/spiderStats.ts';
-import { hasGoogleCameraCoords } from '../../lib/flags.ts';
+import type { ContextRecord } from '../../lib/data/editsTiles.ts';
 
 export interface CameraCorrection {
   // `moved`: the pipeline matched the place at the corrected position,
@@ -33,28 +31,19 @@ export function publishedPosition(corrected: Position, shiftDeg: number): Positi
   return [corrected[0]! - shiftDeg, corrected[1]!];
 }
 
-// `stats` is the spider's row of spider-stats.parquet, if loaded; only
-// a guess for an unmatched place needs it, and only where the place's
-// own point on the map doesn't say.
-export function cameraCorrection(
-  record: ConflatedRecord | undefined,
-  stats: CameraStats | undefined,
-): CameraCorrection | undefined {
-  const at = record?.atpPosition;
-  if (!record || !at) return undefined;
+// What the warnings of the place's row in details.zip say about its
+// position: `position_corrected`, or `position_suspect`.
+export function cameraCorrection(record: ContextRecord | undefined): CameraCorrection | undefined {
+  if (!record) return undefined;
+  const { positionShiftDeg, likelyShiftDeg } = record.detail;
+  const at = record.atpPosition ?? record.position;
   const [lng, lat] = at as [number, number];
-  if (record.positionShiftDeg !== undefined) {
-    const shiftDeg = record.positionShiftDeg;
+  if (positionShiftDeg !== undefined) {
+    const shiftDeg = positionShiftDeg;
     return { kind: 'moved', published: publishedPosition(at, shiftDeg), corrected: [lng, lat], shiftDeg };
   }
-  if (record.likelyShiftDeg !== undefined) {
-    const shiftDeg = record.likelyShiftDeg;
-    return { kind: 'guessed', published: [lng, lat], corrected: [lng + shiftDeg, lat], shiftDeg };
-  }
-  const offset = stats?.googleCameraCoordsOffsetDeg ?? null;
-  if (record.relation === 'missing_in_osm' && stats && offset !== null && hasGoogleCameraCoords(stats)) {
-    // The offset is ATP minus OSM, so the place lies the other way.
-    const shiftDeg = -offset;
+  if (likelyShiftDeg !== undefined) {
+    const shiftDeg = likelyShiftDeg;
     return { kind: 'guessed', published: [lng, lat], corrected: [lng + shiftDeg, lat], shiftDeg };
   }
   return undefined;

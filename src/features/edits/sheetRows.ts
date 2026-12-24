@@ -32,10 +32,7 @@ export interface SheetRow {
 // The states whose value goes into OpenStreetMap.
 const WRITES = new Set(['add', 'change', 'conflict']);
 
-// The AllThePlaces side when its full tags aren't known, as in files
-// from before brawer/osmdiffs#1138: what the edit's changes say about
-// it. Only the keys the edit touches, so the rest of the sheet has no
-// AllThePlaces values.
+// The AllThePlaces side of a new place: the tags the edit gives it.
 export function atpFromChanges(changes: readonly TagChange[]): Record<string, string> {
   const tags: Record<string, string> = {};
   for (const c of changes) {
@@ -45,7 +42,7 @@ export function atpFromChanges(changes: readonly TagChange[]): Record<string, st
   return tags;
 }
 
-// `osm`: the element's tags, live or else as the edit has them; `atp`:
+// `osm`: the element's tags, live or else as the pipeline saw them; `atp`:
 // the AllThePlaces tags of the same place, or undefined when no source
 // is the same place (only places inside it, such as an ATM in a shop),
 // so the sheet has no AllThePlaces column.
@@ -78,12 +75,4 @@ export function sheetRows(
     if (plan) row.plan = plan;
     return row;
   });
-}
-
-// The OpenStreetMap tags the edit was made for, as far as its changes
-// tell, for when the live element isn't known.
-export function osmFromChanges(changes: readonly TagChange[]): Record<string, string> {
-  const tags: Record<string, string> = {};
-  for (const c of changes) if (c.old !== null) tags[c.key] = c.old;
-  return tags;
 }

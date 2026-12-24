@@ -4,8 +4,8 @@
 // The live shape of one OpenStreetMap object, from the OpenStreetMap API,
 // for outlining the selected element of the edits map (osmdiffs-app#60).
 // details.zip has the pipeline's copy of most shapes (shapeOf). For the
-// few that are too large for it, and in releases without that file, the
-// shape comes from the API, one object per selection (see osmApi.ts).
+// few that are too large for it, the shape comes from the API, one object
+// per selection (see osmApi.ts).
 //
 // A node is its position, which the panel's lookup already has. A way
 // or relation comes from `/{type}/{id}/full`, which has its nodes, and a
