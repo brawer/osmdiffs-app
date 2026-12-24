@@ -12,7 +12,7 @@ import type { OsmElementState } from '../conflation/useOsmElement.ts';
 import { formatMeters } from './format.ts';
 import { osmUrl } from './sourceLinks.ts';
 import { streetLevelPages } from './verify.ts';
-import { noEditReason, warningText } from './words.ts';
+import { warningText } from './words.ts';
 
 export type StatusLevel = 'ok' | 'warning' | 'error';
 
@@ -110,19 +110,11 @@ export function contextStatus(
   const unchecked = uncheckedStatus(osm);
   if (unchecked) lines.push(unchecked);
   const matched = record.kind === 'matched';
-  if (matched && (record.reason === 'no_change' || record.reason === '')) {
-    if (lines.length === 0) {
-      lines.push({
-        level: 'ok',
-        title: 'No significant changes.',
-        text: 'OpenStreetMap already agrees, or the differences are ones we don’t suggest edits for.',
-      });
-    }
-  } else {
-    const line: StatusLine = { level: 'warning', title: matched ? 'No edit.' : 'Not suggested as a new place.' };
-    if (record.reason) line.text = noEditReason(record.reason, brand);
-    lines.push(line);
-  }
+  // Why there is no edit comes back once details.zip has it
+  // (brawer/osmdiffs#1335). Until then, don't claim that OpenStreetMap
+  // agrees: the spider may have looked broken, for example.
+  if (!matched) lines.push({ level: 'warning', title: 'Not suggested as a new place.' });
+  else if (lines.length === 0) lines.push({ level: 'ok', title: 'No changes suggested.' });
   const camera = cameraStatus(correction, brand);
   if (camera) lines.push(camera);
   return lines;

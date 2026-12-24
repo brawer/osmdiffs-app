@@ -75,7 +75,6 @@ export interface KeyContextFeature {
     fid: number;
     // "matched" or "unmatched".
     kind: string;
-    reason: string;
     class: string;
     importance: number;
     detail_offset?: number;

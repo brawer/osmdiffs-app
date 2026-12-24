@@ -41,7 +41,7 @@ function context(x: number, y: number, fid: number, kind = 'matched'): KeyContex
   return {
     type: 'Feature',
     geometry: { type: 'Point', coordinates: [x, y] },
-    properties: { fid, kind, reason: 'nothing_to_change', class: 'shopping', importance: 0.5 },
+    properties: { fid, kind, class: 'shopping', importance: 0.5 },
   };
 }
 

@@ -147,7 +147,7 @@ describe('editsOverlay', () => {
       {
         type: 'Feature' as const,
         geometry: { type: 'Point' as const, coordinates: [8.6, 47.3] as [number, number] },
-        properties: { fid: 7, kind: 'unmatched', reason: 'too_far', class: 'shopping', importance: 0.5 },
+        properties: { fid: 7, kind: 'unmatched', class: 'shopping', importance: 0.5 },
       },
     ],
   };

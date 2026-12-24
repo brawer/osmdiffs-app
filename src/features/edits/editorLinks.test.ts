@@ -145,7 +145,6 @@ describe('contextAsEdit', () => {
       kind: 'matched',
       class: 'food',
       position: [8.5, 47.25],
-      reason: 'no_change',
       spider: 'burger_king',
       osm: { type: 'node', id: 42 },
     });
@@ -154,6 +153,6 @@ describe('contextAsEdit', () => {
   });
 
   it('has nothing to open for a place OpenStreetMap lacks', () => {
-    expect(contextAsEdit({ kind: 'unmatched', class: 'food', position: [8.5, 47.25], reason: 'kind' })).toBeUndefined();
+    expect(contextAsEdit({ kind: 'unmatched', class: 'food', position: [8.5, 47.25] })).toBeUndefined();
   });
 });

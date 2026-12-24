@@ -97,10 +97,8 @@ export interface DetailPoint {
   class: ClassKey;
   icon?: string;
   importance: number;
-  // For a context point: "matched" or "unmatched", and why it led to no
-  // edit, which details.zip doesn't have.
+  // For a context point: "matched" or "unmatched".
   kind: string;
-  reason: string;
   // For a place that OpenStreetMap lacks, how far east of the point it
   // likely is, in degrees of longitude, if its spider's positions look
   // copied from Google Maps.
@@ -130,7 +128,6 @@ export function detailPoint(
     class: classKey(props.class),
     importance: typeof props.importance === 'number' ? props.importance : 0,
     kind: String(props.kind ?? ''),
-    reason: typeof props.reason === 'string' ? props.reason : '',
     linkKnown: false,
   };
   if (layer === 'edits') {
@@ -267,7 +264,6 @@ export function contextRecord(point: DetailPoint, rows: readonly DetailRow[]): C
     kind: point.kind,
     class: point.class,
     position: point.position,
-    reason: point.reason,
     spider: atp.spider,
     relation: match.relation,
     detail: { atpTags: atp.tags, linkKnown: point.linkKnown },

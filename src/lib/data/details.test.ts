@@ -172,7 +172,7 @@ describe('DetailsLookup', () => {
 
   it('finds the point of a link in the tiles, with where AllThePlaces put it', async () => {
     const { where, fetchFn } = archive([same]);
-    const point = { ...where[0]!, fid: 20, kind: 'matched', class: 'services', reason: 'no_change' };
+    const point = { ...where[0]!, fid: 20, kind: 'matched', class: 'services' };
     const details = new DetailsLookup(
       'details.zip',
       tiles(
@@ -186,7 +186,6 @@ describe('DetailsLookup', () => {
     expect(place).toMatchObject({
       fid: 20,
       kind: 'matched',
-      reason: 'no_change',
       spider: 'post',
       name: 'Post',
       osm: { type: 'node', id: 9, version: 2 },

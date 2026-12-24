@@ -448,7 +448,6 @@ export interface ContextRecord {
   // Where the point is: at the OpenStreetMap feature for a matched place,
   // at AllThePlaces' position otherwise.
   position: Position;
-  reason: string;
   spider?: string;
   fetched?: string;
   relation?: string;
@@ -469,7 +468,6 @@ export function parseContext(props: Properties, position: Position): ContextReco
     kind: String(props.kind ?? ''),
     class: classKey(props.class),
     position,
-    reason: typeof props.reason === 'string' ? props.reason : '',
   };
   if (typeof props.fid === 'number') record.fid = props.fid;
   const icon = iconOf(props);
