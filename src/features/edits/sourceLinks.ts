@@ -21,15 +21,16 @@ export function osmLink(osm: { type: string; id: number }): { href: string; titl
 
 // What to call the AllThePlaces side of a place: its brand there, such
 // as "Lidl". A place without one goes by its spiders, such as
-// "hyundai_kr · toyota_kr", with their display names if the index of
-// edits-by-key.zip is loaded; it is about 300 KB, so opening a place
-// doesn't load it.
+// "hyundai_kr · toyota_kr": by the names that details.zip gives them
+// (brawer/osmdiffs#1336), else by those of the index of edits-by-key.zip
+// if it is loaded, else by their IDs. The index is about 300 KB, so
+// opening a place doesn't load it.
 export function sourceName(
   brand: string | undefined,
-  spiders: readonly string[],
+  spiders: readonly { spider: string; spiderName?: string | undefined }[],
   names: Readonly<Record<string, { name?: string }>> | undefined,
 ): string | undefined {
   if (brand) return brand;
-  const unique = [...new Set(spiders.map((s) => names?.[s]?.name ?? s))];
+  const unique = [...new Set(spiders.map((s) => s.spiderName ?? names?.[s.spider]?.name ?? s.spider))];
   return unique.length > 0 ? unique.join(' · ') : undefined;
 }

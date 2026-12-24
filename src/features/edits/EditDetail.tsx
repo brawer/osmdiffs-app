@@ -153,11 +153,7 @@ function atpHead(
   return {
     href: atpHref(record),
     title: 'This spot on the AllThePlaces map',
-    name: sourceName(
-      brand,
-      same.map((s) => s.spider),
-      keyIndex?.spider,
-    ),
+    name: sourceName(brand, same, keyIndex?.spider),
     note,
   };
 }
@@ -169,11 +165,7 @@ function createHead(record: EditRecord, keyIndex: KeyIndex | undefined): SourceH
   return {
     href: atpHref(record),
     title: 'This spot on the AllThePlaces map',
-    name: sourceName(
-      atpFromChanges(record.changes).brand,
-      (same.length > 0 ? same : record.sources).map((s) => s.spider),
-      keyIndex?.spider,
-    ),
+    name: sourceName(atpFromChanges(record.changes).brand, same.length > 0 ? same : record.sources, keyIndex?.spider),
   };
 }
 
