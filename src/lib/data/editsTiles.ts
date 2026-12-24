@@ -116,11 +116,16 @@ export interface TagChange {
   approved?: boolean;
 }
 
+// A name to show for a spider: a string for readers of any language, or
+// one for each of several languages, by BCP 47 tag.
+export type SpiderName = string | Readonly<Record<string, string>>;
+
 // One entry of an edit's `sources`: the AllThePlaces feature it rests on.
 export interface EditSource {
   spider: string;
-  // A name to show for the spider, from details.zip.
-  spiderName?: string;
+  // Only from details.zip, since brawer/osmdiffs#1336, and only for
+  // spiders that have one.
+  spiderName?: SpiderName;
   // The source's row in conflated.parquet, under which conflated.pmtiles
   // has all of its AllThePlaces tags (brawer/osmdiffs#1138). Missing in
   // files from before that.
@@ -451,8 +456,8 @@ export interface ContextRecord {
   // at AllThePlaces' position otherwise.
   position: Position;
   spider?: string;
-  // A name to show for the spider, from details.zip.
-  spiderName?: string;
+  // As EditSource's.
+  spiderName?: SpiderName;
   fetched?: string;
   relation?: string;
   rule?: string;
