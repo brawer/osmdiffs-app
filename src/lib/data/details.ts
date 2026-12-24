@@ -24,6 +24,7 @@ import {
   EDITS_LAYER,
   iconOf,
   NEAREST_LIMIT_METERS,
+  parseOsmRef,
   parseSources,
   warnedShiftDeg,
   type ClassKey,
@@ -33,6 +34,7 @@ import {
   type EditSource,
   type EditsTiles,
   type EditWarning,
+  type NoEdit,
   type OsmMatch,
   type OsmRef,
   type OsmType,
@@ -71,6 +73,8 @@ export interface DetailRow {
     proposed: { key: string; value: string | null; approved: boolean; reason: string }[];
     warnings?: EditWarning[];
   };
+  // On a row that led to no edit, why, in the shape of a warning.
+  no_edit?: { code: string; params?: string[] };
 }
 
 // Reads a block. A JSON string may hold other Unicode line breaks, such
@@ -256,6 +260,20 @@ export function editRecord(point: DetailPoint, rows: readonly DetailRow[]): Edit
   return record;
 }
 
+// Why a row led to no edit. The block often has the row of a similar
+// element too, since that is nearby, and with it the element's name.
+function noEditOf({ no_edit: why }: DetailRow, rows: readonly DetailRow[]): NoEdit | undefined {
+  if (!why) return undefined;
+  const refs = why.code === 'similar_nearby' ? new Set(why.params) : [];
+  const similar = [...refs].flatMap((param) => {
+    const ref = parseOsmRef(param);
+    if (!ref) return [];
+    const name = rows.find((r) => r.osm?.type === ref.type && r.osm.id === ref.id)?.osm?.tags.name;
+    return [{ ...ref, ...(name && { name }) }];
+  });
+  return { code: why.code, similar };
+}
+
 // A place that led to no edit, from its point and its block.
 export function contextRecord(point: DetailPoint, rows: readonly DetailRow[]): ContextRecord | undefined {
   const row = findRow(rows, point);
@@ -289,6 +307,8 @@ export function contextRecord(point: DetailPoint, rows: readonly DetailRow[]): C
   }
   if (osm?.shape) detail.shape = shapeOf(osm.shape);
   if (atp.address_line) detail.addressLine = atp.address_line;
+  const noEdit = noEditOf(row, rows);
+  if (noEdit) detail.noEdit = noEdit;
   const shift = warnedShiftDeg(row.warnings ?? []);
   if (shift !== undefined) detail.positionShiftDeg = shift;
   if (point.likelyShiftDeg !== undefined) detail.likelyShiftDeg = point.likelyShiftDeg;

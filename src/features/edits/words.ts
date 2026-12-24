@@ -8,7 +8,7 @@
 
 import type { Position } from 'geojson';
 import { correctedShiftDeg, distanceMeters, parseOsmRef, type EditWarning, type OsmRef } from '../../lib/data/editsTiles.ts';
-import { t } from '../../lib/messages.ts';
+import { t, type MessageId } from '../../lib/messages.ts';
 import { publishedPosition } from '../conflation/cameraCorrection.ts';
 import { formatMeters } from './format.ts';
 import type { TagRow, TagState } from './tagDiff.ts';
@@ -211,3 +211,34 @@ export function warningText(warning: EditWarning, hostName: string | undefined, 
 
 // Short hints under a card that a warning concerns.
 export const WARNING_HINT = 'See the warning above.';
+
+// The messages for why a place led to no edit, by code: one that does
+// without the brand, and one that names it, if the sentence would.
+const NO_EDIT_MESSAGES: ReadonlyMap<string, { plain: MessageId; brand?: MessageId }> = new Map([
+  ['no_change', { plain: 'no_edit.no_change' }],
+  ['unhealthy_spider', { plain: 'no_edit.unhealthy_spider', brand: 'no_edit.unhealthy_spider.brand' }],
+  ['charging_station', { plain: 'no_edit.charging_station' }],
+  ['no_kind', { plain: 'no_edit.no_kind' }],
+  ['no_position', { plain: 'no_edit.no_position' }],
+  ['kind', { plain: 'no_edit.kind' }],
+  ['similar_nearby', { plain: 'no_edit.similar_nearby' }],
+  ['spider_position', { plain: 'no_edit.spider_position', brand: 'no_edit.spider_position.brand' }],
+  ['spider_country_position', { plain: 'no_edit.spider_country_position', brand: 'no_edit.spider_country_position.brand' }],
+  ['shared_position', { plain: 'no_edit.shared_position', brand: 'no_edit.shared_position.brand' }],
+  ['twin', { plain: 'no_edit.twin', brand: 'no_edit.twin.brand' }],
+  ['moved', { plain: 'no_edit.moved', brand: 'no_edit.moved.brand' }],
+  ['matched_site', { plain: 'no_edit.matched_site' }],
+  ['host_far', { plain: 'no_edit.host_far' }],
+  ['coarse_position', { plain: 'no_edit.coarse_position' }],
+  ['incomplete', { plain: 'no_edit.incomplete' }],
+  ['unnamed', { plain: 'no_edit.unnamed' }],
+]);
+
+// Why a place from AllThePlaces led to no edit (`no_edit` in
+// details.zip), as one sentence for readers who don't know the pipeline.
+// Unlike above, a code the app doesn't know yet says nothing.
+export function noEditText(code: string, brand?: string): string | undefined {
+  const messages = NO_EDIT_MESSAGES.get(code);
+  if (!messages) return undefined;
+  return brand && messages.brand ? t(messages.brand, { brand }) : t(messages.plain);
+}

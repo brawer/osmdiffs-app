@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { classLabel } from '../features/edits/classes.ts';
 import { setAppLanguage } from './language.ts';
-import { formatMessage, t, taggedIds, tagMessage, type Catalogs } from './messages.ts';
+import { formatMessage, splitMessage, t, taggedIds, tagMessage, type Catalogs } from './messages.ts';
 
 const CATALOGS: Catalogs = {
   en: { hello: 'Hello', count: '{$count :number} edits', only_en: 'Only English' },
@@ -41,6 +41,24 @@ describe('formatMessage', () => {
     expect(formatMessage(CATALOGS, 'de-CH', 'count', { count: 12345 })).toBe(`${swiss} Änderungen`);
     expect(formatMessage(CATALOGS, 'de-DE', 'count', { count: 12345 })).toBe('12.345 Änderungen');
     expect(formatMessage(CATALOGS, 'fr', 'count', { count: 12345 })).toBe('12,345 edits');
+  });
+});
+
+describe('splitMessage', () => {
+  const catalogs: Catalogs = { en: { a: 'See {$links}, or not.' }, de: { a: '{$links} ansehen.' }, et: { a: 'Vaata.' } };
+  const split = (language: string) => {
+    const { before, after, locale } = splitMessage(catalogs, language, 'a', 'links');
+    return [before, after].map((s) => s.replace(/[\u2066-\u2069]/g, '')).concat(locale);
+  };
+
+  it('gives the text around a variable, wherever the translation has it', () => {
+    expect(split('en')).toEqual(['See ', ', or not.', 'en']);
+    expect(split('de-CH')).toEqual(['', ' ansehen.', 'de-CH']);
+    expect(split('fr')).toEqual(['See ', ', or not.', 'en']);
+  });
+
+  it('has all text before a variable that the translation lacks', () => {
+    expect(split('et')).toEqual(['Vaata.', '', 'et']);
   });
 });
 

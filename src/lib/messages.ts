@@ -19,18 +19,18 @@ export type Catalogs = Readonly<Record<string, Readonly<Record<string, string>> 
 
 const formatters = new WeakMap<Catalogs, Map<string, MessageFormat>>();
 
-// Formats message `id` in `language`: the translation for the language, or
-// for a more general one (de-CH, then de), else the English message. The
-// message is formatted for the reader's language even when it falls back
-// to a more general one, so that de-CH gets Swiss number formatting from
-// a translation into German, but English stays English. A value can be a
-// function that gets this language, such as for a distance with its unit.
-export function formatMessage(
-  catalogs: Catalogs,
-  language: string,
-  id: string,
-  values?: Record<string, unknown>,
-): string {
+type Values = Record<string, unknown>;
+
+interface Found {
+  mf: MessageFormat;
+  // The language of the message's text, and the one to format it for.
+  tag: string;
+  locale: string;
+}
+
+// The formatter of message `id` for `language`, as formatMessage() picks
+// it, or undefined if there is no such message.
+function findMessage(catalogs: Catalogs, language: string, id: string): Found | undefined {
   let cache = formatters.get(catalogs);
   if (!cache) {
     cache = new Map();
@@ -47,14 +47,59 @@ export function formatMessage(
       mf = new MessageFormat(locale, source);
       cache.set(key, mf);
     }
-    const resolved =
-      values &&
-      Object.fromEntries(
-        Object.entries(values).map(([name, value]) => [name, typeof value === 'function' ? (value(locale) as unknown) : value]),
-      );
-    return mf.format(resolved, (error) => console.warn(`message ${id} in ${tag}:`, error));
+    return { mf, tag, locale };
   }
-  return id;
+  return undefined;
+}
+
+function resolveValues(values: Values | undefined, locale: string): Values | undefined {
+  return (
+    values &&
+    Object.fromEntries(
+      Object.entries(values).map(([name, value]) => [name, typeof value === 'function' ? (value(locale) as unknown) : value]),
+    )
+  );
+}
+
+// Formats message `id` in `language`: the translation for the language, or
+// for a more general one (de-CH, then de), else the English message. The
+// message is formatted for the reader's language even when it falls back
+// to a more general one, so that de-CH gets Swiss number formatting from
+// a translation into German, but English stays English. A value can be a
+// function that gets this language, such as for a distance with its unit.
+export function formatMessage(catalogs: Catalogs, language: string, id: string, values?: Values): string {
+  const found = findMessage(catalogs, language, id);
+  if (!found) return id;
+  const { mf, tag, locale } = found;
+  return mf.format(resolveValues(values, locale), (error) => console.warn(`message ${id} in ${tag}:`, error));
+}
+
+// The text of a message around one of its variables, for a value that
+// isn't text, such as links.
+export interface SplitMessage {
+  before: string;
+  after: string;
+  // The language it is formatted for, for the text in between.
+  locale: string;
+}
+
+// Formats a message like formatMessage(), but leaves out the variable
+// `name` and splits the text there. If a translation lacks the variable,
+// all of its text is `before`.
+export function splitMessage(catalogs: Catalogs, language: string, id: string, name: string): SplitMessage {
+  const found = findMessage(catalogs, language, id);
+  if (!found) return { before: id, after: '', locale: language };
+  const { mf, tag, locale } = found;
+  const split: SplitMessage = { before: '', after: '', locale };
+  let side: 'before' | 'after' = 'before';
+  // A value of no type that MessageFormat knows comes out as it is.
+  const gap = {};
+  const parts = mf.formatToParts({ [name]: gap }, (error) => console.warn(`message ${id} in ${tag}:`, error));
+  for (const part of parts) {
+    if ('value' in part && part.value === gap) side = 'after';
+    else if ('value' in part) split[side] += String(part.value);
+  }
+  return split;
 }
 
 // Whether messages carry their ids, for screenshots (see tagMessage()).
@@ -62,9 +107,15 @@ const tagging = globalThis.location !== undefined && new URLSearchParams(globalT
 
 // A message in the interface language, with the values for its variables,
 // such as t('edits.count', { count: 3 }).
-export function t(id: MessageId, values?: Record<string, unknown>): string {
+export function t(id: MessageId, values?: Values): string {
   const text = formatMessage(catalogs, appLanguage(), id, values);
   return tagging ? tagMessage(id, text) : text;
+}
+
+// A message in the interface language, split at its variable `name`.
+export function tSplit(id: MessageId, name: string): SplitMessage {
+  const split = splitMessage(catalogs, appLanguage(), id, name);
+  return tagging ? { ...split, after: tagMessage(id, split.after) } : split;
 }
 
 // For the screenshots that translators see on Weblate, the page can be

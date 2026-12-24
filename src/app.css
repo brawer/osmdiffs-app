@@ -1520,6 +1520,17 @@ button.legend-card__row:hover {
   color: var(--ink-soft);
 }
 
+/* Why a place led to no edit, right under the box that says so and in
+   line with its text. */
+.edit__why {
+  margin: -4px 12px 14px;
+  margin-inline-start: 45px;
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
 /* What to know before the tags (StatusBox.tsx): a rounded box of lines
    like the contact card's groups, with the same columns for icon and
    text. Warnings are only marked by their icon, since a yellow ground

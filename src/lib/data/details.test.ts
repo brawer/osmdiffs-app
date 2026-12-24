@@ -197,6 +197,36 @@ describe('DetailsLookup', () => {
     expect(await details.lookupContext(AT, { spider: 'other' })).toBeUndefined();
   });
 
+  it('says why a place led to no edit, and which elements are similar', async () => {
+    const place = (fid: number, no_edit?: DetailRow['no_edit']): DetailRow => ({
+      fid,
+      match: { relation: 'missing_in_osm' },
+      atp: { spider: 'post', tags: {} },
+      ...(no_edit && { no_edit }),
+    });
+    const { where, fetchFn } = archive([
+      same,
+      place(21, { code: 'similar_nearby', params: ['way/456', 'node/9', 'way/456', 'odd'] }),
+      place(22, { code: 'twin', params: ['node/9'] }),
+      place(23, { code: 'twin' }),
+      place(24),
+    ]);
+    const details = new DetailsLookup('details.zip', tiles(), fetchFn);
+    const why = async (fid: number) =>
+      (await details.context(detailPoint('context', { ...where[0]!, fid, kind: 'unmatched' }, AT)!))!.detail!.noEdit;
+    // The block has a row of node/9, and so its name.
+    expect(await why(21)).toEqual({
+      code: 'similar_nearby',
+      similar: [
+        { type: 'way', id: 456 },
+        { type: 'node', id: 9, name: 'Post' },
+      ],
+    });
+    expect(await why(22)).toEqual({ code: 'twin', similar: [] });
+    expect(await why(23)).toEqual({ code: 'twin', similar: [] });
+    expect(await why(24)).toBeUndefined();
+  });
+
   it('adds the link line to a place from a key’s GeoJSON', async () => {
     const { where, fetchFn } = archive([shop, cafe, atm]);
     const props = { ...where[0]!, id: 'aa' };

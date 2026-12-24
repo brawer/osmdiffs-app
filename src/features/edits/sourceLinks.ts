@@ -28,6 +28,11 @@ type IndexNames = Readonly<Record<string, { name?: string }>>;
 // A source, or a place that led to no edit.
 type Named = { spider: string; spiderName?: SpiderName | undefined };
 
+// A spider's name in the interface language, if it has one.
+export function spiderDisplayName(spiderName: SpiderName | undefined): string | undefined {
+  return (typeof spiderName === 'object' ? pickLanguage(spiderName) : spiderName) || undefined;
+}
+
 // What to call a spider: its name in the interface language, such as
 // "Stadt Zürich", or else its ID. Releases from before
 // brawer/osmdiffs#1336 have names only in the index of edits-by-key.zip,
@@ -37,8 +42,7 @@ export function spiderLabel(
   { spider, spiderName }: Named,
   names?: IndexNames | undefined,
 ): string {
-  const name = typeof spiderName === 'object' ? pickLanguage(spiderName) : spiderName;
-  return name || names?.[spider]?.name || spider;
+  return spiderDisplayName(spiderName) || names?.[spider]?.name || spider;
 }
 
 // What to call the AllThePlaces side of a place: its brand there, such

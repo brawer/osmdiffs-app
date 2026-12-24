@@ -73,3 +73,95 @@ warning.datum.converted.text:
   message: "The store’s coordinates seem to be in the Chinese system {$system}, which is off by a few hundred meters, so we converted them. Check that the place is where the map shows it."
   note: Shown below warning.datum.converted.lead. {$system} is the name of a coordinate system that Chinese maps use instead of WGS-84, either GCJ-02 or BD-09.
   examples: { system: GCJ-02 }
+
+# Why we suggest no change for a place, as one sentence below "No changes
+# suggested." or "Not suggested as a new place." in the panel. Written for
+# readers who don't know how OSMDiffs works: "the listing" is what a company
+# publishes about its places, and "the map" is OpenStreetMap. The codes are
+# those of `no_edit` in details.zip. A sentence that names the company also
+# comes without the name, for places where we don't know it.
+no_edit.no_change:
+  message: "OpenStreetMap already has this place, and we found nothing to update."
+  note: "Says why we suggest no change for a place."
+no_edit.unhealthy_spider:
+  message: "This week’s data from this source looked unreliable, so we skipped all of its places."
+  note: "Says why we suggest no change for a place. Used when we don’t know the company’s name."
+no_edit.unhealthy_spider.brand:
+  message: "This week’s data from {$brand} looked unreliable, so we skipped all of its places."
+  note: "Says why we suggest no change for a place. {$brand} is the name of the company."
+  examples: { brand: Lidl }
+no_edit.charging_station:
+  message: "We don’t suggest changes for charging stations yet."
+  note: "Says why we suggest no change for a place. For charging stations for electric cars."
+no_edit.no_kind:
+  message: "We couldn’t tell what kind of place this is."
+  note: "Says why we suggest no change for a place."
+no_edit.no_position:
+  message: "The listing for this place doesn’t say where it is."
+  note: "Says why we suggest no change for a place. “The listing” is what a company publishes about its places."
+no_edit.kind:
+  message: "This is a kind of place that we don’t add to the map, such as a post box."
+  note: "Says why we suggest no change for a place. Post boxes are an example of a kind of place that isn’t added."
+no_edit.similar_nearby:
+  message: "OpenStreetMap already has a similar place nearby, which may be this one."
+  note: "Says why we suggest no change for a place."
+no_edit.similar_nearby.links:
+  message: "OpenStreetMap already has a similar place nearby, which may be this one: {$links}."
+  note: "Says why we suggest no change for a place. {$links} is one or more links to places on openstreetmap.org, each with the name of the place, or no_edit.similar_nearby.this if we don’t know its name."
+  examples: { links: Sample Bookstore }
+no_edit.similar_nearby.this:
+  message: "this place"
+  note: "A link to a place without a known name, as {$links} in no_edit.similar_nearby.links."
+no_edit.similar_nearby.that:
+  message: "that place"
+  note: "Like no_edit.similar_nearby.this, for a second place, as in “this place or that place”."
+no_edit.spider_position:
+  message: "The locations from this source are often off, so we can’t place this one on the map."
+  note: "Says why we suggest no change for a place. The positions that the company publishes are often inaccurate. Used when we don’t know the company’s name."
+no_edit.spider_position.brand:
+  message: "{$brand}’s locations are often off, so we can’t place this one on the map."
+  note: "Says why we suggest no change for a place. The positions that the company publishes are often inaccurate. {$brand} is the name of the company."
+  examples: { brand: Lidl }
+no_edit.spider_country_position:
+  message: "The locations from this source are often off in this country, so we can’t place this one on the map."
+  note: "Says why we suggest no change for a place. The positions that the company publishes for this country are often inaccurate. Used when we don’t know the company’s name."
+no_edit.spider_country_position.brand:
+  message: "{$brand}’s locations are often off in this country, so we can’t place this one on the map."
+  note: "Says why we suggest no change for a place. The positions that the company publishes for this country are often inaccurate. {$brand} is the name of the company."
+  examples: { brand: Lidl }
+no_edit.shared_position:
+  message: "Several places are listed at the same spot, so we can’t tell where this one is."
+  note: "Says why we suggest no change for a place. Used when we don’t know the company’s name."
+no_edit.shared_position.brand:
+  message: "Several {$brand} places are listed at the same spot, so we can’t tell where this one is."
+  note: "Says why we suggest no change for a place. {$brand} is the name of the company."
+  examples: { brand: Lidl }
+no_edit.twin:
+  message: "This place is listed twice, and we used the other listing."
+  note: "Says why we suggest no change for a place. “The listing” is what a company publishes about its places. Used when we don’t know the company’s name."
+no_edit.twin.brand:
+  message: "{$brand} lists this place twice, and we used the other listing."
+  note: "Says why we suggest no change for a place. “The listing” is what a company publishes about its places. {$brand} is the name of the company."
+  examples: { brand: Lidl }
+no_edit.moved:
+  message: "OpenStreetMap has a similar place nearby that may have closed, so this is probably the same place at a new address."
+  note: "Says why we suggest no change for a place. Used when we don’t know the company’s name."
+no_edit.moved.brand:
+  message: "OpenStreetMap has a {$brand} place nearby that may have closed, so this is probably the same place at a new address."
+  note: "Says why we suggest no change for a place. {$brand} is the name of the company."
+  examples: { brand: Lidl }
+no_edit.matched_site:
+  message: "This is probably part of a place that’s already on the map nearby, such as the shop at a fuel station."
+  note: "Says why we suggest no change for a place."
+no_edit.host_far:
+  message: "This place is listed as being inside another one, but the two are too far apart."
+  note: "Says why we suggest no change for a place. Such as a shop that is listed as being in a shopping center."
+no_edit.coarse_position:
+  message: "The listing for this place only gives a rough location, so we can’t place it on the map."
+  note: "Says why we suggest no change for a place. “The listing” is what a company publishes about its places."
+no_edit.incomplete:
+  message: "The listing for this place doesn’t say clearly what kind of place it is."
+  note: "Says why we suggest no change for a place. “The listing” is what a company publishes about its places."
+no_edit.unnamed:
+  message: "The listing for this place has no name, so we can’t tell which place it is."
+  note: "Says why we suggest no change for a place. “The listing” is what a company publishes about its places."

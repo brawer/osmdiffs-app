@@ -25,6 +25,7 @@ import { relationLabel } from '../conflation/relations.ts';
 import { classLabel } from './classes.ts';
 import { formatMeters } from './format.ts';
 import IconDisc from './IconDisc.tsx';
+import NoEditReason from './NoEditReason.tsx';
 import { OsmVersion, SourceLabel, type SourceHead } from './SourceLabel.tsx';
 import { atpMapUrl, osmLink, osmUrl, sourceName, spiderLabel } from './sourceLinks.ts';
 import ContactCard from './ContactCard.tsx';
@@ -138,6 +139,7 @@ export default function ContextDetail({ detail, osm, keyIndex, correction, draft
         <h2 className="edit__title">{name}</h2>
       </header>
       <StatusBox lines={contextStatus(record, osm, correction, record.brand ?? row?.atpTags.brand ?? atpName)} />
+      <NoEditReason record={record} stale={changed || osm.status === 'deleted'} />
       <dl className="edit__facts">
         {record.osm && !compared && (
           <>

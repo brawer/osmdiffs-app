@@ -110,8 +110,8 @@ export function contextStatus(
   const unchecked = uncheckedStatus(osm);
   if (unchecked) lines.push(unchecked);
   const matched = record.kind === 'matched';
-  // Why there is no edit comes back once details.zip has it
-  // (brawer/osmdiffs#1335). Until then, don't claim that OpenStreetMap
+  // Why there is no edit is said below the box (NoEditReason.tsx), and
+  // only in releases that have it. So don't claim here that OpenStreetMap
   // agrees: the spider may have looked broken, for example.
   if (!matched) lines.push({ level: 'warning', title: 'Not suggested as a new place.' });
   else if (lines.length === 0) lines.push({ level: 'ok', title: 'No changes suggested.' });
