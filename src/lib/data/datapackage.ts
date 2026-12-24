@@ -20,7 +20,6 @@ const FIRST_LOAD_RETRY_MS = 60 * 1000;
 // later version can use them without touching this module.
 export type ResourceName =
   | 'conflated'
-  | 'conflated-tiles'
   | 'details'
   | 'edits-tiles'
   | 'edits-by-key'

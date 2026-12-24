@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { FileMetaData } from 'hyparquet';
 import { bboxBounds } from './bbox.ts';
-import { dateInName, distanceBins, hasSplitLeftOut, previousFile, readCameraStats, readSpiderStats, toSpiderStats } from './spiderStats.ts';
+import { dateInName, distanceBins, hasSplitLeftOut, previousFile, readSpiderStats, toSpiderStats } from './spiderStats.ts';
 
 // Written by `osmdiffs conflate` from the pipeline's own test data.
 function fixture(name = 'spider-stats.parquet'): ArrayBuffer {
@@ -230,32 +230,6 @@ describe('bboxBounds', () => {
       [177, -19],
       [181, -16],
     ]);
-  });
-});
-
-describe('readCameraStats', () => {
-  it('gives the same counts as the whole file', async () => {
-    const { spiders } = await readSpiderStats(fixture());
-    for (const s of spiders) {
-      const camera = await readCameraStats(fixture(), s.spider);
-      expect(camera).toMatchObject({
-        exactCoordsHits: s.exactCoordsHits,
-        googleCameraCoordsHits: s.googleCameraCoordsHits,
-        googleCameraCoordsControl: s.googleCameraCoordsControl,
-        googleCameraCoordsOffsetDeg: s.googleCameraCoordsOffsetDeg,
-      });
-    }
-  });
-
-  it('is undefined for a spider that is not in the file', async () => {
-    expect(await readCameraStats(fixture(), 'no_such_spider')).toBeUndefined();
-  });
-
-  it('copes with files that lack the columns', async () => {
-    const name = 'spider-stats-before-osmdiffs-1002.parquet';
-    const { spiders } = await readSpiderStats(fixture(name));
-    const camera = await readCameraStats(fixture(name), spiders[0]!.spider);
-    expect(camera?.googleCameraCoordsHits).toBe(spiders[0]!.googleCameraCoordsHits);
   });
 });
 

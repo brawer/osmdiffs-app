@@ -4,7 +4,7 @@
 import { deflateRawSync } from 'node:zlib';
 import type { Geometry, Position } from 'geojson';
 import { describe, expect, it, vi } from 'vitest';
-import { conflatedRow, detailPoint, DetailsLookup, linkEnd, MAX_SEARCHED_BLOCKS, parseBlock, type DetailRow } from './details.ts';
+import { detailPoint, DetailsLookup, linkEnd, MAX_SEARCHED_BLOCKS, parseBlock, type DetailRow } from './details.ts';
 import type { EditsTiles, Properties, TileFeature } from './editsTiles.ts';
 
 const AT: Position = [8.54, 47.37];
@@ -140,7 +140,7 @@ describe('DetailsLookup', () => {
       ],
       detail: { osmTags: shop.osm!.tags, atpTags: shop.atp!.tags, addressLine: shop.atp!.address_line },
     });
-    expect(edit!.detail!.shape!.features).toHaveLength(1);
+    expect(edit!.detail.shape!.features).toHaveLength(1);
     // Of the rows' warnings, those that go with this edit.
     expect(edit!.warnings.map((w) => w.code)).toEqual(['sources_disagree', 'position_corrected']);
 
@@ -152,14 +152,31 @@ describe('DetailsLookup', () => {
     expect(t.search).not.toHaveBeenCalled();
   });
 
-  it('tells two edits that share an id by their first source', async () => {
-    const twin = { ...cafe, fid: 13, edit: { ...cafe.edit!, sources: [13] }, atp: { spider: 'twin', tags: {} } };
-    const { where, fetchFn } = archive([cafe, twin]);
-    const details = new DetailsLookup('details.zip', tiles(), fetchFn);
-    const spider = async (props: Properties) =>
-      (await details.edit(detailPoint('edits', { ...where[0]!, id: 'bb', ...props }, AT)!))?.sources[0]?.spider;
-    expect(await spider({ sources: '[{"fid":13,"spider":"twin"}]' })).toBe('twin');
-    expect(await spider({})).toBe('coffee');
+  it('says how far a position was moved only if the edit has one source that is the place', async () => {
+    const twin = { ...shop, fid: 13, edit: undefined } as unknown as DetailRow;
+    const shift = async (rows: DetailRow[], sources: number[]) => {
+      const first = { ...shop, edit: { ...shop.edit!, sources } };
+      const { where, fetchFn } = archive([first, ...rows]);
+      const details = new DetailsLookup('details.zip', tiles(), fetchFn);
+      return (await details.edit(detailPoint('edits', { ...where[0]!, id: 'aa' }, AT)!))?.positionShiftDeg;
+    };
+    expect(await shift([], [10])).toBe(0.0022);
+    expect(await shift([atm], [10, 12])).toBe(0.0022);
+    expect(await shift([twin], [10, 13])).toBeUndefined();
+  });
+
+  it('finds an edit by id, or the nearest that agrees with a clicked overview point', async () => {
+    const { where, fetchFn } = archive([shop, cafe, atm]);
+    const near = feature('edits', { ...where[0]!, id: 'bb', class: 'food' });
+    const far = feature('edits', { ...where[0]!, id: 'aa', class: 'services' }, [8.541, 47.371]);
+    // Anew each time, so that no point is remembered.
+    const find = async (options?: Parameters<DetailsLookup['lookup']>[1]) =>
+      (await new DetailsLookup('details.zip', tiles(far, near), fetchFn).lookup(AT, options))?.id;
+    expect(await find()).toBe('bb');
+    expect(await find({ hint: { class: 'services' } })).toBe('aa');
+    expect(await find({ hint: { spider: 'atms' } })).toBe('aa');
+    expect(await find({ id: 'aa' })).toBe('aa');
+    expect(await find({ id: 'gone' })).toBeUndefined();
   });
 
   it('asks again for a block that failed', async () => {
@@ -191,9 +208,10 @@ describe('DetailsLookup', () => {
       spiderName: { de: 'Die Post', en: 'Swiss Post' },
       name: 'Post',
       osm: { type: 'node', id: 9, version: 2 },
+      distanceM: 30,
       atpPosition: [8.541, 47.37],
+      detail: { atpTags: { name: 'Post' }, osmTags: { name: 'Post' } },
     });
-    expect(conflatedRow(place)).toMatchObject({ atpTags: { name: 'Post' }, offsetMeters: 30, atpPosition: [8.541, 47.37] });
     expect(await details.lookupContext(AT, { spider: 'other' })).toBeUndefined();
   });
 
@@ -221,8 +239,20 @@ describe('DetailsLookup', () => {
     expect(await details.addLink(place)).toBeUndefined();
     expect(t.search).not.toHaveBeenCalled();
     const unmatched = (await details.lookupContext(AT, { spider: 'post', fid: 21 }))!;
-    expect(conflatedRow(unmatched)).toMatchObject({ likelyShiftDeg: 0.0022, atpPosition: [8.5402, 47.37] });
+    expect(unmatched).toMatchObject({ position: [8.5402, 47.37], detail: { likelyShiftDeg: 0.0022 } });
     expect(await details.lookupContext(AT, { spider: 'other' })).toBeUndefined();
+  });
+
+  it('reads how far off a position likely is from its warning, not from the point', async () => {
+    const missing: DetailRow = { fid: 30, match: { relation: 'missing_in_osm' }, atp: { spider: 'c_and_a', tags: {} } };
+    const suspect = { ...missing, fid: 31, warnings: [{ code: 'position_suspect', params: ['google_camera', '0.0022116'] }] };
+    const { where, fetchFn } = archive([missing, suspect]);
+    const details = new DetailsLookup('details.zip', tiles(), fetchFn);
+    const detail = async (fid: number) =>
+      (await details.context(detailPoint('context', { ...where[0]!, fid, kind: 'unmatched', likely_shift_deg: 0.001 }, AT)!))?.detail;
+    expect((await detail(31))?.likelyShiftDeg).toBe(0.0022116);
+    expect((await detail(31))?.positionShiftDeg).toBeUndefined();
+    expect(await detail(30)).not.toHaveProperty('likelyShiftDeg');
   });
 
   it('adds the link line to a place from a key’s GeoJSON', async () => {

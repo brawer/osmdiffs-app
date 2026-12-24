@@ -9,13 +9,8 @@
 // rows. The points of edits.pmtiles, from z13 on, and the features of a
 // GeoJSON key of edits-by-key.zip say where their block is, so a click
 // takes one range request, and a click on a neighbour often none.
-//
-// Releases from before that have no such file; EditsTiles then reads the
-// same from the tiles themselves. Both are a PlaceLookup, and give the
-// same records, but only those from here have a `detail`.
 
 import type { Geometry, Position } from 'geojson';
-import type { ConflatedRecord } from './conflatedTiles.ts';
 import { inflate, range } from './editsByKey.ts';
 import {
   classKey,
@@ -24,7 +19,6 @@ import {
   EDITS_LAYER,
   iconOf,
   NEAREST_LIMIT_METERS,
-  parseSources,
   warnedShiftDeg,
   type ClassKey,
   type ContextHint,
@@ -37,7 +31,7 @@ import {
   type OsmRef,
   type OsmType,
   type OverviewHint,
-  type PlaceLookup,
+  type PlaceDetail,
   type Properties,
   type SpiderName,
   type TagChange,
@@ -96,9 +90,7 @@ export function parseBlock(text: string): DetailRow[] {
 // and what only the map has.
 export interface DetailPoint {
   layer: 'edits' | 'context';
-  // An edit's id, or a context point's fid. An edit has its first
-  // source's fid too, in releases whose tiles still say so, since two
-  // edits can share an id by mistake.
+  // An edit's id, or a context point's fid.
   id?: string;
   fid?: number;
   // Where its block is in details.zip.
@@ -110,10 +102,6 @@ export interface DetailPoint {
   importance: number;
   // For a context point: "matched" or "unmatched".
   kind: string;
-  // For a place that OpenStreetMap lacks, how far east of the point it
-  // likely is, in degrees of longitude, if its spider's positions look
-  // copied from Google Maps.
-  likelyShiftDeg?: number;
   // Where AllThePlaces put the place, if 5 m or more away: the far end of
   // its link line in the tiles. For a place that led to no edit, newer
   // releases have it in details.zip.
@@ -142,20 +130,14 @@ export function detailPoint(
     kind: String(props.kind ?? ''),
     linkKnown: false,
   };
-  if (layer === 'edits') {
-    point.id = id as string;
-    const source = parseSources(props.sources)[0]?.fid;
-    if (source !== undefined) point.fid = source;
-  } else {
-    point.fid = fid as number;
-  }
+  if (layer === 'edits') point.id = id as string;
+  else point.fid = fid as number;
   const icon = iconOf(props);
   if (icon) point.icon = icon;
   // The context points of edits-by-key.zip have an icon since the release
   // that says in details.zip where AllThePlaces put them; there is no link
   // line to look for then.
   if (layer === 'context' && props.icon !== undefined) point.linkKnown = true;
-  if (typeof props.likely_shift_deg === 'number') point.likelyShiftDeg = props.likely_shift_deg;
   return point;
 }
 
@@ -179,9 +161,7 @@ function withLink(point: DetailPoint, atpPosition: Position | undefined): Detail
 
 // The point's record in its block.
 export function findRow(rows: readonly DetailRow[], point: Pick<DetailPoint, 'id' | 'fid'>): DetailRow | undefined {
-  if (point.id === undefined) return rows.find((r) => r.fid === point.fid);
-  const rowsOfEdit = rows.filter((r) => r.edit?.id === point.id);
-  return rowsOfEdit.find((r) => r.fid === point.fid) ?? rowsOfEdit[0];
+  return rows.find((r) => (point.id === undefined ? r.fid === point.fid : r.edit?.id === point.id));
 }
 
 // The warnings of the rows that go with their edit, as in edits.parquet:
@@ -242,6 +222,7 @@ export function editRecord(point: DetailPoint, rows: readonly DetailRow[]): Edit
     }
     return change;
   });
+  const detail: PlaceDetail = { osmTags, linkKnown: point.linkKnown };
   const record: EditRecord = {
     id: edit.id,
     action: edit.action,
@@ -251,7 +232,7 @@ export function editRecord(point: DetailPoint, rows: readonly DetailRow[]): Edit
     changes,
     warnings: editWarnings(edit, sources),
     sources: sources.flatMap(sourceOf),
-    detail: { osmTags, linkKnown: point.linkKnown },
+    detail,
   };
   if (point.icon) record.icon = point.icon;
   if (point.atpPosition) record.atpPosition = point.atpPosition;
@@ -262,11 +243,11 @@ export function editRecord(point: DetailPoint, rows: readonly DetailRow[]): Edit
   if (!create && row.osm) record.osm = { type: row.osm.type, id: row.osm.id, version: row.osm.version };
   const host = create ? hostOf(row) : undefined;
   if (host) record.host = host;
-  if (row.osm?.shape) record.detail!.shape = shapeOf(row.osm.shape);
+  if (row.osm?.shape) detail.shape = shapeOf(row.osm.shape);
   const place = (same[0] ?? (create ? row : undefined))?.atp;
   if (place) {
-    record.detail!.atpTags = place.tags;
-    if (place.address_line) record.detail!.addressLine = place.address_line;
+    detail.atpTags = place.tags;
+    if (place.address_line) detail.addressLine = place.address_line;
   }
   return record;
 }
@@ -276,6 +257,7 @@ export function contextRecord(point: DetailPoint, rows: readonly DetailRow[]): C
   const row = findRow(rows, point);
   if (!row?.atp) return undefined;
   const { atp, match, osm } = row;
+  const detail: PlaceDetail = { atpTags: atp.tags, linkKnown: point.linkKnown };
   const record: ContextRecord = {
     fid: row.fid,
     kind: point.kind,
@@ -283,9 +265,8 @@ export function contextRecord(point: DetailPoint, rows: readonly DetailRow[]): C
     position: point.position,
     spider: atp.spider,
     relation: match.relation,
-    detail: { atpTags: atp.tags, linkKnown: point.linkKnown },
+    detail,
   };
-  const detail = record.detail!;
   if (point.icon) record.icon = point.icon;
   if (atp.spider_name) record.spiderName = atp.spider_name;
   if (atp.fetched) record.fetched = atp.fetched;
@@ -307,29 +288,9 @@ export function contextRecord(point: DetailPoint, rows: readonly DetailRow[]): C
   if (atp.address_line) detail.addressLine = atp.address_line;
   const shift = warnedShiftDeg(row.warnings ?? []);
   if (shift !== undefined) detail.positionShiftDeg = shift;
-  const likely = warnedShiftDeg(row.warnings ?? [], 'position_suspect') ?? point.likelyShiftDeg;
+  const likely = warnedShiftDeg(row.warnings ?? [], 'position_suspect');
   if (likely !== undefined) detail.likelyShiftDeg = likely;
   return record;
-}
-
-// The same place as a row of conflated.pmtiles, where older releases
-// have its AllThePlaces side.
-export function conflatedRow(record: ContextRecord): ConflatedRecord | undefined {
-  const detail = record.detail;
-  if (!detail) return undefined;
-  const row: ConflatedRecord = {
-    relation: record.relation ?? '',
-    spider: record.spider ?? '',
-    atpTags: detail.atpTags ?? {},
-    osmTags: detail.osmTags ?? {},
-    atpPosition: record.atpPosition ?? record.position,
-  };
-  if (record.fid !== undefined) row.fid = record.fid;
-  if (record.rule) row.rule = record.rule;
-  if (record.distanceM !== undefined && record.distanceM >= 1) row.offsetMeters = record.distanceM;
-  if (detail.positionShiftDeg !== undefined) row.positionShiftDeg = detail.positionShiftDeg;
-  if (detail.likelyShiftDeg !== undefined) row.likelyShiftDeg = detail.likelyShiftDeg;
-  return row;
 }
 
 type Fetch = typeof fetch;
@@ -356,7 +317,7 @@ export type FeatureSearch = Pick<EditsTiles, 'search'>;
 // of the overview, the point is first looked for in the tiles. A place
 // that led to no edit is only on its spider's map, in edits-by-key.zip,
 // where `spiderPlaces` looks; older releases have it in the tiles too.
-export class DetailsLookup implements PlaceLookup {
+export class DetailsLookup {
   private readonly blocks = new Map<number, Promise<DetailRow[]>>();
   // Points already found, by "edit/<id>" or "row/<fid>".
   private readonly points = new Map<string, DetailPoint>();
@@ -462,6 +423,8 @@ export class DetailsLookup implements PlaceLookup {
     return undefined;
   }
 
+  // An edit by its id, or else the nearest that agrees with the hint;
+  // undefined if there is none, as for a link from an older week.
   async lookup(near: Position, { id, hint }: { id?: string; hint?: OverviewHint } = {}): Promise<EditRecord | undefined> {
     const known = id === undefined ? undefined : this.points.get(this.key({ id }));
     if (known) return this.edit(known);
@@ -484,6 +447,7 @@ export class DetailsLookup implements PlaceLookup {
     return point && this.edit(point);
   }
 
+  // The nearest place that led to no edit and agrees with the hint.
   async lookupContext(near: Position, { fid, spider, ...hint }: ContextHint = {}): Promise<ContextRecord | undefined> {
     const known = fid === undefined ? undefined : this.points.get(this.key({ fid }));
     if (known) return this.context(known);
@@ -534,7 +498,7 @@ export class DetailsLookup implements PlaceLookup {
   // of a GeoJSON key, which comes without its link line. The panel doesn't
   // wait for this. Undefined if that is known already.
   async addLink<T extends EditRecord | ContextRecord>(record: T): Promise<T | undefined> {
-    if (!record.detail || record.detail.linkKnown) return undefined;
+    if (record.detail.linkKnown) return undefined;
     const key = 'id' in record ? { id: record.id } : { fid: record.fid };
     const known = this.points.get(this.key(key));
     if (!known) return undefined;

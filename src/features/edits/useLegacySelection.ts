@@ -3,14 +3,16 @@
 
 // An old link of the matches map that selected an OpenStreetMap element,
 // `?sel=node/…`, `?sel=way/…` or `?sel=relation/…` (osmdiffs-app#61):
-// it now selects the element's edit, or else, in releases up to
-// 2026-12-23, its matched place from AllThePlaces that led to no edit. The element is looked for around the
-// link's camera, where the matches map was showing it, and if it isn't
-// there, around where it is on OpenStreetMap now.
+// it now selects the element's edit, or else, in releases from
+// before osmdiffs#1341, its matched place from AllThePlaces that led to no
+// edit. The element is looked for around the link's camera, where the
+// matches map was showing it, and if it isn't there, around where it is on
+// OpenStreetMap now.
 
 import type { Position } from 'geojson';
 import { useEffect, useRef, useState } from 'react';
-import type { OsmMatch, PlaceLookup } from '../../lib/data/editsTiles.ts';
+import type { DetailsLookup } from '../../lib/data/details.ts';
+import type { OsmMatch } from '../../lib/data/editsTiles.ts';
 import { lookupShape } from '../../lib/data/osmShape.ts';
 import type { Camera, OsmType, Selection } from '../../lib/route.ts';
 
@@ -44,7 +46,7 @@ async function livePosition(type: OsmType, id: number): Promise<Position | undef
 // Finds what an OpenStreetMap selection stands for, and hands it to
 // `onFound`, which replaces the selection.
 export function useLegacySelection(
-  tiles: PlaceLookup | null,
+  details: DetailsLookup | null,
   selection: Selection | undefined,
   camera: Camera | undefined,
   onFound: (match: OsmMatch) => void,
@@ -60,15 +62,15 @@ export function useLegacySelection(
   }, [onFound]);
 
   useEffect(() => {
-    if (!tiles || !key) return;
+    if (!details || !key) return;
     const [type, idText] = key.split('/') as [OsmType, string];
     const id = Number(idText);
     let stale = false;
     (async () => {
-      let match = start ? await tiles.lookupOsm([start.lng, start.lat], { type, id }) : undefined;
+      let match = start ? await details.lookupOsm([start.lng, start.lat], { type, id }) : undefined;
       if (!match) {
         const at = await livePosition(type, id).catch(() => undefined);
-        if (at) match = await tiles.lookupOsm(at, { type, id });
+        if (at) match = await details.lookupOsm(at, { type, id });
       }
       if (stale) return;
       if (match) onFoundRef.current(match);
@@ -80,7 +82,7 @@ export function useLegacySelection(
     return () => {
       stale = true;
     };
-  }, [tiles, key, start]);
+  }, [details, key, start]);
 
   if (!key) return { status: 'idle' };
   if (result && result.key === key) return result.state;

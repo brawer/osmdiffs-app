@@ -21,6 +21,7 @@ const record: EditRecord = {
   changes: [{ key: 'phone', old: null, new: '+41 44 000 00 00', reason: 'missing_in_osm' }],
   warnings: [],
   sources: [],
+  detail: { linkKnown: true },
 };
 
 const plan: PlannedChange[] = [

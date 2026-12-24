@@ -14,7 +14,7 @@
 // the ZIP without compression, so the map reads its tiles with range
 // requests at the key's `offset` plus the offsets inside the archive. At
 // z12, its context points have all the properties of a GeoJSON key's;
-// not in files from before 2026-12-24.
+// not in files from before osmdiffs#1341.
 //
 // No ZIP library is needed. `index.json` is the first entry, so its local
 // header is at offset 0: the 4 bytes at offset 18 are the length of its
@@ -79,7 +79,7 @@ export interface KeyContextFeature {
     fid: number;
     // "matched" or "unmatched".
     kind: string;
-    // Not in files from before 2026-12-24.
+    // Not in files from before osmdiffs#1341.
     icon?: string;
     class: string;
     importance: number;

@@ -14,7 +14,6 @@ import { useEffect } from 'react';
 import Link from '../../components/Link.tsx';
 import { toSpider } from '../../components/linkTo.ts';
 import type { KeyIndex } from '../../lib/data/editsByKey.ts';
-import type { ConflatedTiles } from '../../lib/data/conflatedTiles.ts';
 import type { EditRecord, EditSource } from '../../lib/data/editsTiles.ts';
 import { knownTags, type OsmElementState } from '../conflation/useOsmElement.ts';
 import { publishedPosition } from '../conflation/cameraCorrection.ts';
@@ -25,11 +24,10 @@ import IconDisc from './IconDisc.tsx';
 import ContactCard from './ContactCard.tsx';
 import type { SheetDraft } from './useSheetDraft.ts';
 import { applyPlan, planOf, type Decisions } from './plan.ts';
-import { atpFromChanges, osmFromChanges, sheetRows } from './sheetRows.ts';
+import { atpFromChanges, sheetRows } from './sheetRows.ts';
 import { OsmVersion, type SourceHead } from './SourceLabel.tsx';
 import { atpMapUrl, osmLink, osmUrl, sourceName, spiderLabel } from './sourceLinks.ts';
 import { qidsIn, tagRows } from './tagDiff.ts';
-import { samePlaceSource, useEditAtp } from './useEditAtp.ts';
 import type { EditDetailState } from './useEditDetail.ts';
 import StatusBox from './StatusBox.tsx';
 import { editStatus } from './status.ts';
@@ -40,14 +38,10 @@ const NO_DECISIONS: Decisions = {};
 
 // What to call the place: its name after the edit, or its brand, or what
 // kind of place it is.
-// The panel's title. In releases without details.zip, OpenStreetMap's tags
-// come from its API a moment after the panel opens, so until then the
-// title falls back on the name in the tiles, then on AllThePlaces' brand or name (its names are often
-// a branch label, so the brand goes first), then on the changed tags.
+// AllThePlaces' names are often a branch label, so its brand goes first.
 function title(record: EditRecord, after: Record<string, string>, atp: Record<string, string> | undefined): string {
   return (
     after.name ??
-    record.name ??
     atp?.brand ??
     atp?.name ??
     after.brand ??
@@ -55,6 +49,12 @@ function title(record: EditRecord, after: Record<string, string>, atp: Record<st
     atp?.operator ??
     classLabel(record.class)
   );
+}
+
+// The edit's first source that is the place itself, not one inside it,
+// such as an ATM in a shop.
+function samePlaceSource(record: EditRecord): EditSource | undefined {
+  return record.sources.find((s) => s.relation !== 'located_in');
 }
 
 interface FactsProps {
@@ -122,9 +122,6 @@ interface EditDetailProps {
   osm: OsmElementState;
   // The index of edits-by-key.zip, for the names of spiders and brands.
   keyIndex?: KeyIndex | undefined;
-  // conflated.pmtiles, for all AllThePlaces tags of the edit's place, in
-  // releases without details.zip.
-  conflated?: ConflatedTiles | null | undefined;
   // The mapper's decisions on the tag sheet; without them, it can't be
   // edited.
   draft?: SheetDraft | undefined;
@@ -189,16 +186,10 @@ function osmHead(element: NonNullable<EditRecord['osm']>, live: OsmElementState)
   };
 }
 
-export default function EditDetail({ detail, osm, keyIndex, conflated, draft }: EditDetailProps) {
+export default function EditDetail({ detail, osm, keyIndex, draft }: EditDetailProps) {
   const record = detail.status === 'ready' ? detail.record : undefined;
-  const atp = useEditAtp(conflated ?? null, record);
   // A new place's tags are those of the edit.
-  const atpTags =
-    record?.detail && record.action !== 'create'
-      ? record.detail.atpTags
-      : atp.status === 'done'
-        ? atp.row?.atpTags
-        : undefined;
+  const atpTags = record && record.action !== 'create' ? record.detail.atpTags : undefined;
   const live = knownTags(osm);
   const rows = record ? tagRows(record.changes, record.action === 'create' ? undefined : live) : [];
   const qids = record
@@ -217,7 +208,7 @@ export default function EditDetail({ detail, osm, keyIndex, conflated, draft }: 
     : record.action === 'create'
       ? sheetRows(rows, {}, atpFromChanges(record.changes))
       : record.osm
-        ? sheetRows(rows, live ?? osmFromChanges(record.changes), source ? (atpTags ?? atpFromChanges(record.changes)) : undefined)
+        ? sheetRows(rows, live ?? record.detail.osmTags ?? {}, atpTags)
         : undefined;
   const decisions = draft?.decisions ?? NO_DECISIONS;
   // The footer plans from the same lines.
@@ -240,7 +231,7 @@ export default function EditDetail({ detail, osm, keyIndex, conflated, draft }: 
   }
 
   const create = record.action === 'create';
-  const before = create ? {} : (live ?? osmFromChanges(record.changes));
+  const before = create ? {} : (live ?? record.detail.osmTags ?? {});
   const after = applyPlan(before, planOf(rowsOfSheet ?? [], decisions));
   const sourceHead = create ? createHead(record, keyIndex) : source ? atpHead(record, source, atpTags?.brand, keyIndex) : undefined;
   const warned = new Set(record.warnings.flatMap((w) => warningText(w, undefined).key ?? []));
@@ -252,7 +243,6 @@ export default function EditDetail({ detail, osm, keyIndex, conflated, draft }: 
       </header>
       <StatusBox lines={editStatus(record, osm)} />
       <Facts record={record} />
-      {record.osm && osm.status === 'loading' && <p className="edit__status">Checking OpenStreetMap…</p>}
       {rowsOfSheet && (create || (record.osm && osm.status !== 'deleted')) && (
         <section className="edit__section">
           <ContactCard
@@ -269,7 +259,7 @@ export default function EditDetail({ detail, osm, keyIndex, conflated, draft }: 
             atpHead={sourceHead}
             labelOf={labelOf}
             warnedKeys={warned}
-            addressLine={record.detail?.addressLine}
+            addressLine={record.detail.addressLine}
           />
         </section>
       )}

@@ -3,24 +3,26 @@
 
 // Everything the app knows about the format of edits.pmtiles, as
 // described in https://github.com/brawer/osmdiffs/blob/main/docs/outputs/EDITS_TILES.md.
-// Like conflated.pmtiles, the pipeline calls it a visualization aid whose
-// shape may change without notice, so its layer and property names live
-// here: a format change should touch this file and no other.
+// The pipeline calls it a visualization aid whose shape may change
+// without notice, so its layer and property names live here and in
+// details.ts, which reads the points' details.
 //
 // In short: a layer `edits` with one point per suggested edit. At z0–12
 // ("overview") a point has only `icon`, `class`, `action` and
 // `importance`, and the coarsest zooms keep only the most important
 // edits. At z13–14 ("detail") it also has the edit's `id`, and where its
-// details are in details.zip (details.ts). Releases from before
-// details.zip have them here instead: `changes`, `sources` and, for a
-// modify, `osm:type`/`osm:id`/`osm:version`. Where AllThePlaces put the place 5 m or more away, a
-// `part: "link"` line runs from there to the point.
+// details are in details.zip (details.ts). Where AllThePlaces put the
+// place 5 m or more away, a `part: "link"` line runs from there to the
+// point.
 //
-// In releases up to 2026-12-23, a second layer, `context`, from z10 on,
+// In releases from before osmdiffs#1341, a second layer, `context`, from z10 on,
 // has the AllThePlaces features that led to no edit: `kind: "matched"` at
 // the OpenStreetMap feature, and `kind: "unmatched"` at the AllThePlaces
-// position. Newer ones have them only on the maps of one spider, in
-// edits-by-key.zip (editsByKey.ts).
+// position. From z13 on, a point also has its `fid`, and where its details
+// are. Newer releases have them only on the maps of one spider or Wikidata
+// ID, in edits-by-key.zip (editsByKey.ts).
+//
+// The records that details.ts makes of an edit or place are here too.
 
 import { VectorTile } from '@mapbox/vector-tile';
 import type { Geometry, Position } from 'geojson';
@@ -113,8 +115,7 @@ export interface TagChange {
   reason: string;
   atp?: string;
   // Whether the pipeline pre-approves the change, so that it starts as
-  // edited in the tag sheet (brawer/osmdiffs#1175). Missing in older
-  // files, where every change counts as approved.
+  // edited in the tag sheet (brawer/osmdiffs#1175); if missing, it does.
   approved?: boolean;
 }
 
@@ -125,12 +126,9 @@ export type SpiderName = string | Readonly<Record<string, string>>;
 // One entry of an edit's `sources`: the AllThePlaces feature it rests on.
 export interface EditSource {
   spider: string;
-  // Only from details.zip, since brawer/osmdiffs#1336, and only for
-  // spiders that have one.
+  // Only for spiders that have one, since brawer/osmdiffs#1336.
   spiderName?: SpiderName;
-  // The source's row in conflated.parquet, under which conflated.pmtiles
-  // has all of its AllThePlaces tags (brawer/osmdiffs#1138). Missing in
-  // files from before that.
+  // The source's row in conflated.parquet.
   fid?: number;
   // The date the spider ran, such as "2026-11-20".
   fetched?: string;
@@ -139,9 +137,6 @@ export interface EditSource {
   sourceUrl?: string;
   rule?: string;
   distanceM?: number;
-  // As EditRecord's, but for this source; only in files that still have
-  // it next to the warning `position_corrected`, or from before that.
-  positionShiftDeg?: number;
 }
 
 // One entry of an edit's `warnings`: what a reviewer should check. What
@@ -150,20 +145,6 @@ export interface EditSource {
 export interface EditWarning {
   code: string;
   params: string[];
-}
-
-// The `position` of a source that matched at a corrected position, with
-// `position_shift_deg` saying how far east that is. The warning
-// `position_corrected` says the same, and will replace the two
-// (brawer/osmdiffs#1323).
-const GOOGLE_CAMERA_COORDS = 'google_camera_coords';
-
-// The `position_shift_deg` of an edit's source, or of an AllThePlaces
-// point of conflated.pmtiles, if its position was corrected.
-export function legacyShiftDeg(props: Record<string, unknown>): number | undefined {
-  return props.position === GOOGLE_CAMERA_COORDS && typeof props.position_shift_deg === 'number'
-    ? props.position_shift_deg
-    : undefined;
 }
 
 // How far east, in degrees of longitude, a position was moved, as a
@@ -194,7 +175,8 @@ export interface OsmRef {
   id: number;
 }
 
-// What only details.zip has about a place, as of the pipeline's run.
+// What the panel shows of a place besides the edit, as of the pipeline's
+// run.
 export interface PlaceDetail {
   // All tags of the AllThePlaces place; for an edit, of its first source
   // that is the same place. Undefined if there is none.
@@ -214,8 +196,7 @@ export interface PlaceDetail {
   linkKnown: boolean;
 }
 
-// One suggested edit, from details.zip, or else its detail feature
-// (z13–14).
+// One suggested edit, from its point and details.zip.
 export interface EditRecord {
   id: string;
   action: string;
@@ -239,132 +220,13 @@ export interface EditRecord {
   sources: EditSource[];
   // For a create inside another place: that place.
   host?: OsmRef & { name?: string };
-  // What to call the place after the edit, such as its name or brand, so
-  // the panel needs no OpenStreetMap fetch for its title. Not in tiles
-  // before brawer/osmdiffs#1148.
-  name?: string;
-  // Only from details.zip.
-  detail?: PlaceDetail;
-}
-
-function str(value: unknown): string | undefined {
-  return typeof value === 'string' && value !== '' ? value : undefined;
-}
-
-function list(value: unknown): string[] {
-  return typeof value === 'string' && value !== '' ? value.split(';') : [];
-}
-
-function parseJsonArray(value: unknown): Record<string, unknown>[] {
-  if (typeof value !== 'string') return [];
-  try {
-    const parsed: unknown = JSON.parse(value);
-    return Array.isArray(parsed) ? parsed.filter((e): e is Record<string, unknown> => typeof e === 'object' && e !== null) : [];
-  } catch {
-    return [];
-  }
-}
-
-function nullableString(value: unknown): string | null {
-  return typeof value === 'string' ? value : null;
-}
-
-export function parseChanges(value: unknown): TagChange[] {
-  return parseJsonArray(value).flatMap((c) => {
-    if (typeof c.key !== 'string') return [];
-    const change: TagChange = {
-      key: c.key,
-      old: nullableString(c.old),
-      new: nullableString(c.new),
-      reason: typeof c.reason === 'string' ? c.reason : '',
-    };
-    if (typeof c.atp === 'string') change.atp = c.atp;
-    if (typeof c.approved === 'boolean') change.approved = c.approved;
-    return [change];
-  });
-}
-
-export function parseSources(value: unknown): EditSource[] {
-  return parseJsonArray(value).flatMap((s) => {
-    if (typeof s.spider !== 'string') return [];
-    const source: EditSource = { spider: s.spider };
-    if (typeof s.fid === 'number') source.fid = s.fid;
-    if (typeof s.fetched === 'string') source.fetched = s.fetched;
-    if (typeof s.relation === 'string') source.relation = s.relation;
-    if (typeof s.atp_ref === 'string') source.atpRef = s.atp_ref;
-    if (typeof s.source_url === 'string') source.sourceUrl = s.source_url;
-    if (typeof s.rule === 'string') source.rule = s.rule;
-    if (typeof s.distance_m === 'number') source.distanceM = s.distance_m;
-    const shift = legacyShiftDeg(s);
-    if (shift !== undefined) source.positionShiftDeg = shift;
-    return [source];
-  });
-}
-
-// Files from before brawer/osmdiffs#1302 have a `;`-joined list with the
-// params after a colon, such as "sources_disagree:email;replaces_email",
-// instead of JSON.
-export function parseWarnings(value: unknown): EditWarning[] {
-  if (typeof value === 'string' && !value.trimStart().startsWith('[')) {
-    return list(value).flatMap((w) => {
-      const colon = w.indexOf(':');
-      const code = colon < 0 ? w : w.slice(0, colon);
-      const params = colon < 0 ? [] : w.slice(colon + 1).split(',').filter(Boolean);
-      return code ? [{ code, params }] : [];
-    });
-  }
-  return parseJsonArray(value).flatMap(({ code, params }) => {
-    if (typeof code !== 'string' || code === '') return [];
-    return [{ code, params: Array.isArray(params) ? params.filter((p): p is string => typeof p === 'string') : [] }];
-  });
+  detail: PlaceDetail;
 }
 
 // An element as a warning's params name it, such as "way/123".
 export function parseOsmRef(value: string): OsmRef | undefined {
   const [, type, id] = /^([a-z]+)\/([1-9][0-9]*)$/.exec(value) ?? [];
-  return osmRef(type, Number(id));
-}
-
-function osmRef(type: unknown, id: unknown): OsmRef | undefined {
-  if (typeof type !== 'string' || !OSM_TYPES.includes(type) || typeof id !== 'number') return undefined;
-  return { type: type as OsmType, id };
-}
-
-// An edit from its detail point's properties and position.
-export function parseEdit(props: Properties, position: Position): EditRecord | undefined {
-  const id = str(props.id);
-  if (!id || props.part !== undefined) return undefined;
-  const record: EditRecord = {
-    id,
-    action: String(props.action ?? ''),
-    class: classKey(props.class),
-    importance: typeof props.importance === 'number' ? props.importance : 0,
-    position,
-    changes: parseChanges(props.changes),
-    warnings: parseWarnings(props.warnings),
-    sources: parseSources(props.sources),
-  };
-  const same = record.sources.filter((s) => s.relation !== 'located_in');
-  if (same.length === 1) {
-    const shift = warnedShiftDeg(record.warnings) ?? same[0]!.positionShiftDeg;
-    if (shift !== undefined) record.positionShiftDeg = shift;
-  }
-  const icon = iconOf(props);
-  if (icon) record.icon = icon;
-  const name = str(props.name);
-  if (name) record.name = name;
-  const osm = osmRef(props['osm:type'], props['osm:id']);
-  if (osm) {
-    record.osm = osm;
-    if (typeof props['osm:version'] === 'number') record.osm.version = props['osm:version'];
-  }
-  const host = osmRef(props['host:type'], props['host:id']);
-  if (host) {
-    record.host = host;
-    const name = str(props['host:name']);
-    if (name) record.host.name = name;
-  }
-  return record;
+  return type !== undefined && OSM_TYPES.includes(type) ? { type: type as OsmType, id: Number(id) } : undefined;
 }
 
 // The tile at `zoom` that contains a position.
@@ -411,53 +273,10 @@ export interface OverviewHint {
   spider?: string | undefined;
 }
 
-function matchesHint(props: Properties, hint: OverviewHint | undefined): boolean {
-  if (!hint) return true;
-  return (
-    (hint.action === undefined || props.action === hint.action) &&
-    (hint.class === undefined || props.class === hint.class) &&
-    (hint.icon === undefined || props.icon === hint.icon) &&
-    (hint.spider === undefined || parseSources(props.sources).some((s) => s.spider === hint.spider))
-  );
-}
-
-// Finds an edit among the features of the detail tiles: by `id`, or else
-// the point nearest to `near` that agrees with the hint. Also picks up its
-// link line, whose far end is where AllThePlaces put the place.
-export function findEdit(
-  features: TileFeature[],
-  near: Position,
-  { id, hint }: { id?: string; hint?: OverviewHint } = {},
-): EditRecord | undefined {
-  let best: { feature: TileFeature; position: Position; distance: number } | undefined;
-  for (const f of features) {
-    const p = f.properties;
-    if (f.layer !== EDITS_LAYER || p.part !== undefined || typeof p.id !== 'string') continue;
-    if (id !== undefined ? p.id !== id : !matchesHint(p, hint)) continue;
-    const geometry = f.geometry();
-    if (geometry.type !== 'Point') continue;
-    const distance = distanceMeters(near, geometry.coordinates);
-    if (!best || distance < best.distance) best = { feature: f, position: geometry.coordinates, distance };
-  }
-  if (!best) return undefined;
-  const record = parseEdit(best.feature.properties, best.position);
-  if (!record) return undefined;
-  const link = features.find((f) => f.layer === EDITS_LAYER && f.properties.part === 'link' && f.properties.id === record.id);
-  if (link) {
-    const g = link.geometry();
-    if (g.type === 'LineString' && g.coordinates.length >= 2) {
-      // The line runs from AllThePlaces' position to the point.
-      const [first, last] = [g.coordinates[0]!, g.coordinates.at(-1)!];
-      record.atpPosition = distanceMeters(first, best.position) > distanceMeters(last, best.position) ? first : last;
-    }
-  }
-  return record;
-}
-
-// A place from AllThePlaces that led to no edit, from the detail of the
-// `context` layer.
+// A place from AllThePlaces that led to no edit, from its point in the
+// `context` layer and details.zip.
 export interface ContextRecord {
-  // The row in conflated.parquet, as in conflated.pmtiles.
+  // The row in conflated.parquet.
   fid?: number;
   // "matched": OpenStreetMap has it, and nothing changes; "unmatched":
   // OpenStreetMap lacks it, and it became no create.
@@ -478,45 +297,9 @@ export interface ContextRecord {
   host?: OsmRef & { name?: string };
   name?: string;
   brand?: string;
-  // Only from details.zip; without it, conflated.pmtiles has more.
-  detail?: PlaceDetail;
+  detail: PlaceDetail;
   // Where AllThePlaces put the place, if 5 m or more from `position`.
   atpPosition?: Position;
-}
-
-export function parseContext(props: Properties, position: Position): ContextRecord {
-  const record: ContextRecord = {
-    kind: String(props.kind ?? ''),
-    class: classKey(props.class),
-    position,
-  };
-  if (typeof props.fid === 'number') record.fid = props.fid;
-  const icon = iconOf(props);
-  if (icon) record.icon = icon;
-  for (const [key, prop] of [
-    ['spider', 'spider'],
-    ['fetched', 'fetched'],
-    ['relation', 'relation'],
-    ['rule', 'rule'],
-    ['name', 'atp:name'],
-    ['brand', 'atp:brand'],
-  ] as const) {
-    const value = str(props[prop]);
-    if (value) record[key] = value;
-  }
-  if (typeof props.distance_m === 'number') record.distanceM = props.distance_m;
-  const osm = osmRef(props['osm:type'], props['osm:id']);
-  if (osm) {
-    record.osm = osm;
-    if (typeof props['osm:version'] === 'number') record.osm.version = props['osm:version'];
-  }
-  const host = osmRef(props['host:type'], props['host:id']);
-  if (host) {
-    record.host = host;
-    const name = str(props['host:name']);
-    if (name) record.host.name = name;
-  }
-  return record;
 }
 
 // What a clicked context point says about itself, to find it again.
@@ -529,71 +312,21 @@ export interface ContextHint {
   fid?: number | undefined;
 }
 
-// The context point nearest to `near` that agrees with the hint.
-export function findContext(features: TileFeature[], near: Position, hint: ContextHint = {}): ContextRecord | undefined {
-  let best: { props: Properties; position: Position; distance: number } | undefined;
-  for (const f of features) {
-    const p = f.properties;
-    if (f.layer !== CONTEXT_LAYER || typeof p.fid !== 'number') continue;
-    if (hint.kind !== undefined && p.kind !== hint.kind) continue;
-    if (hint.class !== undefined && p.class !== hint.class) continue;
-    if (hint.spider !== undefined && p.spider !== hint.spider) continue;
-    if (hint.fid !== undefined && p.fid !== hint.fid) continue;
-    const geometry = f.geometry();
-    if (geometry.type !== 'Point') continue;
-    const distance = distanceMeters(near, geometry.coordinates);
-    if (!best || distance < best.distance) best = { props: p, position: geometry.coordinates, distance };
-  }
-  return best && parseContext(best.props, best.position);
-}
-
 // The edit of an OpenStreetMap element, or else its matched place that
-// led to no edit, among the features of the detail tiles. For an old link
+// led to no edit. For an old link
 // of the matches map, which selected places by their element
 // (osmdiffs-app#61). A place inside the element, which has it as its
 // host, doesn't count: many can share one.
 export type OsmMatch = { kind: 'edit'; record: EditRecord } | { kind: 'context'; record: ContextRecord };
 
-export function findByOsm(features: TileFeature[], ref: OsmRef): OsmMatch | undefined {
-  let context: ContextRecord | undefined;
-  for (const f of features) {
-    const p = f.properties;
-    if (p.part !== undefined || p['osm:type'] !== ref.type || p['osm:id'] !== ref.id) continue;
-    const geometry = f.geometry();
-    if (geometry.type !== 'Point') continue;
-    if (f.layer === EDITS_LAYER && typeof p.id === 'string') {
-      const record = findEdit(features, geometry.coordinates, { id: p.id });
-      if (record) return { kind: 'edit', record };
-    } else if (f.layer === CONTEXT_LAYER && !context && typeof p.fid === 'number') {
-      context = parseContext(p, geometry.coordinates);
-    }
-  }
-  return context && { kind: 'context', record: context };
-}
-
 // How far, in meters, a click on an overview point may be from its edit:
 // below z13, the overview snaps points to a coarse grid.
 export const NEAREST_LIMIT_METERS = 2000;
 
-// How the app finds the edits and places it shows: from the tiles
-// (EditsTiles), or from details.zip (DetailsLookup).
-export interface PlaceLookup {
-  // An edit by its id, or else the nearest that agrees with the hint;
-  // undefined if there is none, as for a link from an older week.
-  lookup(near: Position, options?: { id?: string; hint?: OverviewHint }): Promise<EditRecord | undefined>;
-  // The nearest place that led to no edit and agrees with the hint.
-  lookupContext(near: Position, hint?: ContextHint): Promise<ContextRecord | undefined>;
-  // The edit, or else the matched place, of an OpenStreetMap element.
-  lookupOsm(near: Position, ref: OsmRef): Promise<OsmMatch | undefined>;
-  // Completes a record with where AllThePlaces put the place, if that
-  // takes another request; undefined if there is nothing to add.
-  addLink?<T extends EditRecord | ContextRecord>(record: T): Promise<T | undefined>;
-}
-
 // One opened edits.pmtiles archive, shared by the map's `pmtiles://`
-// source and the lookups of a clicked edit; or the archive of one key of
+// source and the lookups of details.ts; or the archive of one key of
 // edits-by-key.zip, to search it.
-export class EditsTiles implements PlaceLookup {
+export class EditsTiles {
   readonly archive: PMTiles;
   private readonly decoded = new Map<string, Promise<TileFeature[]>>();
 
@@ -640,33 +373,5 @@ export class EditsTiles implements PlaceLookup {
       if (found !== undefined) return found;
     }
     return undefined;
-  }
-
-  // Looks up the edit, or else the matched place, of an OpenStreetMap
-  // element in the deepest tiles around `near`.
-  lookupOsm(near: Position, ref: OsmRef): Promise<OsmMatch | undefined> {
-    return this.search(near, (features) => findByOsm(features, ref));
-  }
-
-  // Looks up the place from AllThePlaces nearest to `near` that led to
-  // no edit, and that agrees with the hint.
-  lookupContext(near: Position, hint: ContextHint = {}): Promise<ContextRecord | undefined> {
-    return this.search(near, (features) => {
-      const found = findContext(features, near, hint);
-      return found && distanceMeters(near, found.position) <= NEAREST_LIMIT_METERS ? found : undefined;
-    });
-  }
-
-  // Looks an edit up in the deepest tiles around `near`: first the one
-  // tile under it, then the 3×3 block, for a point near a tile's edge or
-  // a click on a coarse overview dot. Returns undefined if no edit is
-  // found, as for a link from an older week.
-  lookup(near: Position, options: { id?: string; hint?: OverviewHint } = {}): Promise<EditRecord | undefined> {
-    return this.search(near, (features) => {
-      const found = findEdit(features, near, options);
-      return found && (options.id !== undefined || distanceMeters(near, found.position) <= NEAREST_LIMIT_METERS)
-        ? found
-        : undefined;
-    });
   }
 }

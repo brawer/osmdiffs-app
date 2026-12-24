@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 import type { TagChange } from '../../lib/data/editsTiles.ts';
-import { atpFromChanges, osmFromChanges, sheetRows } from './sheetRows.ts';
+import { atpFromChanges, sheetRows } from './sheetRows.ts';
 import { tagRows } from './tagDiff.ts';
 
 const changes: TagChange[] = [
@@ -44,16 +44,11 @@ describe('sheetRows', () => {
     expect(inside.find((r) => r.key === 'atm')).toMatchObject({ inAtp: false, plan: { state: 'add' } });
   });
 
-  it('makes do with the changes in older files', () => {
+  it('reads the source’s values from the changes', () => {
     expect(atpFromChanges(changes)).toEqual({
       opening_hours: 'Mo-Fr 08:00-19:00',
       phone: '+41 44 211 00 00',
       website: 'https://a.ch/zh',
-    });
-    expect(osmFromChanges(changes)).toEqual({
-      opening_hours: 'Mo-Fr 08:00-18:00',
-      check_date: '2026-04-19',
-      website: 'http://a.ch',
     });
   });
 });
