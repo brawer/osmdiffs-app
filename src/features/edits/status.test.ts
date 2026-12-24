@@ -25,6 +25,15 @@ describe('contextStatus', () => {
     expect(lines[0]!.text).toContain('Version 5 then, 6 now');
   });
 
+  it('is green for an element as the pipeline saw it, and says if a check failed', () => {
+    const recorded = { status: 'recorded', version: 5, tags: {} } as const;
+    expect(contextStatus(matched, recorded).map((l) => l.level)).toEqual(['ok']);
+    expect(contextStatus(matched, { ...recorded, unchecked: true })[0]).toMatchObject({
+      level: 'warning',
+      text: expect.stringContaining('Couldn’t check OpenStreetMap'),
+    });
+  });
+
   it('is red when the element was deleted since the run', () => {
     expect(contextStatus(matched, { status: 'deleted' })[0]!.level).toBe('error');
   });

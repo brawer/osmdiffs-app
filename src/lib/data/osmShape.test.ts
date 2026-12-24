@@ -3,7 +3,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearElementCache } from './osmApi.ts';
-import { clearShapeCache, fetchFull, fullUrl, lookupShape, MAX_RELATION_MEMBERS, parseFull } from './osmShape.ts';
+import { clearShapeCache, fetchFull, fullUrl, lookupShape, MAX_RELATION_MEMBERS, parseFull, shapeOf } from './osmShape.ts';
 
 const WAY = {
   elements: [
@@ -93,5 +93,15 @@ describe('the shape of an OpenStreetMap object', () => {
     const fetchFn = respond([200, { elements: [{ type: 'relation', id: 21, version: 1, members }] }]);
     expect(await lookupShape('relation', 21, fetchFn)).toBeUndefined();
     expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+
+  it('takes the shape of details.zip, with a relation’s loose members apart', () => {
+    const outer = { type: 'LineString' as const, coordinates: [[8, 47], [8.1, 47]] };
+    const at = { type: 'Point' as const, coordinates: [8.2, 47.2] };
+    expect(shapeOf(outer).features).toEqual([{ type: 'Feature', properties: {}, geometry: outer }]);
+    expect(shapeOf({ type: 'GeometryCollection', geometries: [outer, at] }).features).toEqual([
+      { type: 'Feature', properties: {}, geometry: outer },
+      { type: 'Feature', properties: { member: true }, geometry: at },
+    ]);
   });
 });

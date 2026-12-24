@@ -12,7 +12,6 @@ function record(fields: Partial<EditRecord>): EditRecord {
   return {
     id: 'e1',
     action: 'modify',
-    topics: [],
     class: 'shop',
     importance: 0,
     position: [8.5, 47.25],

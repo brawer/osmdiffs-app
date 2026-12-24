@@ -71,7 +71,6 @@ export function contextAsEdit(record: ContextRecord): EditRecord | undefined {
   const edit: EditRecord = {
     id: `context/${record.osm.type}/${record.osm.id}`,
     action: 'modify',
-    topics: [],
     class: record.class,
     importance: 0,
     position: record.position,

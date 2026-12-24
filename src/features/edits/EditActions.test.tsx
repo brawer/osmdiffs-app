@@ -4,9 +4,9 @@
 
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EditRecord } from '../../lib/data/editsTiles.ts';
-import EditActions from './EditActions.tsx';
+import EditActions, { type CheckResult } from './EditActions.tsx';
 import type { PlannedChange } from './plan.ts';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -14,7 +14,6 @@ import type { PlannedChange } from './plan.ts';
 const record: EditRecord = {
   id: 'e1',
   action: 'modify',
-  topics: [],
   class: 'food',
   importance: 0,
   position: [8.5, 47.25],
@@ -67,6 +66,35 @@ describe('EditActions', () => {
     act(() => root.render(<EditActions record={record} osm={{ status: 'idle' }} plan={[]} />));
     openMenu();
     expect(menuItem('Copy changes').disabled).toBe(true);
+  });
+
+  describe('with an element that wasn’t checked yet', () => {
+    const recorded = { status: 'recorded', version: 3, tags: {} } as const;
+    const asked: string[] = [];
+    const click = async (result: CheckResult) => {
+      asked.length = 0;
+      vi.stubGlobal('fetch', async (url: string) => (asked.push(url), new Response()));
+      act(() => root.render(<EditActions record={record} osm={recorded} plan={plan} onCheck={async () => result} />));
+      openMenu();
+      await act(async () => menuItem('Edit in JOSM').click());
+    };
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      localStorage.clear();
+    });
+
+    it('sends the changes to JOSM if it is the same, or can’t be checked', async () => {
+      await click('same');
+      expect(asked[0]).toContain('load_object');
+      await click('failed');
+      expect(asked[0]).toContain('load_object');
+    });
+
+    it('asks to look again if it has changed', async () => {
+      await click('changed');
+      expect(asked).toEqual([]);
+      expect(container.querySelector('[role="status"]')?.textContent).toContain('has changed on OpenStreetMap');
+    });
   });
 
   it('waits while a line of the sheet is open', () => {

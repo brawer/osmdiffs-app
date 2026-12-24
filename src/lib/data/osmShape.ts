@@ -3,8 +3,9 @@
 
 // The live shape of one OpenStreetMap object, from the OpenStreetMap API,
 // for outlining the selected element of the edits map (osmdiffs-app#60).
-// edits.pmtiles has points only, so the shape comes from the API, one
-// object per selection, as for the detail panel (see osmApi.ts).
+// details.zip has the pipeline's copy of most shapes (shapeOf). For the
+// few that are too large for it, and in releases without that file, the
+// shape comes from the API, one object per selection (see osmApi.ts).
 //
 // A node is its position, which the panel's lookup already has. A way
 // or relation comes from `/{type}/{id}/full`, which has its nodes, and a
@@ -13,7 +14,7 @@
 // only if it has at most MAX_RELATION_MEMBERS members: a country or a
 // long route would be megabytes for an outline nobody needs.
 
-import type { Feature, FeatureCollection, Position } from 'geojson';
+import type { Feature, FeatureCollection, Geometry, Position } from 'geojson';
 import type { OsmType } from '../route.ts';
 import { lookupElement, OSM_API } from './osmApi.ts';
 
@@ -52,6 +53,18 @@ function line(coordinates: Position[]): Feature {
 // smaller than a selected node.
 function point(coordinates: Position, member = false): Feature {
   return { type: 'Feature', properties: member ? { member: true } : {}, geometry: { type: 'Point', coordinates } };
+}
+
+// The shape that details.zip has for a way or relation, in the same form.
+// A relation of loose members is a GeometryCollection there.
+export function shapeOf(geometry: Geometry): OsmShape {
+  const features = (g: Geometry): Feature[] => {
+    if (g.type === 'GeometryCollection') return g.geometries.flatMap(features);
+    if (g.type === 'Point') return [point(g.coordinates, true)];
+    if (g.type === 'MultiPoint') return g.coordinates.map((at) => point(at, true));
+    return [{ type: 'Feature', properties: {}, geometry: g }];
+  };
+  return { type: 'FeatureCollection', features: features(geometry) };
 }
 
 // Reads a `/full` response: a way's line, or a relation's member ways as

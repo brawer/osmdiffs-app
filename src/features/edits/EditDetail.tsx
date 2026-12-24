@@ -2,8 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 // The detail panel for a suggested edit (osmdiffs-app#52), top to bottom:
-// the icon and name with the action and topics; the store page as the
-// evidence; the OpenStreetMap element, or the place a new one goes into;
+// the icon and name; the OpenStreetMap element, or the place a new one goes into;
 // the status box with the warnings and what a live check found; the
 // place's tags as a contact card (ContactCard), with what OpenStreetMap
 // and the source say and what the edit does, or for a new place the tags
@@ -17,7 +16,7 @@ import { toSpider } from '../../components/linkTo.ts';
 import type { KeyIndex } from '../../lib/data/editsByKey.ts';
 import type { ConflatedTiles } from '../../lib/data/conflatedTiles.ts';
 import type { EditRecord, EditSource } from '../../lib/data/editsTiles.ts';
-import type { OsmElementState } from '../conflation/useOsmElement.ts';
+import { knownTags, type OsmElementState } from '../conflation/useOsmElement.ts';
 import { publishedPosition } from '../conflation/cameraCorrection.ts';
 import { relationLabel } from '../conflation/relations.ts';
 import { classLabel } from './classes.ts';
@@ -39,16 +38,11 @@ import { plain, warningText } from './words.ts';
 
 const NO_DECISIONS: Decisions = {};
 
-// The live tags, if the element has been fetched.
-function liveTags(osm: OsmElementState): Record<string, string> | undefined {
-  return osm.status === 'found' ? osm.tags : undefined;
-}
-
 // What to call the place: its name after the edit, or its brand, or what
 // kind of place it is.
-// The panel's title. OpenStreetMap's tags come from its API a moment
-// after the panel opens, so until then the title falls back on the name
-// in the tiles, then on AllThePlaces' brand or name (its names are often
+// The panel's title. In releases without details.zip, OpenStreetMap's tags
+// come from its API a moment after the panel opens, so until then the
+// title falls back on the name in the tiles, then on AllThePlaces' brand or name (its names are often
 // a branch label, so the brand goes first), then on the changed tags.
 function title(record: EditRecord, after: Record<string, string>, atp: Record<string, string> | undefined): string {
   return (
@@ -121,11 +115,12 @@ function Sources({ sources }: { sources: EditSource[] }) {
 
 interface EditDetailProps {
   detail: EditDetailState;
-  // The element as it is now, for a modify.
+  // The element as it is now, or as the pipeline saw it, for a modify.
   osm: OsmElementState;
   // The index of edits-by-key.zip, for the names of spiders and brands.
   keyIndex?: KeyIndex | undefined;
-  // conflated.pmtiles, for all AllThePlaces tags of the edit's place.
+  // conflated.pmtiles, for all AllThePlaces tags of the edit's place, in
+  // releases without details.zip.
   conflated?: ConflatedTiles | null | undefined;
   // The mapper's decisions on the tag sheet; without them, it can't be
   // edited.
@@ -186,8 +181,14 @@ function osmHead(element: NonNullable<EditRecord['osm']>, live: OsmElementState)
 export default function EditDetail({ detail, osm, keyIndex, conflated, draft }: EditDetailProps) {
   const record = detail.status === 'ready' ? detail.record : undefined;
   const atp = useEditAtp(conflated ?? null, record);
-  const atpTags = atp.status === 'done' ? atp.row?.atpTags : undefined;
-  const live = liveTags(osm);
+  // A new place's tags are those of the edit.
+  const atpTags =
+    record?.detail && record.action !== 'create'
+      ? record.detail.atpTags
+      : atp.status === 'done'
+        ? atp.row?.atpTags
+        : undefined;
+  const live = knownTags(osm);
   const rows = record ? tagRows(record.changes, record.action === 'create' ? undefined : live) : [];
   const qids = record
     ? [
@@ -257,6 +258,7 @@ export default function EditDetail({ detail, osm, keyIndex, conflated, draft }: 
             atpHead={sourceHead}
             labelOf={labelOf}
             warnedKeys={warned}
+            addressLine={record.detail?.addressLine}
           />
         </section>
       )}

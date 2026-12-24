@@ -10,7 +10,7 @@
 
 import type { Position } from 'geojson';
 import { useEffect, useRef, useState } from 'react';
-import type { EditsTiles, OsmMatch } from '../../lib/data/editsTiles.ts';
+import type { OsmMatch, PlaceLookup } from '../../lib/data/editsTiles.ts';
 import { lookupShape } from '../../lib/data/osmShape.ts';
 import type { Camera, OsmType, Selection } from '../../lib/route.ts';
 
@@ -44,7 +44,7 @@ async function livePosition(type: OsmType, id: number): Promise<Position | undef
 // Finds what an OpenStreetMap selection stands for, and hands it to
 // `onFound`, which replaces the selection.
 export function useLegacySelection(
-  tiles: EditsTiles | null,
+  tiles: PlaceLookup | null,
   selection: Selection | undefined,
   camera: Camera | undefined,
   onFound: (match: OsmMatch) => void,

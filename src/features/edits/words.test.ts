@@ -4,17 +4,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { setAppLanguage } from '../../lib/language.ts';
 import catalogs from '../../locales/messages.gen.json';
-import { noEditReason, reasonText, topicLabel, warningText } from './words.ts';
+import { noEditReason, reasonText, warningText } from './words.ts';
 
 afterEach(() => setAppLanguage(undefined, undefined));
 
 describe('words', () => {
-  it('names topics, and unknown codes plainly', () => {
-    expect(topicLabel('opening_hours')).toBe('Opening hours');
-    expect(topicLabel('fountain')).toBe('Fountain');
-    expect(topicLabel('some_new_topic')).toBe('some new topic');
-  });
-
   it('says why a tag changes', () => {
     expect(reasonText('missing_in_osm', 'contact:phone')).toBe('OpenStreetMap has no phone number for this place.');
     expect(reasonText('brand_new_reason', 'x')).toBe('Brand new reason.');

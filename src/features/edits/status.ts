@@ -40,6 +40,16 @@ function liveStatus(then: number | undefined, osm: OsmElementState, tagsNote: st
   return undefined;
 }
 
+// When the check before an edit failed, which otherwise tells whether
+// someone changed the element since the run.
+function uncheckedStatus(osm: OsmElementState): StatusLine | undefined {
+  if (osm.status !== 'recorded' || !osm.unchecked) return undefined;
+  return {
+    level: 'warning',
+    text: 'Couldn’t check OpenStreetMap for newer changes, so the values below are from this run.',
+  };
+}
+
 export function editStatus(record: EditRecord, osm: OsmElementState): StatusLine[] {
   const lines: StatusLine[] = [];
   if (record.osm) {
@@ -52,6 +62,8 @@ export function editStatus(record: EditRecord, osm: OsmElementState): StatusLine
       });
     }
   }
+  const unchecked = uncheckedStatus(osm);
+  if (unchecked) lines.push(unchecked);
   for (const warning of record.warnings) {
     const w = warningText(warning, record.host?.name, record.atpPosition ?? record.position);
     const line: StatusLine = { level: 'warning', text: w.text };
@@ -95,6 +107,8 @@ export function contextStatus(
     const live = liveStatus(record.osm.version, osm, 'Some differences may already be fixed.');
     if (live) lines.push(live);
   }
+  const unchecked = uncheckedStatus(osm);
+  if (unchecked) lines.push(unchecked);
   const matched = record.kind === 'matched';
   if (matched && (record.reason === 'no_change' || record.reason === '')) {
     if (lines.length === 0) {

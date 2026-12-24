@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Sascha Brawer <sascha@brawer.ch>
 // SPDX-License-Identifier: MIT
 
-// The edit panel's words for the codes in edits.pmtiles: actions, topics,
+// The edit panel's words for the codes in edits.pmtiles: actions,
 // the reasons of a tag change, and warnings. The codes are listed in
 // brawer/osmdiffs' docs/outputs/EDITS_PARQUET.md. A code the app doesn't
 // know yet is shown with its underscores as spaces.
@@ -15,19 +15,6 @@ import type { TagRow, TagState } from './tagDiff.ts';
 
 export function plain(code: string): string {
   return code.replaceAll('_', ' ');
-}
-
-const TOPIC_LABELS: Record<string, string> = {
-  contact: 'Contact',
-  wikidata: 'Wikidata',
-  opening_hours: 'Opening hours',
-  post_partner: 'Post partner',
-  new_poi: 'New place',
-  fountain: 'Fountain',
-};
-
-export function topicLabel(topic: string): string {
-  return TOPIC_LABELS[topic] ?? plain(topic);
 }
 
 // What kind of value a key holds, for the sentences below.

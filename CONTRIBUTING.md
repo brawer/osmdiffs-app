@@ -29,7 +29,9 @@ done
 ```
 
 The full planet's `conflated.parquet` (~400 MB) and `conflated.pmtiles`
-(~4 GB) are large; the app never reads the Parquet, so you can skip it. See
+(~4 GB) are large; the app never reads the Parquet, and reads
+`conflated.pmtiles` only for releases without `details.zip`, so you can skip
+both. See
 [`docs/outputs/`](https://github.com/brawer/osmdiffs/tree/main/docs/outputs)
 in the main project for what each file holds.
 

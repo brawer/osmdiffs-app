@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from 'vitest';
-import { addressLines, captionOf, cardGroups, groupOf, pendingReview, reviewOf, shownValue } from './cardLines.ts';
+import { addressLines, addressRuns, captionOf, cardGroups, groupOf, pendingReview, reviewOf, shownValue } from './cardLines.ts';
 import { sheetRows } from './sheetRows.ts';
 import type { TagRow } from './tagDiff.ts';
 
@@ -111,5 +111,28 @@ describe('addressLines', () => {
       'CH',
     ]);
     expect(addressLines({})).toEqual([]);
+  });
+});
+
+describe('addressRuns', () => {
+  const runs = (text: string, unparsed: number[]) =>
+    addressRuns({ text, unparsed }).map((r) => (r.unparsed ? `[${r.text}]` : r.text));
+
+  it('cuts the line where the pipeline didn’t understand it', () => {
+    expect(runs('Cnr Easton Rd & Golden Hwy, Shop 22, Evaton Mall', [37])).toEqual([
+      'Cnr Easton Rd & Golden Hwy, Shop 22, ',
+      '[Evaton Mall]',
+    ]);
+    expect(runs('abcdefghijklm', [4, 2])).toEqual(['abcd', '[ef]', 'ghijklm']);
+    expect(runs('abcdefghijklm', [4, 2, 5])).toEqual(['abcd', '[ef]', 'ghijk', '[lm]']);
+  });
+
+  it('takes no runs as all understood, and 0 as nothing', () => {
+    expect(runs('Hohlstrasse 68', [])).toEqual(['Hohlstrasse 68']);
+    expect(runs('Hohlstrasse 68', [0])).toEqual(['[Hohlstrasse 68]']);
+  });
+
+  it('counts code points', () => {
+    expect(runs('𠮷野家 5F', [3])).toEqual(['𠮷野家', '[ 5F]']);
   });
 });

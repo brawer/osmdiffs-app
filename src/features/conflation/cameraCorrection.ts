@@ -34,7 +34,8 @@ export function publishedPosition(corrected: Position, shiftDeg: number): Positi
 }
 
 // `stats` is the spider's row of spider-stats.parquet, if loaded; only
-// a guess for an unmatched place needs it.
+// a guess for an unmatched place needs it, and only where the place's
+// own point on the map doesn't say.
 export function cameraCorrection(
   record: ConflatedRecord | undefined,
   stats: CameraStats | undefined,
@@ -45,6 +46,10 @@ export function cameraCorrection(
   if (record.positionShiftDeg !== undefined) {
     const shiftDeg = record.positionShiftDeg;
     return { kind: 'moved', published: publishedPosition(at, shiftDeg), corrected: [lng, lat], shiftDeg };
+  }
+  if (record.likelyShiftDeg !== undefined) {
+    const shiftDeg = record.likelyShiftDeg;
+    return { kind: 'guessed', published: [lng, lat], corrected: [lng + shiftDeg, lat], shiftDeg };
   }
   const offset = stats?.googleCameraCoordsOffsetDeg ?? null;
   if (record.relation === 'missing_in_osm' && stats && offset !== null && hasGoogleCameraCoords(stats)) {

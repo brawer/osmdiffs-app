@@ -2030,41 +2030,6 @@ a.edit-actions__item {
   font-size: 0.85rem;
 }
 
-.key-summary__topics {
-  list-style: none;
-  margin: 0 0 12px;
-  padding: 0;
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  gap: 6px 10px;
-  align-items: center;
-  font-size: 0.88rem;
-}
-
-.key-summary__topics li {
-  display: contents;
-}
-
-.key-summary__bar {
-  height: 8px;
-  border-radius: 4px;
-  background: var(--paper-dim);
-  overflow: hidden;
-}
-
-.key-summary__bar span {
-  display: block;
-  height: 100%;
-  border-radius: 4px;
-  background: var(--accent);
-}
-
-.key-summary__count {
-  color: var(--ink-soft);
-  font-variant-numeric: tabular-nums;
-  text-align: end;
-}
-
 .key-summary__status {
   margin: 0 0 12px;
   color: var(--ink-soft);
@@ -2305,6 +2270,13 @@ a.tag-url {
   font-size: 0.8125rem;
   color: var(--ink-faint);
   overflow-wrap: anywhere;
+}
+
+.card__unparsed {
+  background: none;
+  color: inherit;
+  text-decoration: underline dotted var(--review-line) 2px;
+  text-underline-offset: 3px;
 }
 
 .card__none {

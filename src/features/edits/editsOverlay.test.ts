@@ -140,7 +140,7 @@ describe('editsOverlay', () => {
       {
         type: 'Feature' as const,
         geometry: { type: 'Point' as const, coordinates: [8.5, 47.4] as [number, number] },
-        properties: { id: 'a', action: 'modify', topics: 'contact', icon: 'maki-shop', class: 'shopping', importance: 1 },
+        properties: { id: 'a', action: 'modify', icon: 'maki-shop', class: 'shopping', importance: 1 },
       },
     ],
     context: [

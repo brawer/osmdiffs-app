@@ -8,11 +8,12 @@
 // here: a format change should touch this file and no other.
 //
 // In short: a layer `edits` with one point per suggested edit. At z0–12
-// ("overview") a point has only `icon`, `class`, `action`, `topic` and
+// ("overview") a point has only `icon`, `class`, `action` and
 // `importance`, and the coarsest zooms keep only the most important
-// edits. At z13–14 ("detail") it also has the edit's `id`, `topics`,
-// `changes`, `sources` and, for a modify, `osm:type`/`osm:id`/
-// `osm:version`; where AllThePlaces put the place 5 m or more away, a
+// edits. At z13–14 ("detail") it also has the edit's `id`, and where its
+// details are in details.zip (details.ts). Releases from before
+// details.zip have them here instead: `changes`, `sources` and, for a
+// modify, `osm:type`/`osm:id`/`osm:version`. Where AllThePlaces put the place 5 m or more away, a
 // `part: "link"` line runs from there to the point.
 //
 // A second layer, `context`, from z10 on, has the AllThePlaces features
@@ -23,6 +24,8 @@ import { VectorTile } from '@mapbox/vector-tile';
 import type { Geometry, Position } from 'geojson';
 import { PbfReader } from 'pbf';
 import { PMTiles } from 'pmtiles';
+import type { AddressLine } from './details.ts';
+import type { OsmShape } from './osmShape.ts';
 
 export const EDITS_LAYER = 'edits';
 export const CONTEXT_LAYER = 'context';
@@ -172,11 +175,31 @@ export interface OsmRef {
   id: number;
 }
 
-// One suggested edit, from its detail feature (z13–14).
+// What only details.zip has about a place, as of the pipeline's run.
+export interface PlaceDetail {
+  // All tags of the AllThePlaces place; for an edit, of its first source
+  // that is the same place. Undefined if there is none.
+  atpTags?: Record<string, string>;
+  // The element's tags, for a modify or a matched place.
+  osmTags?: Record<string, string>;
+  // The shape of the element, or of the place it lies inside. Missing for
+  // nodes, and for the few shapes that are too large.
+  shape?: OsmShape;
+  addressLine?: AddressLine;
+  // For a place that led to no edit: as EditRecord's; and how far east it
+  // likely is, for one that OpenStreetMap lacks.
+  positionShiftDeg?: number;
+  likelyShiftDeg?: number;
+  // Whether it has been looked up where AllThePlaces put the place, so
+  // that a missing `atpPosition` means right here.
+  linkKnown: boolean;
+}
+
+// One suggested edit, from details.zip, or else its detail feature
+// (z13–14).
 export interface EditRecord {
   id: string;
   action: string;
-  topics: string[];
   class: ClassKey;
   icon?: string;
   importance: number;
@@ -201,6 +224,8 @@ export interface EditRecord {
   // the panel needs no OpenStreetMap fetch for its title. Not in tiles
   // before brawer/osmdiffs#1148.
   name?: string;
+  // Only from details.zip.
+  detail?: PlaceDetail;
 }
 
 function str(value: unknown): string | undefined {
@@ -293,7 +318,6 @@ export function parseEdit(props: Properties, position: Position): EditRecord | u
   const record: EditRecord = {
     id,
     action: String(props.action ?? ''),
-    topics: list(props.topics),
     class: classKey(props.class),
     importance: typeof props.importance === 'number' ? props.importance : 0,
     position,
@@ -434,6 +458,10 @@ export interface ContextRecord {
   host?: OsmRef & { name?: string };
   name?: string;
   brand?: string;
+  // Only from details.zip; without it, conflated.pmtiles has more.
+  detail?: PlaceDetail;
+  // Where AllThePlaces put the place, if 5 m or more from `position`.
+  atpPosition?: Position;
 }
 
 export function parseContext(props: Properties, position: Position): ContextRecord {
@@ -528,9 +556,24 @@ export function findByOsm(features: TileFeature[], ref: OsmRef): OsmMatch | unde
 // below z13, the overview snaps points to a coarse grid.
 export const NEAREST_LIMIT_METERS = 2000;
 
+// How the app finds the edits and places it shows: from the tiles
+// (EditsTiles), or from details.zip (DetailsLookup).
+export interface PlaceLookup {
+  // An edit by its id, or else the nearest that agrees with the hint;
+  // undefined if there is none, as for a link from an older week.
+  lookup(near: Position, options?: { id?: string; hint?: OverviewHint }): Promise<EditRecord | undefined>;
+  // The nearest place that led to no edit and agrees with the hint.
+  lookupContext(near: Position, hint?: ContextHint): Promise<ContextRecord | undefined>;
+  // The edit, or else the matched place, of an OpenStreetMap element.
+  lookupOsm(near: Position, ref: OsmRef): Promise<OsmMatch | undefined>;
+  // Completes a record with where AllThePlaces put the place, if that
+  // takes another request; undefined if there is nothing to add.
+  addLink?<T extends EditRecord | ContextRecord>(record: T): Promise<T | undefined>;
+}
+
 // One opened edits.pmtiles archive, shared by the map's `pmtiles://`
 // source and the lookups of a clicked edit.
-export class EditsTiles {
+export class EditsTiles implements PlaceLookup {
   readonly archive: PMTiles;
   private readonly decoded = new Map<string, Promise<TileFeature[]>>();
 
@@ -561,7 +604,10 @@ export class EditsTiles {
 
   // The features of the deepest tiles around `near`, the one under it
   // first, until `find` finds something.
-  private async search<T>(near: Position, find: (features: TileFeature[]) => T | undefined): Promise<T | undefined> {
+  async search<T>(
+    near: Position,
+    find: (features: TileFeature[]) => T | undefined | Promise<T | undefined>,
+  ): Promise<T | undefined> {
     const [lng, lat] = near as [number, number];
     const { maxZoom } = await this.archive.getHeader();
     const center = [maxZoom, ...tileFor(lng, lat, maxZoom)].join('/');
@@ -570,7 +616,7 @@ export class EditsTiles {
     const searched: TileFeature[] = [];
     for (const stage of stages) {
       for (const features of await Promise.all(stage.map(([z, x, y]) => this.tile(z, x, y)))) searched.push(...features);
-      const found = find(searched);
+      const found = await find(searched);
       if (found !== undefined) return found;
     }
     return undefined;

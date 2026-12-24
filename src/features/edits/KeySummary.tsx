@@ -2,17 +2,13 @@
 // SPDX-License-Identifier: MIT
 
 // What a map filtered to one spider or Wikidata ID shows (osmdiffs-app#54),
-// on the key's page, below its name: its number of edits and a bar per
-// topic. The legend below it counts the key's edits in view by kind of
+// on the key's page, below its name: its number of edits. The legend below it counts the key's edits in view by kind of
 // place. A spider's map also shows its
-// places that led to no edit (osmdiffs-app#74), counted here. A key
-// stored as tiles has no topics to count: its tiles have one per edit,
-// and only those in view.
+// places that led to no edit (osmdiffs-app#74), counted here.
 
 import { countBy, type KeyKind } from '../../lib/data/editsByKey.ts';
 import type { KeyEditsState, KeyIndexState } from './useEditsByKey.ts';
 import { actionCount, keyLabel } from './keyLabel.ts';
-import { topicLabel } from './words.ts';
 import { formatNumber } from '../../lib/language.ts';
 
 interface KeySummaryProps {
@@ -28,9 +24,7 @@ export default function KeySummary({ kind, keyId, index, edits }: KeySummaryProp
   const collection = edits.status === 'ready' && edits.data.format === 'geojson' ? edits.data.collection : undefined;
   const context = collection?.context.length ?? entry?.context ?? 0;
   const total = collection?.features.length ?? entry?.edits;
-  const topics = collection ? [...countBy(collection, 'topics')].sort((a, b) => b[1] - a[1]) : [];
   const actions = collection ? [...countBy(collection, 'action')].sort((a, b) => b[1] - a[1]) : [];
-  const most = Math.max(1, ...topics.map(([, n]) => n));
   return (
     <section className="key-summary">
       {edits.status === 'missing' ? (
@@ -59,19 +53,6 @@ export default function KeySummary({ kind, keyId, index, edits }: KeySummaryProp
               </>
             )}
           </p>
-          {topics.length > 0 && (
-            <ul className="key-summary__topics" aria-label="Edits by topic">
-              {topics.map(([topic, n]) => (
-                <li key={topic}>
-                  <span className="key-summary__topic">{topicLabel(topic)}</span>
-                  <span className="key-summary__bar" aria-hidden="true">
-                    <span style={{ width: `${(100 * n) / most}%` }} />
-                  </span>
-                  <span className="key-summary__count">{formatNumber(n)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
         </>
       )}
     </section>
