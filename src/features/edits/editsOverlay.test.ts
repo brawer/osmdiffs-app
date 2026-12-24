@@ -54,7 +54,7 @@ describe('editsOverlay', () => {
     expect(cells).toMatchObject({ source: SOURCE_ID, 'source-layer': 'edit_count_cells', type: 'circle', maxzoom: 13 });
     expect(cells && 'paint' in cells && cells.paint).toMatchObject({ 'circle-opacity': 0 });
     expect(layers.findIndex((l) => l.id === COUNT_CELLS_LAYER_ID)).toBeLessThan(
-      layers.findIndex((l) => l.id === CONTEXT_LAYER_IDS[0]),
+      layers.findIndex((l) => l.id === DOT_LAYER_ID),
     );
     expect(editsOverlay(options).interactiveLayerIds).not.toContain(COUNT_CELLS_LAYER_ID);
     // A key that comes as GeoJSON has every one of its edits at every zoom.
@@ -84,8 +84,11 @@ describe('editsOverlay', () => {
     expect(icons?.type === 'symbol' && icons.layout?.['icon-image']).toEqual(['concat', 'edits:', ['get', 'icon']]);
   });
 
-  it('lets the places with no edit be clicked too', () => {
-    expect(editsOverlay(options).interactiveLayerIds.length).toBeGreaterThan(INTERACTIVE_LAYER_IDS.length);
+  it('leaves the places with no edit out, unless it is filtered', () => {
+    const all = editsOverlay(options);
+    expect(all.interactiveLayerIds).toEqual(INTERACTIVE_LAYER_IDS);
+    const ids = all.layers(fallbackMapColors()).map((l) => l.id);
+    for (const id of [...CONTEXT_LAYER_IDS, ...CONTEXT_ICON_LAYER_IDS]) expect(ids).not.toContain(id);
   });
 
   it('draws a create like a modify, and no lines to AllThePlaces until something is selected', () => {
@@ -98,7 +101,7 @@ describe('editsOverlay', () => {
   });
 
   it('draws a place that is not in OpenStreetMap as a dot, and as a marker once there is room', () => {
-    const layers = editsOverlay(options).layers(fallbackMapColors());
+    const layers = editsOverlay({ ...options, filter: { data: undefined } }).layers(fallbackMapColors());
     const unmatched = layers.find((l) => l.id === CONTEXT_LAYER_IDS[1]);
     const stroke = unmatched?.type === 'circle' ? unmatched.paint?.['circle-stroke-width'] : undefined;
     expect(stroke).toEqual(['step', ['zoom'], 0, ATP_ICON_ZOOM, ['case', expect.anything(), 0, 1.5], ATP_STREET_ICON_ZOOM, 1.5]);

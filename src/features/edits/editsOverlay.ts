@@ -13,8 +13,10 @@
 // Icons don't overlap: where two collide, MapLibre keeps the more
 // important edit's, and the other dot stays, without an icon.
 //
-// Beneath the edits, the `context` layer shows the AllThePlaces places
-// that led to no edit. A matched one is a small dot in its class colour.
+// The whole map shows only edits, since there is nothing to do about a
+// place that led to none (osmdiffs-app#171). A map filtered to one spider
+// or Wikidata ID also shows those places, beneath the edits, for whoever
+// asks why theirs isn't suggested. A matched one is a small dot in its class colour.
 // One that isn't in OpenStreetMap is a smaller, translucent dot until
 // ATP_ICON_ZOOM (street furniture until ATP_STREET_ICON_ZOOM), and from
 // then on an AllThePlaces marker: a paper disc with a ring and an icon
@@ -29,7 +31,7 @@
 // Filtered to one spider or Wikidata ID (osmdiffs-app#54), the dots come
 // from that key's GeoJSON in edits-by-key.zip instead, which has every
 // one of its edits at every zoom, while edits.pmtiles thins them out
-// below z13. A spider's map also shows its context places, at every zoom
+// below z13. It also has the key's context places, at every zoom
 // (osmdiffs-app#74). The largest keys come as tiles instead, from z0 to
 // z12, overzoomed beyond.
 //
@@ -70,7 +72,7 @@ export const SPRITE_ID = 'edits';
 
 // The zoom from which dots carry icons.
 export const ICON_MIN_ZOOM = 13;
-// The zoom from which the places that aren't in OpenStreetMap and led to
+// On a filtered map, the zoom from which the places that aren't in OpenStreetMap and led to
 // no edit become AllThePlaces markers with icons; street furniture two
 // zooms later.
 export const ATP_ICON_ZOOM = 16;
@@ -258,9 +260,9 @@ export function editsOverlay(options: EditsOptions): Overlay {
   return {
     sources,
     sprites: [{ id: SPRITE_ID, url: options.spriteUrl }],
-    // The places from AllThePlaces that led to no edit are always drawn,
-    // and can be clicked like the edits.
-    interactiveLayerIds: [...INTERACTIVE_LAYER_IDS, ...CONTEXT_LAYER_IDS],
+    // On a filtered map, the places from AllThePlaces that led to no edit
+    // can be clicked like the edits.
+    interactiveLayerIds: filter ? [...INTERACTIVE_LAYER_IDS, ...CONTEXT_LAYER_IDS] : INTERACTIVE_LAYER_IDS,
     layers: (colors: MapColors): LayerSpecification[] => {
       const full = classColor(colors.editClass);
       // While an edit is selected, the others fade into the land.
@@ -273,12 +275,9 @@ export function editsOverlay(options: EditsOptions): Overlay {
         : tiledKey
           ? ({ source: KEY_SOURCE_ID, 'source-layer': EDITS_LAYER } as const)
           : { source: KEY_SOURCE_ID };
-      const contextBase = !filter
-        ? ({ source: SOURCE_ID, 'source-layer': CONTEXT_LAYER, minzoom: CONTEXT_MIN_ZOOM } as const)
-        : tiledKey
-          ? ({ source: KEY_SOURCE_ID, 'source-layer': CONTEXT_LAYER } as const)
-          : { source: KEY_CONTEXT_SOURCE_ID };
-      // Below CONTEXT_MIN_ZOOM, only on a filtered map.
+      const contextBase = tiledKey
+        ? ({ source: KEY_SOURCE_ID, 'source-layer': CONTEXT_LAYER } as const)
+        : { source: KEY_CONTEXT_SOURCE_ID };
       const contextRadius: ExpressionSpecification = [
         'interpolate',
         ['linear'],
@@ -399,7 +398,7 @@ export function editsOverlay(options: EditsOptions): Overlay {
         : [];
       return [
         ...cellLayers,
-        ...contextLayers,
+        ...(filter ? contextLayers : []),
         {
           ...base,
           id: DOT_LAYER_ID,
