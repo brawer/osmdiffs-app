@@ -8,8 +8,8 @@ import { fetchLabels, knownLabel } from '../../lib/data/wikidata.ts';
 // The labels of some Wikidata IDs, as far as they are known: each one
 // appears once the Wikidata API has answered, in the browser's language.
 // Until then, or if Wikidata doesn't answer, a brand, operator or network
-// with edits has its name from the index of edits-by-key.zip, which the
-// edits map has loaded anyway.
+// with edits has its name from the index of edits-by-key.zip, if that is
+// loaded for something else.
 export function useWikidataLabels(
   qids: readonly string[],
   keyIndex?: KeyIndex | undefined,

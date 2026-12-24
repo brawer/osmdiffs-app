@@ -348,8 +348,8 @@ export default function App() {
 
   // A spider's or a Wikidata ID's page filters the map to its edits,
   // from edits-by-key.zip (osmdiffs-app#54). Its index is loaded once
-  // something needs it: the search field, a filter, or the names of
-  // spiders and brands in a panel.
+  // something needs it: the search field, a filter, or the list of
+  // spiders. A selected place doesn't, so that a click takes one request.
   const byKeyUrl = datapackage ? getResource(datapackage, 'edits-by-key')?.url : undefined;
   const filter: { kind: KeyKind; key: string } | undefined =
     route.view.kind === 'spider'
@@ -365,8 +365,7 @@ export default function App() {
     searchUsed ||
       route.view.kind === 'spiders' ||
       route.view.kind === 'spider' ||
-      route.view.kind === 'wikidata' ||
-      route.selection !== undefined,
+      route.view.kind === 'wikidata',
   );
   const keyEdits = useKeyEdits(byKeyUrl, keyIndex, filter?.kind, filter?.key);
   const loadedIndex = keyIndex.status === 'ready' ? keyIndex.index : undefined;

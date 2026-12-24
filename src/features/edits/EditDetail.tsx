@@ -27,7 +27,7 @@ import type { SheetDraft } from './useSheetDraft.ts';
 import { applyPlan, planOf, type Decisions } from './plan.ts';
 import { atpFromChanges, osmFromChanges, sheetRows } from './sheetRows.ts';
 import { OsmVersion, type SourceHead } from './SourceLabel.tsx';
-import { atpMapUrl, osmLink, osmUrl, spiderNames } from './sourceLinks.ts';
+import { atpMapUrl, osmLink, osmUrl, sourceName } from './sourceLinks.ts';
 import { qidsIn, tagRows } from './tagDiff.ts';
 import { samePlaceSource, useEditAtp } from './useEditAtp.ts';
 import type { EditDetailState } from './useEditDetail.ts';
@@ -135,8 +135,14 @@ function atpHref(record: EditRecord): string {
 
 // The head of the AllThePlaces column: a link to the AllThePlaces map
 // where the place is, and how far it is from the element, or how many
-// places there are when several sources make the edit.
-function atpHead(record: EditRecord, source: EditSource, keyIndex: KeyIndex | undefined): SourceHead {
+// places there are when several sources make the edit. `brand` is the
+// place's brand in AllThePlaces.
+function atpHead(
+  record: EditRecord,
+  source: EditSource,
+  brand: string | undefined,
+  keyIndex: KeyIndex | undefined,
+): SourceHead {
   const same = record.sources.filter((s) => s.relation !== 'located_in');
   const note =
     same.length > 1
@@ -147,7 +153,8 @@ function atpHead(record: EditRecord, source: EditSource, keyIndex: KeyIndex | un
   return {
     href: atpHref(record),
     title: 'This spot on the AllThePlaces map',
-    name: spiderNames(
+    name: sourceName(
+      brand,
       same.map((s) => s.spider),
       keyIndex?.spider,
     ),
@@ -162,7 +169,8 @@ function createHead(record: EditRecord, keyIndex: KeyIndex | undefined): SourceH
   return {
     href: atpHref(record),
     title: 'This spot on the AllThePlaces map',
-    name: spiderNames(
+    name: sourceName(
+      atpFromChanges(record.changes).brand,
       (same.length > 0 ? same : record.sources).map((s) => s.spider),
       keyIndex?.spider,
     ),
@@ -231,7 +239,7 @@ export default function EditDetail({ detail, osm, keyIndex, conflated, draft }: 
   const create = record.action === 'create';
   const before = create ? {} : (live ?? osmFromChanges(record.changes));
   const after = applyPlan(before, planOf(rowsOfSheet ?? [], decisions));
-  const sourceHead = create ? createHead(record, keyIndex) : source ? atpHead(record, source, keyIndex) : undefined;
+  const sourceHead = create ? createHead(record, keyIndex) : source ? atpHead(record, source, atpTags?.brand, keyIndex) : undefined;
   const warned = new Set(record.warnings.flatMap((w) => warningText(w, undefined).key ?? []));
   return (
     <article className="edit">

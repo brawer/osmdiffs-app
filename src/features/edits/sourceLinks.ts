@@ -19,10 +19,17 @@ export function osmLink(osm: { type: string; id: number }): { href: string; titl
   return { href: osmUrl(osm), title: `${osm.type}/${osm.id} on openstreetmap.org` };
 }
 
-// What to call the AllThePlaces side of a place: the display names of
-// its spiders, such as "Lidl" or "Hyundai · Toyota", from the index of
-// edits-by-key.zip, or a spider's ID where the index has no name.
-export function spiderNames(spiders: readonly string[], names: Readonly<Record<string, { name?: string }>> | undefined): string | undefined {
+// What to call the AllThePlaces side of a place: its brand there, such
+// as "Lidl". A place without one goes by its spiders, such as
+// "hyundai_kr · toyota_kr", with their display names if the index of
+// edits-by-key.zip is loaded; it is about 300 KB, so opening a place
+// doesn't load it.
+export function sourceName(
+  brand: string | undefined,
+  spiders: readonly string[],
+  names: Readonly<Record<string, { name?: string }>> | undefined,
+): string | undefined {
+  if (brand) return brand;
   const unique = [...new Set(spiders.map((s) => names?.[s]?.name ?? s))];
   return unique.length > 0 ? unique.join(' · ') : undefined;
 }

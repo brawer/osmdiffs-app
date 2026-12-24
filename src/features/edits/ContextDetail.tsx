@@ -26,7 +26,7 @@ import { classLabel } from './classes.ts';
 import { formatMeters } from './format.ts';
 import IconDisc from './IconDisc.tsx';
 import { OsmVersion, SourceLabel, type SourceHead } from './SourceLabel.tsx';
-import { atpMapUrl, osmLink, osmUrl, spiderNames } from './sourceLinks.ts';
+import { atpMapUrl, osmLink, osmUrl, sourceName } from './sourceLinks.ts';
 import ContactCard from './ContactCard.tsx';
 import type { SheetDraft } from './useSheetDraft.ts';
 import { sheetRows } from './sheetRows.ts';
@@ -117,7 +117,7 @@ export default function ContextDetail({ detail, osm, keyIndex, correction, draft
   // table's head, so the facts don't name them again.
   const compared = matched && record.osm !== undefined && side?.tags !== undefined;
   const atpHead: SourceHead = {
-    name: spiderNames(record.spider ? [record.spider] : [], keyIndex?.spider),
+    name: sourceName(atpTags.brand ?? record.brand, record.spider ? [record.spider] : [], keyIndex?.spider),
     // AllThePlaces's own pin, before any camera correction.
     href: atpMapUrl(correction?.kind === 'moved' ? correction.published : (row?.atpPosition ?? record.position)),
     title: 'This spot on the AllThePlaces map',
