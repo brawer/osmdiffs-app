@@ -202,7 +202,8 @@ describe('DetailsLookup', () => {
     const lacking: DetailRow = {
       fid: 21,
       match: { relation: 'missing_in_osm' },
-      atp: { spider: 'post', tags: {}, likely_shift_deg: 0.0022 },
+      atp: { spider: 'post', tags: {} },
+      warnings: [{ code: 'position_suspect', params: ['google_camera', '0.0022'] }],
     };
     const { where, fetchFn } = archive([moved, lacking]);
     const props = { ...where[0]!, class: 'services', icon: 'maki-post' };

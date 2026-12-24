@@ -166,17 +166,27 @@ export function legacyShiftDeg(props: Record<string, unknown>): number | undefin
     : undefined;
 }
 
-// How far east, in degrees of longitude, the pipeline moved a position,
-// as a warning `position_corrected` with params such as
-// ["google_camera", "0.0022116"] says.
-export function correctedShiftDeg({ code, params }: EditWarning): number | undefined {
-  if (code !== 'position_corrected') return undefined;
+// How far east, in degrees of longitude, a position was moved, as a
+// warning `position_corrected` with params such as
+// ["google_camera", "0.0022116"] says; or likely is off, as
+// `position_suspect` says of a place that was left where it is.
+type ShiftCode = 'position_corrected' | 'position_suspect';
+
+function shiftDeg({ code, params }: EditWarning, wanted: ShiftCode): number | undefined {
+  if (code !== wanted) return undefined;
   const shift = Number.parseFloat(params[1] ?? '');
   return Number.isFinite(shift) ? shift : undefined;
 }
 
-export function warnedShiftDeg(warnings: readonly EditWarning[]): number | undefined {
-  return warnings.map(correctedShiftDeg).find((shift) => shift !== undefined);
+export function correctedShiftDeg(warning: EditWarning): number | undefined {
+  return shiftDeg(warning, 'position_corrected');
+}
+
+export function warnedShiftDeg(
+  warnings: readonly EditWarning[],
+  code: ShiftCode = 'position_corrected',
+): number | undefined {
+  return warnings.map((w) => shiftDeg(w, code)).find((shift) => shift !== undefined);
 }
 
 export interface OsmRef {

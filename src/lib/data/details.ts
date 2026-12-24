@@ -64,12 +64,10 @@ export interface DetailRow {
     fetched?: string;
     tags: Tags;
     address_line?: AddressLine;
-    // For a row that led to no edit: where AllThePlaces put a matched
-    // place, if 5 m or more away; and how far east, in degrees of
-    // longitude, a place that OpenStreetMap lacks likely is. Older
-    // releases have both in the `context` layer of edits.pmtiles instead.
+    // For a match that led to no edit, where AllThePlaces put the place,
+    // if 5 m or more away. Older releases have this in the `context`
+    // layer of edits.pmtiles instead.
     position?: [number, number];
-    likely_shift_deg?: number;
   };
   // For `located_in`, the place it is inside.
   osm?: { type: OsmType; id: number; version: number; tags: Tags; shape?: Geometry };
@@ -309,8 +307,8 @@ export function contextRecord(point: DetailPoint, rows: readonly DetailRow[]): C
   if (atp.address_line) detail.addressLine = atp.address_line;
   const shift = warnedShiftDeg(row.warnings ?? []);
   if (shift !== undefined) detail.positionShiftDeg = shift;
-  const likelyShift = point.likelyShiftDeg ?? atp.likely_shift_deg;
-  if (likelyShift !== undefined) detail.likelyShiftDeg = likelyShift;
+  const likely = warnedShiftDeg(row.warnings ?? [], 'position_suspect') ?? point.likelyShiftDeg;
+  if (likely !== undefined) detail.likelyShiftDeg = likely;
   return record;
 }
 
