@@ -17,7 +17,6 @@
 import type { Geometry, Position } from 'geojson';
 import type { ConflatedRecord } from './conflatedTiles.ts';
 import { inflate, range } from './editsByKey.ts';
-import { preferredLanguages } from './wikidata.ts';
 import {
   classKey,
   CONTEXT_LAYER,
@@ -40,6 +39,7 @@ import {
   type OverviewHint,
   type PlaceLookup,
   type Properties,
+  type SpiderName,
   type TagChange,
   type TileFeature,
 } from './editsTiles.ts';
@@ -52,31 +52,6 @@ type Tags = Record<string, string>;
 export interface AddressLine {
   text: string;
   unparsed: number[];
-}
-
-// A name to show for a spider: the only one, or one per BCP 47 language
-// tag, such as {"de": "Stadt Zürich", "en": "City of Zurich"}
-// (brawer/osmdiffs#1336).
-export type SpiderName = string | Readonly<Record<string, string>>;
-
-// The name of `name` to show to a reader of `languages`, lowercase and
-// best first, as preferredLanguages() gives them: the first language
-// with a name, as such ("de-ch") or by its base ("de" for "de-CH"), else
-// English, else the first by tag.
-export function pickSpiderName(
-  name: SpiderName | undefined,
-  languages: readonly string[] = preferredLanguages(),
-): string | undefined {
-  if (name === undefined || typeof name === 'string') return name || undefined;
-  const tags = Object.keys(name).sort();
-  const lower = tags.map((t) => t.toLowerCase());
-  for (const lang of [...languages, 'en']) {
-    const i = lower.indexOf(lang);
-    if (i >= 0) return name[tags[i]!];
-    const j = lower.findIndex((t) => t.split('-')[0] === lang);
-    if (j >= 0) return name[tags[j]!];
-  }
-  return tags.length > 0 ? name[tags[0]!] : undefined;
 }
 
 // One line of a block. Fields the app doesn't use are left out here.
@@ -215,9 +190,8 @@ function editWarnings(edit: NonNullable<DetailRow['edit']>, sources: readonly De
 
 function sourceOf(row: DetailRow): EditSource[] {
   if (!row.atp) return [];
-  const { spider, fetched, tags } = row.atp;
+  const { spider, spider_name: spiderName, fetched, tags } = row.atp;
   const source: EditSource = { spider, fid: row.fid, relation: row.match.relation };
-  const spiderName = pickSpiderName(row.atp.spider_name);
   if (spiderName) source.spiderName = spiderName;
   if (fetched) source.fetched = fetched;
   if (tags.ref) source.atpRef = tags.ref;
@@ -298,8 +272,7 @@ export function contextRecord(point: DetailPoint, rows: readonly DetailRow[]): C
   };
   const detail = record.detail!;
   if (point.icon) record.icon = point.icon;
-  const spiderName = pickSpiderName(atp.spider_name);
-  if (spiderName) record.spiderName = spiderName;
+  if (atp.spider_name) record.spiderName = atp.spider_name;
   if (atp.fetched) record.fetched = atp.fetched;
   if (match.rule) record.rule = match.rule;
   if (match.distance_m !== undefined) record.distanceM = match.distance_m;

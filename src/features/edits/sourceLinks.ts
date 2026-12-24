@@ -2,7 +2,10 @@
 // SPDX-License-Identifier: MIT
 
 // Links from the detail panels to a place on OpenStreetMap and on the
-// AllThePlaces map.
+// AllThePlaces map, and what to call the AllThePlaces side.
+
+import type { SpiderName } from '../../lib/data/editsTiles.ts';
+import { pickLanguage } from '../../lib/language.ts';
 
 export function osmUrl(osm: { type: string; id: number }): string {
   return `https://www.openstreetmap.org/${osm.type}/${osm.id}`;
@@ -19,18 +22,34 @@ export function osmLink(osm: { type: string; id: number }): { href: string; titl
   return { href: osmUrl(osm), title: `${osm.type}/${osm.id} on openstreetmap.org` };
 }
 
+// The names of spiders in the index of edits-by-key.zip.
+type IndexNames = Readonly<Record<string, { name?: string }>>;
+
+// A source, or a place that led to no edit.
+type Named = { spider: string; spiderName?: SpiderName | undefined };
+
+// What to call a spider: its name in the interface language, such as
+// "Stadt Zürich", or else its ID. Releases from before
+// brawer/osmdiffs#1336 have names only in the index of edits-by-key.zip,
+// if that is loaded for something else; it is about 300 KB, so opening a
+// place doesn't load it.
+export function spiderLabel(
+  { spider, spiderName }: Named,
+  names?: IndexNames | undefined,
+): string {
+  const name = typeof spiderName === 'object' ? pickLanguage(spiderName) : spiderName;
+  return name || names?.[spider]?.name || spider;
+}
+
 // What to call the AllThePlaces side of a place: its brand there, such
 // as "Lidl". A place without one goes by its spiders, such as
-// "hyundai_kr · toyota_kr": by the names that details.zip gives them
-// (brawer/osmdiffs#1336), else by those of the index of edits-by-key.zip
-// if it is loaded, else by their IDs. The index is about 300 KB, so
-// opening a place doesn't load it.
+// "OpenTransportData.swiss" or "hyundai_kr · toyota_kr".
 export function sourceName(
   brand: string | undefined,
-  spiders: readonly { spider: string; spiderName?: string | undefined }[],
-  names: Readonly<Record<string, { name?: string }>> | undefined,
+  sources: readonly Named[],
+  names: IndexNames | undefined,
 ): string | undefined {
   if (brand) return brand;
-  const unique = [...new Set(spiders.map((s) => s.spiderName ?? names?.[s.spider]?.name ?? s.spider))];
+  const unique = [...new Set(sources.map((s) => spiderLabel(s, names)))];
   return unique.length > 0 ? unique.join(' · ') : undefined;
 }

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { afterEach, describe, expect, it } from 'vitest';
-import { appDirection, appLanguage, formatNumber, parseLanguage, setAppLanguage, textDirection } from './language.ts';
+import { appDirection, appLanguage, formatNumber, parseLanguage, pickLanguage, setAppLanguage, textDirection } from './language.ts';
 
 describe('parseLanguage', () => {
   it('canonicalizes BCP 47 tags', () => {
@@ -31,6 +31,30 @@ describe('textDirection', () => {
     for (const tag of ['en', 'de-CH', 'zh-Hant-TW', 'ja', 'ru', 'hi', 'pa', 'az', 'ku', 'ff', 'tr', 'und', 'xx']) {
       expect(textDirection(tag), tag).toBe('ltr');
     }
+  });
+});
+
+describe('pickLanguage', () => {
+  it('takes the closest name', () => {
+    const names = { de: 'Gemeinde Köniz', en: 'Municipality of Köniz', 'fr-CH': 'Commune de Köniz' };
+    expect(pickLanguage(names, 'de-CH')).toBe('Gemeinde Köniz');
+    expect(pickLanguage(names, 'en-GB')).toBe('Municipality of Köniz');
+    expect(pickLanguage(names, 'fr')).toBe('Commune de Köniz');
+    expect(pickLanguage({ 'de-ch': 'a', de: 'b' }, 'de-CH')).toBe('a');
+  });
+
+  it('keeps scripts apart', () => {
+    const names = { en: 'Post', 'zh-Hans': '邮政', 'zh-Hant': '郵政' };
+    expect(pickLanguage(names, 'zh-TW')).toBe('郵政');
+    expect(pickLanguage(names, 'zh-CN')).toBe('邮政');
+    expect(pickLanguage({ en: 'Post', 'zh-TW': '郵政' }, 'zh-Hans')).toBe('Post');
+  });
+
+  it('falls back to English, then to the first by tag', () => {
+    expect(pickLanguage({ de: 'Stadt', en: 'City' }, 'ja')).toBe('City');
+    expect(pickLanguage({ de: 'Stadt', 'en-GB': 'City' }, 'ja')).toBe('City');
+    expect(pickLanguage({ it: 'Città', de: 'Stadt' }, 'ja')).toBe('Stadt');
+    expect(pickLanguage({}, 'ja')).toBeUndefined();
   });
 });
 

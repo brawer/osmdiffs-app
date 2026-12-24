@@ -27,7 +27,7 @@ import type { SheetDraft } from './useSheetDraft.ts';
 import { applyPlan, planOf, type Decisions } from './plan.ts';
 import { atpFromChanges, osmFromChanges, sheetRows } from './sheetRows.ts';
 import { OsmVersion, type SourceHead } from './SourceLabel.tsx';
-import { atpMapUrl, osmLink, osmUrl, sourceName } from './sourceLinks.ts';
+import { atpMapUrl, osmLink, osmUrl, sourceName, spiderLabel } from './sourceLinks.ts';
 import { qidsIn, tagRows } from './tagDiff.ts';
 import { samePlaceSource, useEditAtp } from './useEditAtp.ts';
 import type { EditDetailState } from './useEditDetail.ts';
@@ -85,9 +85,9 @@ function Facts({ record }: FactsProps) {
   );
 }
 
-// Where the edit comes from, one line per source; how it matched is the
-// line's tooltip.
-function Sources({ sources }: { sources: EditSource[] }) {
+// Where the edit comes from, one line per source; the spider's ID and
+// how it matched are the line's tooltip.
+function Sources({ sources, keyIndex }: { sources: EditSource[]; keyIndex: KeyIndex | undefined }) {
   if (sources.length === 0) return null;
   return (
     <div className="edit__sources">
@@ -96,6 +96,7 @@ function Sources({ sources }: { sources: EditSource[] }) {
           key={i}
           title={
             [
+              s.spider,
               s.relation && relationLabel(s.relation),
               s.distanceM !== undefined && `${formatMeters(s.distanceM)} apart`,
               s.rule && `by ${plain(s.rule)}`,
@@ -105,7 +106,9 @@ function Sources({ sources }: { sources: EditSource[] }) {
               .join(', ') || undefined
           }
         >
-          From <Link to={toSpider(s.spider)}>{s.spider}</Link>
+          From <Link to={toSpider(s.spider)}>
+            <bdi>{spiderLabel(s, keyIndex?.spider)}</bdi>
+          </Link>
           {s.fetched && <>, {formatDay(s.fetched)}</>}
         </p>
       ))}
@@ -153,7 +156,11 @@ function atpHead(
   return {
     href: atpHref(record),
     title: 'This spot on the AllThePlaces map',
-    name: sourceName(brand, same, keyIndex?.spider),
+    name: sourceName(
+      brand,
+      same,
+      keyIndex?.spider,
+    ),
     note,
   };
 }
@@ -165,7 +172,11 @@ function createHead(record: EditRecord, keyIndex: KeyIndex | undefined): SourceH
   return {
     href: atpHref(record),
     title: 'This spot on the AllThePlaces map',
-    name: sourceName(atpFromChanges(record.changes).brand, same.length > 0 ? same : record.sources, keyIndex?.spider),
+    name: sourceName(
+      atpFromChanges(record.changes).brand,
+      same.length > 0 ? same : record.sources,
+      keyIndex?.spider,
+    ),
   };
 }
 
@@ -262,7 +273,7 @@ export default function EditDetail({ detail, osm, keyIndex, conflated, draft }: 
           />
         </section>
       )}
-      <Sources sources={record.sources} />
+      <Sources sources={record.sources} keyIndex={keyIndex} />
     </article>
   );
 }

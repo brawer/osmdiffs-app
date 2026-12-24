@@ -26,7 +26,7 @@ import { classLabel } from './classes.ts';
 import { formatMeters } from './format.ts';
 import IconDisc from './IconDisc.tsx';
 import { OsmVersion, SourceLabel, type SourceHead } from './SourceLabel.tsx';
-import { atpMapUrl, osmLink, osmUrl, sourceName } from './sourceLinks.ts';
+import { atpMapUrl, osmLink, osmUrl, sourceName, spiderLabel } from './sourceLinks.ts';
 import ContactCard from './ContactCard.tsx';
 import type { SheetDraft } from './useSheetDraft.ts';
 import { sheetRows } from './sheetRows.ts';
@@ -112,16 +112,13 @@ export default function ContextDetail({ detail, osm, keyIndex, correction, draft
     (matched ? (osmTags.name ?? osmTags.brand ?? atpName) : (atpName ?? side?.tags?.name ?? side?.tags?.brand)) ??
     classLabel(record.class);
   const mark = { class: record.class, icon: record.icon };
+  const source = record.spider ? { spider: record.spider, spiderName: record.spiderName } : undefined;
   const changed = record.osm?.version !== undefined && osm.status === 'found' && osm.version !== record.osm.version;
   // A matched place whose tags are compared names both sources in the
   // table's head, so the facts don't name them again.
   const compared = matched && record.osm !== undefined && side?.tags !== undefined;
   const atpHead: SourceHead = {
-    name: sourceName(
-      atpTags.brand ?? record.brand,
-      record.spider ? [{ spider: record.spider, spiderName: record.spiderName }] : [],
-      keyIndex?.spider,
-    ),
+    name: sourceName(atpTags.brand ?? record.brand, source ? [source] : [], keyIndex?.spider),
     // AllThePlaces's own pin, before any camera correction.
     href: atpMapUrl(correction?.kind === 'moved' ? correction.published : (row?.atpPosition ?? record.position)),
     title: 'This spot on the AllThePlaces map',
@@ -233,15 +230,17 @@ export default function ContextDetail({ detail, osm, keyIndex, correction, draft
           </p>
         )}
       </section>
-      {record.spider && (
+      {source && (
         <section className="edit__section">
           <h3 className="edit__section-title">
             <span>Source</span>
           </h3>
           <dl className="edit__source">
             <dt>Spider</dt>
-            <dd>
-              <Link to={toSpider(record.spider)}>{record.spider}</Link>
+            <dd title={source.spider}>
+              <Link to={toSpider(source.spider)}>
+                <bdi>{spiderLabel(source, keyIndex?.spider)}</bdi>
+              </Link>
               {record.fetched && <>, fetched {record.fetched}</>}
             </dd>
             {(record.relation || record.distanceM !== undefined || record.rule) && (
