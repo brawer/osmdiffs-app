@@ -19,8 +19,8 @@ describe('parseDatapackage', () => {
         version: '2026-11-02',
         resources: [
           {
-            name: 'conflated-tiles',
-            path: 'conflated-20261102-1a2b3c4d.pmtiles',
+            name: 'details',
+            path: 'details-20261102-1a2b3c4d.zip',
             bytes: 1800000000,
             hash: 'sha256:abc',
           },
@@ -30,10 +30,10 @@ describe('parseDatapackage', () => {
       BASE,
     );
     expect(pkg.version).toBe('2026-11-02');
-    expect(getResource(pkg, 'conflated-tiles')).toEqual({
-      name: 'conflated-tiles',
-      path: 'conflated-20261102-1a2b3c4d.pmtiles',
-      url: 'https://osmdiffs.brawer.ch/data/conflated-20261102-1a2b3c4d.pmtiles',
+    expect(getResource(pkg, 'details')).toEqual({
+      name: 'details',
+      path: 'details-20261102-1a2b3c4d.zip',
+      url: 'https://osmdiffs.brawer.ch/data/details-20261102-1a2b3c4d.zip',
       bytes: 1800000000,
       hash: 'sha256:abc',
     });

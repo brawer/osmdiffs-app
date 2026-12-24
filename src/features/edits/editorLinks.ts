@@ -78,6 +78,7 @@ export function contextAsEdit(record: ContextRecord): EditRecord | undefined {
     changes: [],
     warnings: [],
     sources: record.spider ? [{ spider: record.spider }] : [],
+    detail: record.detail,
   };
   if (record.icon) edit.icon = record.icon;
   return edit;

@@ -21,11 +21,11 @@ export function outlineTarget(
   return undefined;
 }
 
-// `detail` is what details.zip has of the place, if it comes from there:
-// all but the largest shapes. A node has none, and needs no outline.
+// `detail` is what details.zip has of the place, with all but the largest
+// shapes. A node has none, and needs no outline.
 export function useOsmShape(ref: OsmRef | undefined, detail?: PlaceDetail): OsmShape | undefined {
   const recorded = ref ? detail?.shape : undefined;
-  const wanted = ref && !recorded && !(detail && ref.type === 'node');
+  const wanted = ref && !recorded && ref.type !== 'node';
   const key = wanted ? `${ref.type}/${ref.id}` : '';
   const [result, setResult] = useState<{ key: string; shape: OsmShape | undefined } | null>(null);
 

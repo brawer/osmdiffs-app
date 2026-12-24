@@ -16,7 +16,7 @@
 // the clipboard can't disagree. Nothing here edits OpenStreetMap; a
 // mapper does that in the editor.
 //
-// With details.zip, the panel shows the element as the pipeline saw it.
+// The panel shows the element as the pipeline saw it.
 // Going on to edit it, or to copy the changes, checks whether it is still
 // the same on OpenStreetMap (`onCheck`), and if not, the panel shows what
 // is there now. JOSM would get the changes with the link, so if they may

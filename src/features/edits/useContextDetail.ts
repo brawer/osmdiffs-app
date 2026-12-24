@@ -2,9 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 // A selected place from AllThePlaces that led to no edit (osmdiffs-app#52):
-// its row in details.zip. In older releases, its point in the `context`
-// layer of edits.pmtiles, then, by its fid, its row in conflated.pmtiles,
-// which has every AllThePlaces tag and where AllThePlaces put it.
+// its point in the `context` layer of edits.pmtiles, and its row in
+// details.zip.
 //
 // An AllThePlaces selection is a spider and a position. An old link of
 // the matches map has where AllThePlaces put the place, which led to an
@@ -14,16 +13,14 @@
 
 import type { Position } from 'geojson';
 import { useEffect, useRef, useState } from 'react';
-import type { ConflatedRecord, ConflatedTiles } from '../../lib/data/conflatedTiles.ts';
-import { conflatedRow } from '../../lib/data/details.ts';
-import { distanceMeters, type ContextRecord, type EditRecord, type PlaceLookup } from '../../lib/data/editsTiles.ts';
+import type { DetailsLookup } from '../../lib/data/details.ts';
+import { distanceMeters, type ContextRecord, type EditRecord } from '../../lib/data/editsTiles.ts';
 import { selectionToString, type Selection } from '../../lib/route.ts';
 
 export type ContextDetailState =
   | { status: 'idle' }
   | { status: 'loading' }
-  // `row` is undefined while it loads, or if it can't be found.
-  | { status: 'ready'; record: ContextRecord; row?: ConflatedRecord | undefined; rowStatus: 'loading' | 'done' }
+  | { status: 'ready'; record: ContextRecord }
   | { status: 'unavailable' }
   | { status: 'error' };
 
@@ -45,8 +42,7 @@ function editDistance(edit: EditRecord, near: Position): number {
 }
 
 export function useContextDetail(
-  tiles: PlaceLookup | null,
-  conflated: ConflatedTiles | null,
+  details: DetailsLookup | null,
   selection: Selection | undefined,
   onEdit?: (edit: EditRecord) => void,
 ): ContextDetailState {
@@ -59,7 +55,7 @@ export function useContextDetail(
   }, [onEdit]);
 
   useEffect(() => {
-    if (!tiles || !key) return;
+    if (!details || !key) return;
     const [, spider, lat, lng] = key.split('/') as [string, string, string, string];
     let stale = false;
     const done = (state: ContextDetailState) => {
@@ -68,12 +64,12 @@ export function useContextDetail(
     (async () => {
       const near: Position = [Number(lng), Number(lat)];
       const fid = fids.get(key);
-      const record = await tiles.lookupContext(near, { spider, fid });
+      const record = await details.lookupContext(near, { spider, fid });
       if (stale) return;
       // A clicked context point is that very point, and no edit can be
       // clearly nearer than one right at the selection.
       const exact = record && (fid !== undefined || distanceMeters(near, record.position) <= 1);
-      const edit = exact ? undefined : await tiles.lookup(near, { hint: { spider } });
+      const edit = exact ? undefined : await details.lookup(near, { hint: { spider } });
       if (stale) return;
       // A clicked context point is right at the selection; an edit only
       // wins if it is clearly nearer.
@@ -82,26 +78,13 @@ export function useContextDetail(
         return;
       }
       if (!record) return done({ status: 'unavailable' });
-      if (record.detail) {
-        const show = (r: ContextRecord) => done({ status: 'ready', record: r, row: conflatedRow(r), rowStatus: 'done' });
-        show(record);
-        // The panel doesn't wait for the marker where AllThePlaces put it.
-        const linked = await tiles.addLink?.(record).catch((err: unknown) => {
-          console.error('Failed to look up where AllThePlaces put the place:', err);
-          return undefined;
-        });
-        if (linked) show(linked);
-        return;
-      }
-      done({ status: 'ready', record, rowStatus: 'loading' });
-      let row: ConflatedRecord | undefined;
-      if (conflated && record.fid !== undefined) {
-        row = await conflated.lookupFid(record.fid, record.position).catch((err: unknown) => {
-          console.error('Failed to look up the AllThePlaces tags:', err);
-          return undefined;
-        });
-      }
-      done({ status: 'ready', record, row, rowStatus: 'done' });
+      done({ status: 'ready', record });
+      // The panel doesn't wait for the marker where AllThePlaces put it.
+      const linked = await details.addLink(record).catch((err: unknown) => {
+        console.error('Failed to look up where AllThePlaces put the place:', err);
+        return undefined;
+      });
+      if (linked) done({ status: 'ready', record: linked });
     })().catch((err: unknown) => {
       console.error('Failed to look up the place:', err);
       done({ status: 'error' });
@@ -109,9 +92,9 @@ export function useContextDetail(
     return () => {
       stale = true;
     };
-  }, [tiles, conflated, key]);
+  }, [details, key]);
 
-  if (!tiles || !key) return { status: 'idle' };
+  if (!details || !key) return { status: 'idle' };
   if (result && result.key === key) return result.state;
   return { status: 'loading' };
 }

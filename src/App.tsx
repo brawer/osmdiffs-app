@@ -14,7 +14,7 @@ import KeySearch from './features/edits/KeySearch.tsx';
 import KeySummary from './features/edits/KeySummary.tsx';
 import { keyLabel } from './features/edits/keyLabel.ts';
 import { useKeyEdits, useKeyIndex } from './features/edits/useEditsByKey.ts';
-import { sinceRecorded, useOsmObject } from './features/conflation/useOsmElement.ts';
+import { sinceRecorded, useOsmObject, type OsmElementState } from './features/conflation/useOsmElement.ts';
 import EditActions, { type CheckResult } from './features/edits/EditActions.tsx';
 import ContextDetail from './features/edits/ContextDetail.tsx';
 import EditDetail from './features/edits/EditDetail.tsx';
@@ -30,10 +30,8 @@ import DataAge from './features/sources/DataAge.tsx';
 import SourcesPage from './features/sources/SourcesPage.tsx';
 import { useBom } from './features/sources/useBom.ts';
 import SpiderViews from './features/spiders/SpiderViews.tsx';
-import { useCameraStats } from './features/spiders/useCameraStats.ts';
 import { useSpiderStats } from './features/spiders/useSpiderStats.ts';
 import { DetailsLookup, detailPoint, linkEnd, type DetailPoint } from './lib/data/details.ts';
-import { ConflatedTiles } from './lib/data/conflatedTiles.ts';
 import { bboxBounds, type Bbox } from './lib/data/bbox.ts';
 import { getResource, watchDatapackage, type DataPackage } from './lib/data/datapackage.ts';
 import { collectionBbox, keysFromStats, type KeyKind } from './lib/data/editsByKey.ts';
@@ -44,7 +42,6 @@ import {
   type ClassKey,
   type EditRecord,
   type OsmMatch,
-  type PlaceLookup,
 } from './lib/data/editsTiles.ts';
 import { selectionToString, type Camera, type Route, type Selection } from './lib/route.ts';
 import { appDirection, formatNumber } from './lib/language.ts';
@@ -98,8 +95,8 @@ function closeView() {
 }
 
 // Selects an edit found for another selection, in its place.
-function selectEdit(tiles: PlaceLookup, record: EditRecord) {
-  rememberEdit(tiles, record);
+function selectEdit(details: DetailsLookup, record: EditRecord) {
+  rememberEdit(details, record);
   const [lng, lat] = record.position as [number, number];
   select({ kind: 'edit', id: record.id, lng, lat }, { replace: true });
 }
@@ -110,9 +107,9 @@ const LEGACY_MIN_ZOOM = 13;
 const LEGACY_ZOOM = 17;
 
 // Selects what an old link's OpenStreetMap element stands for.
-function selectOsmMatch(tiles: PlaceLookup, match: OsmMatch) {
+function selectOsmMatch(details: DetailsLookup, match: OsmMatch) {
   if (match.kind === 'edit') {
-    selectEdit(tiles, match.record);
+    selectEdit(details, match.record);
     return;
   }
   const { spider, position, fid } = match.record;
@@ -125,8 +122,7 @@ function selectOsmMatch(tiles: PlaceLookup, match: OsmMatch) {
 
 // The detail point of a feature on the map, with where AllThePlaces put
 // its place, from the link line in the tiles that the map has loaded. A
-// key's GeoJSON has no such lines. Undefined for a dot of the overview,
-// and in releases without details.zip.
+// key's GeoJSON has no such lines. Undefined for a dot of the overview.
 function pointOf(map: maplibregl.Map, feature: maplibregl.MapGeoJSONFeature): DetailPoint | undefined {
   if (feature.geometry.type !== 'Point') return undefined;
   const context = feature.sourceLayer === CONTEXT_LAYER || feature.source === KEY_CONTEXT_SOURCE_ID;
@@ -176,31 +172,23 @@ function clickPoint(details: DetailsLookup, point: DetailPoint) {
 function clickEdit(
   map: maplibregl.Map,
   feature: maplibregl.MapGeoJSONFeature,
-  tiles: PlaceLookup | null,
+  details: DetailsLookup | null,
   spider: string | undefined,
 ) {
   clicks++;
-  const point = tiles instanceof DetailsLookup ? pointOf(map, feature) : undefined;
+  if (!details) return;
+  const point = pointOf(map, feature);
   if (point) {
-    clickPoint(tiles as DetailsLookup, point);
+    clickPoint(details, point);
     return;
   }
   const props = feature.properties;
   const at = feature.geometry.type === 'Point' ? (feature.geometry.coordinates as [number, number]) : undefined;
   if (!at) return;
   const str = (v: unknown) => (typeof v === 'string' ? v : undefined);
-  // A place that led to no edit: in the detail, its dot has its spider;
-  // in a spider's GeoJSON, its fid, which the panel looks up; in the
-  // overview or a key's tiles, it is looked up like an edit.
+  // A place that led to no edit is looked up like an edit.
   if (feature.sourceLayer === CONTEXT_LAYER || feature.source === KEY_CONTEXT_SOURCE_ID) {
-    const ownSpider = str(props.spider) ?? (typeof props.fid === 'number' ? spider : undefined);
-    if (ownSpider) {
-      const selection: Selection = { kind: 'atp', spider: ownSpider, lng: at[0], lat: at[1] };
-      if (typeof props.fid === 'number') rememberContextFid(selection, props.fid);
-      select(selection);
-      return;
-    }
-    tiles?.lookupContext(at, { kind: str(props.kind), class: str(props.class), spider }).then(
+    details.lookupContext(at, { kind: str(props.kind), class: str(props.class), spider }).then(
       (record) => {
         if (!record?.spider) {
           map.easeTo({ center: at, zoom: Math.max(map.getZoom() + 3, 13) });
@@ -215,19 +203,14 @@ function clickEdit(
     );
     return;
   }
-  if (typeof props.id === 'string') {
-    select({ kind: 'edit', id: props.id, lng: at[0], lat: at[1] });
-    return;
-  }
-  if (!tiles) return;
   const hint = { action: str(props.action), class: str(props.class), icon: str(props.icon), spider };
-  tiles.lookup(at, { hint }).then(
+  details.lookup(at, { hint }).then(
     (record) => {
       if (!record) {
         map.easeTo({ center: at, zoom: Math.max(map.getZoom() + 3, 13) });
         return;
       }
-      rememberEdit(tiles, record);
+      rememberEdit(details, record);
       const [lng, lat] = record.position as [number, number];
       select({ kind: 'edit', id: record.id, lng, lat });
     },
@@ -237,34 +220,22 @@ function clickEdit(
 
 // Warms the caches for a press on an edit or place: its block of
 // details.zip, so that the time until the release hides the round trip.
-// For a dot of the overview, and in releases without details.zip, the
-// detail tiles under it, which both clickEdit and the panel read; and in
-// the latter also the edit's OpenStreetMap element, the slowest part of
-// opening the panel. A press that turns into a drag of the map has
+// For a dot of the overview, first the detail tiles under it, which
+// clickEdit reads too. A press that turns into a drag of the map has
 // fetched for nothing, but its block stays in the cache.
-function prefetchEdit(tiles: PlaceLookup, feature: maplibregl.MapGeoJSONFeature, spider: string | undefined) {
-  if (tiles instanceof DetailsLookup) {
-    const { detail_offset: offset, detail_length: length } = feature.properties;
-    if (typeof offset === 'number' && typeof length === 'number') {
-      tiles.block({ offset, length }).catch(() => {});
-      return;
-    }
+function prefetchEdit(details: DetailsLookup, feature: maplibregl.MapGeoJSONFeature, spider: string | undefined) {
+  const { detail_offset: offset, detail_length: length } = feature.properties;
+  if (typeof offset === 'number' && typeof length === 'number') {
+    details.block({ offset, length }).catch(() => {});
+    return;
   }
   if (feature.sourceLayer === CONTEXT_LAYER || feature.source === KEY_CONTEXT_SOURCE_ID) return;
   if (feature.geometry.type !== 'Point') return;
   const at = feature.geometry.coordinates as [number, number];
   const props = feature.properties;
   const str = (v: unknown) => (typeof v === 'string' ? v : undefined);
-  const options =
-    typeof props.id === 'string'
-      ? { id: props.id }
-      : { hint: { action: str(props.action), class: str(props.class), icon: str(props.icon), spider } };
-  tiles.lookup(at, options).then(
-    (record) => {
-      if (record?.osm && !record.detail) void lookupElement(record.osm.type, record.osm.id).catch(() => {});
-    },
-    () => {},
-  );
+  const hint = { action: str(props.action), class: str(props.class), icon: str(props.icon), spider };
+  details.lookup(at, { hint }).catch(() => {});
 }
 
 // The panel for an old link's OpenStreetMap element, while it is looked
@@ -327,19 +298,12 @@ export default function App() {
   );
 
   // What the panel shows for a click comes from details.zip
-  // (osmdiffs-app#157). Releases from before that have it in the tiles of
-  // edits.pmtiles, and the AllThePlaces tags in conflated.pmtiles, which
-  // is no longer drawn (osmdiffs-app#61).
-  const detailsUrl = datapackage ? getResource(datapackage, 'details')?.url : undefined;
-  const conflatedTilesUrl = datapackage && !detailsUrl ? getResource(datapackage, 'conflated-tiles')?.url : undefined;
-  const conflatedTiles = useMemo(
-    () => (conflatedTilesUrl ? new ConflatedTiles(conflatedTilesUrl) : null),
-    [conflatedTilesUrl],
-  );
+  // (osmdiffs-app#157), found by the points of edits.pmtiles.
   const editsUrl = datapackage ? getResource(datapackage, 'edits-tiles')?.url : undefined;
   const editsTiles = useMemo(() => (editsUrl ? openEditsTiles(editsUrl) : null), [editsUrl]);
-  const places: PlaceLookup | null = useMemo(
-    () => (editsTiles && detailsUrl ? new DetailsLookup(detailsUrl, editsTiles) : editsTiles),
+  const detailsUrl = datapackage ? getResource(datapackage, 'details')?.url : undefined;
+  const details = useMemo(
+    () => (editsTiles && detailsUrl ? new DetailsLookup(detailsUrl, editsTiles) : null),
     [editsTiles, detailsUrl],
   );
   // The map needs edits.pmtiles, which older releases don't have; until
@@ -388,32 +352,31 @@ export default function App() {
   // A link without a camera, or far out, then zooms in to it.
   const onOsmMatch = useCallback(
     (match: OsmMatch) => {
-      if (!places) return;
-      selectOsmMatch(places, match);
+      if (!details) return;
+      selectOsmMatch(details, match);
       const [lng, lat] = match.record.position as [number, number];
       if (map && map.getZoom() < LEGACY_MIN_ZOOM) map.jumpTo({ center: [lng, lat], zoom: LEGACY_ZOOM });
     },
-    [places, map],
+    [details, map],
   );
-  const legacy = useLegacySelection(places, selection, route.camera, onOsmMatch);
-  const editDetail = useEditDetail(places, selection);
+  const legacy = useLegacySelection(details, selection, route.camera, onOsmMatch);
+  const editDetail = useEditDetail(details, selection);
   const editRecord = editDetail.status === 'ready' ? editDetail.record : undefined;
   // An AllThePlaces place is one that led to no edit, unless an old link
   // pointed at a place that led to an edit.
-  const onContextEdit = useCallback((edit: EditRecord) => places && selectEdit(places, edit), [places]);
-  const contextDetail = useContextDetail(places, conflatedTiles, selection, onContextEdit);
+  const onContextEdit = useCallback((edit: EditRecord) => details && selectEdit(details, edit), [details]);
+  const contextDetail = useContextDetail(details, selection, onContextEdit);
   const contextRecord = contextDetail.status === 'ready' ? contextDetail.record : undefined;
-  const contextRow = contextDetail.status === 'ready' ? contextDetail.row : undefined;
   const osmRef = editRecord?.osm ?? contextRecord?.osm;
   const detail = (editRecord ?? contextRecord)?.detail;
-  // With details.zip, the element as the pipeline saw it, which the
-  // OpenStreetMap API is only asked about once someone goes on to edit it.
+  // The element as the pipeline saw it. The OpenStreetMap API is only
+  // asked about it once someone goes on to edit it.
   const [checkedKey, setCheckedKey] = useState('');
-  const liveOsm = useOsmObject(detail && checkedKey !== selectionKey ? undefined : osmRef);
-  const editOsm =
+  const liveOsm = useOsmObject(checkedKey === selectionKey ? osmRef : undefined);
+  const editOsm: OsmElementState =
     detail?.osmTags && osmRef?.version !== undefined
       ? sinceRecorded({ status: 'recorded', version: osmRef.version, tags: detail.osmTags }, liveOsm)
-      : liveOsm;
+      : { status: 'idle' };
   const checkOsm = async (): Promise<CheckResult> => {
     if (!osmRef) return 'same';
     setCheckedKey(selectionKey);
@@ -461,15 +424,7 @@ export default function App() {
   );
   const statsFile = stats.status === 'ready' ? stats.file : undefined;
   const selStats = contextRecord?.spider ? statsFile?.spiders.find((s) => s.spider === contextRecord.spider) : undefined;
-  // A place missing from OpenStreetMap may be of a spider whose positions
-  // look copied from Google Maps. Without the whole file at hand, only
-  // that spider's counts are read; with details.zip, the place's point on
-  // the map says so itself.
-  const cameraStats = useCameraStats(
-    datapackage,
-    contextRow?.relation === 'missing_in_osm' && !detail && !wantsStats && !statsFile ? contextRecord?.spider : undefined,
-  );
-  const correction = cameraCorrection(contextRow, selStats ?? cameraStats);
+  const correction = cameraCorrection(contextRecord, selStats);
   // Where an unmatched place likely is, drawn when it is selected.
   const [likelyLng, likelyLat] = correction?.kind === 'guessed' ? correction.corrected : [];
   const searchExtra = useMemo(() => (statsFile ? keysFromStats(statsFile) : undefined), [statsFile]);
@@ -608,7 +563,7 @@ export default function App() {
                   ? {
                       position: [selLng, selLat],
                       // A matched place's dot is at OpenStreetMap's feature.
-                      atpPosition: contextRecord.kind === 'matched' ? contextRow?.atpPosition : undefined,
+                      atpPosition: contextRecord.kind === 'matched' ? (contextRecord.atpPosition ?? contextRecord.position) : undefined,
                       action: contextRecord.kind === 'matched' ? 'modify' : 'create',
                       atpOnly: contextRecord.kind !== 'matched',
                       likelyPosition:
@@ -635,7 +590,6 @@ export default function App() {
       selLat,
       editRecord,
       contextRecord,
-      contextRow,
       filterId,
       keyData,
       outline,
@@ -652,9 +606,9 @@ export default function App() {
   // still down, so the panel has it sooner when the click comes.
   const onMapPress = useCallback(
     (feature: maplibregl.MapGeoJSONFeature) => {
-      if (places) prefetchEdit(places, feature, filterSpider);
+      if (details) prefetchEdit(details, feature, filterSpider);
     },
-    [places, filterSpider],
+    [details, filterSpider],
   );
 
   const onMapClick = useCallback(
@@ -664,9 +618,9 @@ export default function App() {
         select(undefined);
         return;
       }
-      clickEdit(map, feature, places, filterSpider);
+      clickEdit(map, feature, details, filterSpider);
     },
-    [map, places, filterSpider],
+    [map, details, filterSpider],
   );
 
   const toggleClass = useCallback((key: ClassKey) => setHiddenClasses((h) => toggled(h, key)), []);
@@ -733,7 +687,6 @@ export default function App() {
               detail={editDetail}
               osm={editOsm}
               keyIndex={loadedIndex}
-              conflated={conflatedTiles}
               draft={draft}
             />
           </>
