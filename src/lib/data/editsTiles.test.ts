@@ -51,7 +51,6 @@ describe('parseEdit and findEdit', () => {
     class: 'services',
     icon: 'maki-car-rental',
     importance: 0.96,
-    topics: 'contact;wikidata',
     'osm:type': 'node',
     'osm:id': 12417377393,
     'osm:version': 1,
@@ -71,7 +70,6 @@ describe('parseEdit and findEdit', () => {
     expect(parseEdit(props, [8.54, 47.37])).toEqual({
       id: '80285b256d962caf',
       action: 'modify',
-      topics: ['contact', 'wikidata'],
       class: 'services',
       icon: 'maki-car-rental',
       importance: 0.96,

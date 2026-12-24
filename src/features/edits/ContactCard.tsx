@@ -32,10 +32,12 @@
 // the footer's editor links and Copy read.
 
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
+import type { AddressLine } from '../../lib/data/details.ts';
 import { useCloseOnBack } from '../../lib/closeOnBack.ts';
 import { onTapOutside } from '../../lib/press.ts';
 import {
   addressLines,
+  addressRuns,
   captionOf,
   cardGroups,
   GROUP_TITLES,
@@ -357,6 +359,33 @@ function Line({ row, decision, review, icon, caption, warned, labelOf, create, o
   );
 }
 
+// The address as the source has it, in one line, with a dotted underline
+// where the pipeline didn't understand it. Only to read.
+function SourceAddress({ line }: { line: AddressLine }) {
+  const runs = addressRuns(line);
+  return (
+    <li className="card__line">
+      <LineIcon icon="pin" />
+      <div className="card__value">
+        <span className="card__caption">
+          {runs.some((r) => r.unparsed) ? 'As AllThePlaces has it, unclear parts underlined' : 'As AllThePlaces has it'}
+        </span>
+        <span>
+          {runs.map((run, i) =>
+            run.unparsed ? (
+              <mark key={i} className="card__unparsed">
+                {run.text}
+              </mark>
+            ) : (
+              run.text
+            ),
+          )}
+        </span>
+      </div>
+    </li>
+  );
+}
+
 export interface ContactCardProps {
   rows: readonly SheetRow[];
   decisions: Decisions;
@@ -374,6 +403,8 @@ export interface ContactCardProps {
   onReview?: ((key: string) => void) | undefined;
   // A new place: every line is a tag it gets, and all are shown.
   create?: boolean | undefined;
+  // The one-line address that the source gave, if any.
+  addressLine?: AddressLine | undefined;
 }
 
 const NO_KEYS: ReadonlySet<string> = new Set();
@@ -399,6 +430,7 @@ export default function ContactCard({
   onDecide,
   onReview,
   create = false,
+  addressLine,
 }: ContactCardProps) {
   const [addressOpen, setAddressOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -516,7 +548,7 @@ export default function ContactCard({
           )}
         </span>
       </div>
-      {withPayment(cardGroups(rows), rows, decisions, editable && !create && PAYABLE.has(mark.class)).map((group) => {
+      {withPayment(withAddress(cardGroups(rows), !!addressLine), rows, decisions, editable && !create && PAYABLE.has(mark.class)).map((group) => {
         if (group.id === 'payment') {
           const values: Record<string, string | null> = {};
           for (const row of group.rows) {
@@ -556,9 +588,10 @@ export default function ContactCard({
         return (
           <section key={group.id} className="card__group">
             <h3 className="card__group-title">{GROUP_TITLES[group.id]}</h3>
-            {shown.length > 0 && (
+            {(shown.length > 0 || group.id === 'address') && (
               <ul className="card__box">
                 {addressParts.length > 0 && address(addressParts)}
+                {group.id === 'address' && addressLine && <SourceAddress line={addressLine} />}
                 {shown
                   .filter((r) => !addressParts.includes(r))
                   .map((row) => line(row, iconOf(row.key), group.id === 'other' ? row.key : captionOf(row.key)))}
@@ -574,6 +607,14 @@ export default function ContactCard({
       })}
     </div>
   );
+}
+
+// The card's groups with an Address group, even if no tag is in it, when
+// `always`.
+function withAddress(groups: CardGroup[], always: boolean): CardGroup[] {
+  if (!always || groups.some((g) => g.id === 'address')) return groups;
+  const at = groups[0]?.id === 'name' ? 1 : 0;
+  return [...groups.slice(0, at), { id: 'address', rows: [] }, ...groups.slice(at)];
 }
 
 // The card's groups with the Payment group, which also holds the payment

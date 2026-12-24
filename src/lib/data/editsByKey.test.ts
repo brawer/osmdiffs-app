@@ -23,14 +23,13 @@ import {
   type KeyFeature,
 } from './editsByKey.ts';
 
-function feature(x: number, y: number, cls: string, topics: string, action = 'modify'): KeyFeature {
+function feature(x: number, y: number, cls: string, action = 'modify'): KeyFeature {
   return {
     type: 'Feature',
     geometry: { type: 'Point', coordinates: [x, y] },
     properties: {
       id: `${x},${y}`,
       action,
-      topics,
       icon: 'maki-shop',
       class: cls,
       importance: 1,
@@ -42,7 +41,7 @@ function context(x: number, y: number, fid: number, kind = 'matched'): KeyContex
   return {
     type: 'Feature',
     geometry: { type: 'Point', coordinates: [x, y] },
-    properties: { fid, kind, reason: 'nothing_to_change', class: 'shopping', importance: 0.5 },
+    properties: { fid, kind, class: 'shopping', importance: 0.5 },
   };
 }
 
@@ -193,9 +192,9 @@ const migros: KeyCollection = {
   type: 'FeatureCollection',
   bbox: [5.9, 45.8, 10.5, 47.8],
   features: [
-    feature(8.5, 47.4, 'shopping', 'opening_hours;contact'),
-    feature(6.1, 46.2, 'shopping', 'contact'),
-    feature(7.4, 46.9, 'food', 'wikidata', 'create'),
+    feature(8.5, 47.4, 'shopping'),
+    feature(6.1, 46.2, 'shopping'),
+    feature(7.4, 46.9, 'food', 'create'),
   ],
   context: [],
 };
@@ -203,7 +202,7 @@ const migros: KeyCollection = {
 const fiji: KeyCollection = {
   type: 'FeatureCollection',
   bbox: [177.2, -17.8, -179.9, -16.2],
-  features: [feature(177.4, -17.8, 'services', 'contact'), feature(-179.9, -16.2, 'services', 'contact')],
+  features: [feature(177.4, -17.8, 'services'), feature(-179.9, -16.2, 'services')],
   context: [],
 };
 
@@ -268,7 +267,7 @@ describe('context points and tiles (osmdiffs-app#74)', () => {
   const denner: KeyCollection = {
     type: 'FeatureCollection',
     bbox: [8.5, 47.3, 8.6, 47.4],
-    features: [feature(8.5, 47.4, 'shopping', 'contact')],
+    features: [feature(8.5, 47.4, 'shopping')],
     context: [context(8.55, 47.35, 11), context(8.6, 47.3, 12, 'unmatched')],
   };
   const tile = new Uint8Array([1, 2, 3, 4, 5]);
@@ -385,15 +384,10 @@ describe('collectionBbox', () => {
 });
 
 describe('countBy', () => {
-  it('counts classes, and each topic of an edit', () => {
+  it('counts classes and actions', () => {
     expect(Object.fromEntries(countBy(migros, 'class'))).toEqual({
       shopping: 2,
       food: 1,
-    });
-    expect(Object.fromEntries(countBy(migros, 'topics'))).toEqual({
-      opening_hours: 1,
-      contact: 2,
-      wikidata: 1,
     });
     expect(Object.fromEntries(countBy(migros, 'action'))).toEqual({
       modify: 2,

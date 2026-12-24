@@ -3,8 +3,8 @@
 
 // What the status box at the top of a panel says. Red when OpenStreetMap
 // changed after the pipeline ran, so this run's verdict may be stale;
-// yellow for warnings, and for why a place led to no edit; green when a
-// matched place already agrees with OpenStreetMap.
+// yellow for warnings, and for a place that led to no new node; green
+// when nothing is suggested for a matched place.
 
 import { distanceMeters, type ContextRecord, type EditRecord } from '../../lib/data/editsTiles.ts';
 import type { CameraCorrection } from '../conflation/cameraCorrection.ts';
@@ -12,7 +12,7 @@ import type { OsmElementState } from '../conflation/useOsmElement.ts';
 import { formatMeters } from './format.ts';
 import { osmUrl } from './sourceLinks.ts';
 import { streetLevelPages } from './verify.ts';
-import { noEditReason, warningText } from './words.ts';
+import { warningText } from './words.ts';
 
 export type StatusLevel = 'ok' | 'warning' | 'error';
 
@@ -40,6 +40,16 @@ function liveStatus(then: number | undefined, osm: OsmElementState, tagsNote: st
   return undefined;
 }
 
+// When the check before an edit failed, which otherwise tells whether
+// someone changed the element since the run.
+function uncheckedStatus(osm: OsmElementState): StatusLine | undefined {
+  if (osm.status !== 'recorded' || !osm.unchecked) return undefined;
+  return {
+    level: 'warning',
+    text: 'Couldn’t check OpenStreetMap for newer changes, so the values below are from this run.',
+  };
+}
+
 export function editStatus(record: EditRecord, osm: OsmElementState): StatusLine[] {
   const lines: StatusLine[] = [];
   if (record.osm) {
@@ -52,6 +62,8 @@ export function editStatus(record: EditRecord, osm: OsmElementState): StatusLine
       });
     }
   }
+  const unchecked = uncheckedStatus(osm);
+  if (unchecked) lines.push(unchecked);
   for (const warning of record.warnings) {
     const w = warningText(warning, record.host?.name, record.atpPosition ?? record.position);
     const line: StatusLine = { level: 'warning', text: w.text };
@@ -95,20 +107,14 @@ export function contextStatus(
     const live = liveStatus(record.osm.version, osm, 'Some differences may already be fixed.');
     if (live) lines.push(live);
   }
+  const unchecked = uncheckedStatus(osm);
+  if (unchecked) lines.push(unchecked);
   const matched = record.kind === 'matched';
-  if (matched && (record.reason === 'no_change' || record.reason === '')) {
-    if (lines.length === 0) {
-      lines.push({
-        level: 'ok',
-        title: 'No significant changes.',
-        text: 'OpenStreetMap already agrees, or the differences are ones we don’t suggest edits for.',
-      });
-    }
-  } else {
-    const line: StatusLine = { level: 'warning', title: matched ? 'No edit.' : 'Not suggested as a new place.' };
-    if (record.reason) line.text = noEditReason(record.reason, brand);
-    lines.push(line);
-  }
+  // Why there is no edit comes back once details.zip has it
+  // (brawer/osmdiffs#1335). Until then, don't claim that OpenStreetMap
+  // agrees: the spider may have looked broken, for example.
+  if (!matched) lines.push({ level: 'warning', title: 'Not suggested as a new place.' });
+  else if (lines.length === 0) lines.push({ level: 'ok', title: 'No changes suggested.' });
   const camera = cameraStatus(correction, brand);
   if (camera) lines.push(camera);
   return lines;

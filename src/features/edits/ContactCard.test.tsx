@@ -68,6 +68,26 @@ describe('ContactCard', () => {
     expect(host.querySelector('.card__address .card__line--review')).not.toBeNull();
   });
 
+  it('shows the source’s one-line address, even without any address tags', () => {
+    const host = document.createElement('div');
+    host.innerHTML = renderToStaticMarkup(
+      <ContactCard
+        rows={sheetRows([], {}, { name: 'Burger King', amenity: 'fast_food' })}
+        create
+        decisions={{}}
+        mark={{ class: 'food' }}
+        osmHead={undefined}
+        atpHead={undefined}
+        labelOf={() => undefined}
+        warnedKeys={new Set()}
+        addressLine={{ text: 'Main St 5, Evaton Mall', unparsed: [11] }}
+      />,
+    );
+    expect([...host.querySelectorAll('.card__group-title')].map(text)).toEqual(['Name', 'Address', 'More']);
+    expect(host.textContent).toContain('Main St 5, Evaton Mall');
+    expect([...host.querySelectorAll('mark')].map(text)).toEqual(['Evaton Mall']);
+  });
+
   it('marks the lines that a warning concerns, also ones the edit leaves alone', () => {
     const marked = (key: string) =>
       [...render({}, undefined, undefined, false, new Set([key])).querySelectorAll('.card__line')]

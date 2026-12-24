@@ -1,11 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Sascha Brawer <sascha@brawer.ch>
 // SPDX-License-Identifier: MIT
 
-// The live shape of the OpenStreetMap object that the selected item of the
-// edits map is about, for its outline (osmdiffs-app#60).
+// The shape of the OpenStreetMap object that the selected item of the
+// edits map is about, for its outline (osmdiffs-app#60): from details.zip,
+// or else the live one.
 
 import { useEffect, useState } from 'react';
-import type { OsmRef } from '../../lib/data/editsTiles.ts';
+import type { OsmRef, PlaceDetail } from '../../lib/data/editsTiles.ts';
 import { lookupShape, type OsmShape } from '../../lib/data/osmShape.ts';
 import type { OsmType } from '../../lib/route.ts';
 
@@ -20,8 +21,12 @@ export function outlineTarget(
   return undefined;
 }
 
-export function useOsmShape(ref: OsmRef | undefined): OsmShape | undefined {
-  const key = ref ? `${ref.type}/${ref.id}` : '';
+// `detail` is what details.zip has of the place, if it comes from there:
+// all but the largest shapes. A node has none, and needs no outline.
+export function useOsmShape(ref: OsmRef | undefined, detail?: PlaceDetail): OsmShape | undefined {
+  const recorded = ref ? detail?.shape : undefined;
+  const wanted = ref && !recorded && !(detail && ref.type === 'node');
+  const key = wanted ? `${ref.type}/${ref.id}` : '';
   const [result, setResult] = useState<{ key: string; shape: OsmShape | undefined } | null>(null);
 
   useEffect(() => {
@@ -42,5 +47,6 @@ export function useOsmShape(ref: OsmRef | undefined): OsmShape | undefined {
     };
   }, [key]);
 
+  if (recorded) return recorded;
   return result && result.key === key ? result.shape : undefined;
 }

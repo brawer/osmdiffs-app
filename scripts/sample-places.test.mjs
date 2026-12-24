@@ -4,15 +4,16 @@
 import { PMTiles } from 'pmtiles';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { compileSource, readSources } from './messages.mjs';
-import { SAMPLE_PLACES, samplePath, samplePmtiles } from './sample-places.mjs';
+import { SAMPLE_PLACES, sampleDetails, samplePath, samplePmtiles } from './sample-places.mjs';
 
 // The app as the screenshots show it, with each message's id in it.
-let editStatus, taggedIds, EditsTiles, parseRoute;
+let editStatus, taggedIds, EditsTiles, DetailsLookup, parseRoute;
 beforeAll(async () => {
   vi.stubGlobal('location', { search: '?l10n=ids' });
   ({ editStatus } = await import('../src/features/edits/status.ts'));
   ({ taggedIds } = await import('../src/lib/messages.ts'));
   ({ EditsTiles } = await import('../src/lib/data/editsTiles.ts'));
+  ({ DetailsLookup } = await import('../src/lib/data/details.ts'));
   ({ parseRoute } = await import('../src/lib/route.ts'));
 });
 afterAll(() => vi.unstubAllGlobals());
@@ -26,7 +27,8 @@ async function lookup(place) {
     getBytes: async (offset, length) => ({ data: new Uint8Array(archive.subarray(offset, offset + length)).buffer }),
   });
   const { selection } = parseRoute(...samplePath(place).split(/(?=\?)/));
-  return tiles.lookup([selection.lng, selection.lat], { id: selection.id });
+  const details = new DetailsLookup('details.zip', tiles, async () => new Response(sampleDetails(), { status: 206 }));
+  return details.lookup([selection.lng, selection.lat], { id: selection.id });
 }
 
 describe('the sample places', () => {

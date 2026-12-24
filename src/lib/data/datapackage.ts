@@ -21,6 +21,7 @@ const FIRST_LOAD_RETRY_MS = 60 * 1000;
 export type ResourceName =
   | 'conflated'
   | 'conflated-tiles'
+  | 'details'
   | 'edits-tiles'
   | 'edits-by-key'
   | 'spider-stats'

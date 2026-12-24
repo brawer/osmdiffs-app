@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Sascha Brawer <sascha@brawer.ch>
 // SPDX-License-Identifier: MIT
 
-// The edit panel's words for the codes in edits.pmtiles: actions, topics,
+// The edit panel's words for the codes in edits.pmtiles: actions,
 // the reasons of a tag change, and warnings. The codes are listed in
 // brawer/osmdiffs' docs/outputs/EDITS_PARQUET.md. A code the app doesn't
 // know yet is shown with its underscores as spaces.
@@ -15,19 +15,6 @@ import type { TagRow, TagState } from './tagDiff.ts';
 
 export function plain(code: string): string {
   return code.replaceAll('_', ' ');
-}
-
-const TOPIC_LABELS: Record<string, string> = {
-  contact: 'Contact',
-  wikidata: 'Wikidata',
-  opening_hours: 'Opening hours',
-  post_partner: 'Post partner',
-  new_poi: 'New place',
-  fountain: 'Fountain',
-};
-
-export function topicLabel(topic: string): string {
-  return TOPIC_LABELS[topic] ?? plain(topic);
 }
 
 // What kind of value a key holds, for the sentences below.
@@ -224,50 +211,3 @@ export function warningText(warning: EditWarning, hostName: string | undefined, 
 
 // Short hints under a card that a warning concerns.
 export const WARNING_HINT = 'See the warning above.';
-
-// Why a place from AllThePlaces led to no edit (the `context` layer's
-// `reason`), as one sentence. `brand` names the source of the place's
-// coordinates, which a spider only passes on.
-export function noEditReason(reason: string, brand?: string): string {
-  const whose = brand ? `${brand}’s coordinates` : 'Its coordinates';
-  switch (reason) {
-    case 'no_change':
-      return 'OpenStreetMap already agrees, or the differences are ones we don’t suggest edits for.';
-    case 'unhealthy_spider':
-      return 'The spider looked broken this week, so none of its places led to edits.';
-    case 'charging_station':
-      return 'Charging stations get no edits yet.';
-    case 'no_kind':
-      return 'It is of no kind of place that we know.';
-    case 'no_position':
-      return 'AllThePlaces has no position for it.';
-    case 'kind':
-      return 'We don’t add this kind of place, such as post boxes.';
-    case 'similar_nearby':
-      return 'OpenStreetMap has a similar place nearby, which may be this one.';
-    case 'spider_position':
-      return `${whose} aren’t precise enough to place a new node.`;
-    case 'spider_country_position':
-      return `${whose} aren’t precise enough in this country to place a new node.`;
-    case 'shared_position':
-      return brand ? `Several ${brand} places share these coordinates.` : 'Several places share these coordinates.';
-    case 'twin':
-      return 'The spider lists this place twice; the other one counts.';
-    case 'moved':
-      return 'A place of its brand nearby may be gone, so this one most likely moved there.';
-    case 'matched_site':
-      return 'It lies next to a matched place of its spider of another kind, such as a fuel station’s shop.';
-    case 'host_far':
-      return 'It is far from the place it is said to be in.';
-    case 'coarse_position':
-      return 'Its position is rounded to about 100 m or worse.';
-    case 'incomplete':
-      return 'It has no main kind, or kinds that disagree.';
-    case 'unnamed':
-      return 'It has no name, brand or operator.';
-    case '':
-      return '';
-    default:
-      return `${plain(reason).replace(/^./, (c) => c.toUpperCase())}.`;
-  }
-}

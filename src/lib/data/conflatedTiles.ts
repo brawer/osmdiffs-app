@@ -8,7 +8,8 @@
 // live here: a format change should touch this file and no other.
 //
 // Since osmdiffs-app#61, the app no longer draws the archive as a map. It
-// only looks up rows by their `fid`, for a place of the edits map's
+// only looks up rows by their `fid`, in releases without details.zip
+// (details.ts), for a place of the edits map's
 // `context` layer, which carries only a few of its AllThePlaces tags
 // (brawer/osmdiffs#1115 slims the archive to what that needs).
 //
@@ -65,6 +66,11 @@ export interface ConflatedRecord {
   // in degrees of longitude. atpPosition is then the moved position;
   // subtract this to get the one AllThePlaces gave.
   positionShiftDeg?: number;
+  // For a place missing from OpenStreetMap whose position looks copied
+  // from a Google Maps URL: how far east it likely is of atpPosition, in
+  // degrees of longitude. Only from details.zip releases; for others, see
+  // CameraStats.
+  likelyShiftDeg?: number;
   osm?: { type: OsmType; id: number };
   // The OpenStreetMap object's version when the pipeline ran. Present
   // whenever `osm` is, once the OSM shape is among the features found.

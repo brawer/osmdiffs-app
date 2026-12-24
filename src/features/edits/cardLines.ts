@@ -11,6 +11,7 @@
 
 import { sourceValue, suggestion, valueAfter, type Decisions, type LineDecision } from './plan.ts';
 import { isPaymentKey } from './payments/paymentModel.ts';
+import type { AddressLine } from '../../lib/data/details.ts';
 import type { SheetRow } from './sheetRows.ts';
 
 export type GroupId = 'name' | 'address' | 'contact' | 'times' | 'payment' | 'other';
@@ -232,6 +233,22 @@ export function cardGroups(rows: readonly SheetRow[]): CardGroup[] {
     const group = byGroup.get(id);
     return group ? [{ id, rows: group }] : [];
   });
+}
+
+// The one-line address of the source, cut where the pipeline understood it
+// or didn't. `unparsed` has run lengths in code points, understood text
+// first, and leaves out the last run: [4, 2] marks code points 4 to 5, and
+// [0] all of the text.
+export function addressRuns({ text, unparsed }: AddressLine): { text: string; unparsed: boolean }[] {
+  const chars = Array.from(text);
+  const runs: { text: string; unparsed: boolean }[] = [];
+  let at = 0;
+  for (const [i, length] of [...unparsed, chars.length].entries()) {
+    const run = chars.slice(at, at + length).join('');
+    if (run) runs.push({ text: run, unparsed: i % 2 === 1 });
+    at += length;
+  }
+  return runs;
 }
 
 // An address as lines of text, from addr:* tags, as on an envelope in

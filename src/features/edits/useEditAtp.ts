@@ -6,7 +6,7 @@
 // (not one `located_in` it, such as an ATM in a shop), looked up by its
 // `fid` in conflated.pmtiles (brawer/osmdiffs#1138). Files from before
 // that have no `fid`, and the sheet then makes do with the edit's own
-// changes.
+// changes. An edit from details.zip has them already.
 
 import { useEffect, useState } from 'react';
 import type { ConflatedRecord, ConflatedTiles } from '../../lib/data/conflatedTiles.ts';
@@ -25,7 +25,7 @@ export function samePlaceSource(record: EditRecord): EditSource | undefined {
 }
 
 export function useEditAtp(conflated: ConflatedTiles | null, record: EditRecord | undefined): EditAtpState {
-  const source = record && record.action !== 'create' ? samePlaceSource(record) : undefined;
+  const source = record && !record.detail && record.action !== 'create' ? samePlaceSource(record) : undefined;
   const fid = source?.fid;
   const near = record?.atpPosition ?? record?.position;
   const key = conflated && fid !== undefined && near ? `${fid}@${near.join(',')}` : '';

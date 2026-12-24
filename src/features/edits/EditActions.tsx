@@ -16,6 +16,12 @@
 // the clipboard can't disagree. Nothing here edits OpenStreetMap; a
 // mapper does that in the editor.
 //
+// With details.zip, the panel shows the element as the pipeline saw it.
+// Going on to edit it, or to copy the changes, checks whether it is still
+// the same on OpenStreetMap (`onCheck`), and if not, the panel shows what
+// is there now. JOSM would get the changes with the link, so if they may
+// be out of date, the mapper is asked to look again first.
+//
 // When more than one page can help verify an edit (the store pages of
 // its sources, and URLs in its tags such as website or contact:website),
 // Verify becomes a split button too: its main part opens the first page,
@@ -27,14 +33,17 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { EditRecord } from '../../lib/data/editsTiles.ts';
 import { onTapOutside, useFlash } from '../../lib/press.ts';
-import type { OsmElementState } from '../conflation/useOsmElement.ts';
+import { knownTags, type OsmElementState } from '../conflation/useOsmElement.ts';
 import { classAccent } from './classes.ts';
 import { changesAsText, idUrl, josmRequests } from './editorLinks.ts';
 import { applyPlan, type PlannedChange } from './plan.ts';
 import { tagsAsText } from './tagDiff.ts';
 import { isVerified, markVerified, preferredEditor, setPreferredEditor, verifyPages, type Editor } from './verify.ts';
 
-type Status = '' | 'copied' | 'josm-failed' | 'josm-skipped' | 'copy-failed';
+// What the check before an edit found.
+export type CheckResult = 'same' | 'changed' | 'failed';
+
+type Status = '' | 'changed' | 'copied' | 'josm-failed' | 'josm-skipped' | 'copy-failed';
 
 type Menu = '' | 'verify' | 'edit';
 
@@ -51,6 +60,7 @@ export default function EditActions({
   osm,
   plan = NO_CHANGES,
   disabled = false,
+  onCheck,
 }: {
   record: EditRecord;
   osm: OsmElementState;
@@ -59,6 +69,9 @@ export default function EditActions({
   // While a line of the tag sheet is open, the footer waits for Done or
   // Cancel.
   disabled?: boolean;
+  // Checks the element on OpenStreetMap; undefined once that is done, or
+  // for a new place.
+  onCheck?: (() => Promise<CheckResult>) | undefined;
 }) {
   const [status, setStatus] = useState<Status>('');
   const [skipped, setSkipped] = useState<string[]>([]);
@@ -70,7 +83,7 @@ export default function EditActions({
   const rootRef = useRef<HTMLDivElement>(null);
   const menuOpen = menu !== '';
   const create = record.action === 'create';
-  const pages = verifyPages(record, osm.status === 'found' ? osm.tags : undefined);
+  const pages = verifyPages(record, knownTags(osm));
   const page = pages[0]?.url;
 
   useEffect(() => {
@@ -96,6 +109,7 @@ export default function EditActions({
   // For a new place, all of its tags as chosen on its card; otherwise
   // the chosen changes.
   const copy = () => {
+    void onCheck?.();
     const text = create ? tagsAsText(applyPlan({}, plan)) : changesAsText(plan);
     navigator.clipboard.writeText(text).then(
       () => setStatus('copied'),
@@ -107,6 +121,10 @@ export default function EditActions({
     // a refused connection means it isn't running. Each request needs
     // the one before to have been handled, which JOSM does before it
     // answers.
+    if ((await onCheck?.()) === 'changed') {
+      setStatus('changed');
+      return;
+    }
     const { urls, skipped } = josmRequests(record, plan);
     try {
       for (const url of urls) await fetch(url, { mode: 'no-cors' });
@@ -118,8 +136,12 @@ export default function EditActions({
     setStatus(skipped.length > 0 ? 'josm-skipped' : '');
   };
   const open = (e: Editor) => {
-    if (e === 'id') window.open(idUrl(record), '_blank', 'noopener');
-    else void josm();
+    if (e === 'id') {
+      window.open(idUrl(record), '_blank', 'noopener');
+      void onCheck?.();
+    } else {
+      void josm();
+    }
   };
   const pick = (e: Editor) => {
     setEditor(e);
@@ -210,6 +232,7 @@ export default function EditActions({
             href={idUrl(record)}
             target="_blank"
             rel="noreferrer"
+            onClick={() => void onCheck?.()}
           >
             Edit <small>iD</small>
           </a>
@@ -283,6 +306,11 @@ export default function EditActions({
       {status === 'copied' && (
         <p className="edit-actions__note" role="status">
           {create ? 'Copied the tags of the new place.' : `Copied ${changes(plan.length)}.`}
+        </p>
+      )}
+      {status === 'changed' && (
+        <p className="edit-actions__note" role="status">
+          This place has changed on OpenStreetMap. Look at it again above, then press Edit once more.
         </p>
       )}
       {status === 'josm-failed' && (

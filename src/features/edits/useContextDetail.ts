@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: MIT
 
 // A selected place from AllThePlaces that led to no edit (osmdiffs-app#52):
-// its point in the `context` layer of edits.pmtiles, then, by its fid, its
-// row in conflated.pmtiles, which has every AllThePlaces tag and where
-// AllThePlaces put it.
+// its row in details.zip. In older releases, its point in the `context`
+// layer of edits.pmtiles, then, by its fid, its row in conflated.pmtiles,
+// which has every AllThePlaces tag and where AllThePlaces put it.
 //
 // An AllThePlaces selection is a spider and a position. An old link of
 // the matches map has where AllThePlaces put the place, which led to an
@@ -15,7 +15,8 @@
 import type { Position } from 'geojson';
 import { useEffect, useRef, useState } from 'react';
 import type { ConflatedRecord, ConflatedTiles } from '../../lib/data/conflatedTiles.ts';
-import { distanceMeters, type ContextRecord, type EditRecord, type EditsTiles } from '../../lib/data/editsTiles.ts';
+import { conflatedRow } from '../../lib/data/details.ts';
+import { distanceMeters, type ContextRecord, type EditRecord, type PlaceLookup } from '../../lib/data/editsTiles.ts';
 import { selectionToString, type Selection } from '../../lib/route.ts';
 
 export type ContextDetailState =
@@ -44,7 +45,7 @@ function editDistance(edit: EditRecord, near: Position): number {
 }
 
 export function useContextDetail(
-  tiles: EditsTiles | null,
+  tiles: PlaceLookup | null,
   conflated: ConflatedTiles | null,
   selection: Selection | undefined,
   onEdit?: (edit: EditRecord) => void,
@@ -67,11 +68,12 @@ export function useContextDetail(
     (async () => {
       const near: Position = [Number(lng), Number(lat)];
       const fid = fids.get(key);
-      // A context point clicked on a spider's map is that very point.
-      const [record, edit] = await Promise.all([
-        tiles.lookupContext(near, { spider, fid }),
-        fid === undefined ? tiles.lookup(near, { hint: { spider } }) : undefined,
-      ]);
+      const record = await tiles.lookupContext(near, { spider, fid });
+      if (stale) return;
+      // A clicked context point is that very point, and no edit can be
+      // clearly nearer than one right at the selection.
+      const exact = record && (fid !== undefined || distanceMeters(near, record.position) <= 1);
+      const edit = exact ? undefined : await tiles.lookup(near, { hint: { spider } });
       if (stale) return;
       // A clicked context point is right at the selection; an edit only
       // wins if it is clearly nearer.
@@ -80,6 +82,17 @@ export function useContextDetail(
         return;
       }
       if (!record) return done({ status: 'unavailable' });
+      if (record.detail) {
+        const show = (r: ContextRecord) => done({ status: 'ready', record: r, row: conflatedRow(r), rowStatus: 'done' });
+        show(record);
+        // The panel doesn't wait for the marker where AllThePlaces put it.
+        const linked = await tiles.addLink?.(record).catch((err: unknown) => {
+          console.error('Failed to look up where AllThePlaces put the place:', err);
+          return undefined;
+        });
+        if (linked) show(linked);
+        return;
+      }
       done({ status: 'ready', record, rowStatus: 'loading' });
       let row: ConflatedRecord | undefined;
       if (conflated && record.fid !== undefined) {

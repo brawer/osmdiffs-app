@@ -2,8 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 // The detail panel for a suggested edit (osmdiffs-app#52), top to bottom:
-// the icon and name with the action and topics; the store page as the
-// evidence; the OpenStreetMap element, or the place a new one goes into;
+// the icon and name; the OpenStreetMap element, or the place a new one goes into;
 // the status box with the warnings and what a live check found; the
 // place's tags as a contact card (ContactCard), with what OpenStreetMap
 // and the source say and what the edit does, or for a new place the tags
@@ -17,7 +16,7 @@ import { toSpider } from '../../components/linkTo.ts';
 import type { KeyIndex } from '../../lib/data/editsByKey.ts';
 import type { ConflatedTiles } from '../../lib/data/conflatedTiles.ts';
 import type { EditRecord, EditSource } from '../../lib/data/editsTiles.ts';
-import type { OsmElementState } from '../conflation/useOsmElement.ts';
+import { knownTags, type OsmElementState } from '../conflation/useOsmElement.ts';
 import { publishedPosition } from '../conflation/cameraCorrection.ts';
 import { relationLabel } from '../conflation/relations.ts';
 import { classLabel } from './classes.ts';
@@ -28,7 +27,7 @@ import type { SheetDraft } from './useSheetDraft.ts';
 import { applyPlan, planOf, type Decisions } from './plan.ts';
 import { atpFromChanges, osmFromChanges, sheetRows } from './sheetRows.ts';
 import { OsmVersion, type SourceHead } from './SourceLabel.tsx';
-import { atpMapUrl, osmLink, osmUrl, spiderNames } from './sourceLinks.ts';
+import { atpMapUrl, osmLink, osmUrl, sourceName } from './sourceLinks.ts';
 import { qidsIn, tagRows } from './tagDiff.ts';
 import { samePlaceSource, useEditAtp } from './useEditAtp.ts';
 import type { EditDetailState } from './useEditDetail.ts';
@@ -39,16 +38,11 @@ import { plain, warningText } from './words.ts';
 
 const NO_DECISIONS: Decisions = {};
 
-// The live tags, if the element has been fetched.
-function liveTags(osm: OsmElementState): Record<string, string> | undefined {
-  return osm.status === 'found' ? osm.tags : undefined;
-}
-
 // What to call the place: its name after the edit, or its brand, or what
 // kind of place it is.
-// The panel's title. OpenStreetMap's tags come from its API a moment
-// after the panel opens, so until then the title falls back on the name
-// in the tiles, then on AllThePlaces' brand or name (its names are often
+// The panel's title. In releases without details.zip, OpenStreetMap's tags
+// come from its API a moment after the panel opens, so until then the
+// title falls back on the name in the tiles, then on AllThePlaces' brand or name (its names are often
 // a branch label, so the brand goes first), then on the changed tags.
 function title(record: EditRecord, after: Record<string, string>, atp: Record<string, string> | undefined): string {
   return (
@@ -121,11 +115,12 @@ function Sources({ sources }: { sources: EditSource[] }) {
 
 interface EditDetailProps {
   detail: EditDetailState;
-  // The element as it is now, for a modify.
+  // The element as it is now, or as the pipeline saw it, for a modify.
   osm: OsmElementState;
   // The index of edits-by-key.zip, for the names of spiders and brands.
   keyIndex?: KeyIndex | undefined;
-  // conflated.pmtiles, for all AllThePlaces tags of the edit's place.
+  // conflated.pmtiles, for all AllThePlaces tags of the edit's place, in
+  // releases without details.zip.
   conflated?: ConflatedTiles | null | undefined;
   // The mapper's decisions on the tag sheet; without them, it can't be
   // edited.
@@ -140,8 +135,14 @@ function atpHref(record: EditRecord): string {
 
 // The head of the AllThePlaces column: a link to the AllThePlaces map
 // where the place is, and how far it is from the element, or how many
-// places there are when several sources make the edit.
-function atpHead(record: EditRecord, source: EditSource, keyIndex: KeyIndex | undefined): SourceHead {
+// places there are when several sources make the edit. `brand` is the
+// place's brand in AllThePlaces.
+function atpHead(
+  record: EditRecord,
+  source: EditSource,
+  brand: string | undefined,
+  keyIndex: KeyIndex | undefined,
+): SourceHead {
   const same = record.sources.filter((s) => s.relation !== 'located_in');
   const note =
     same.length > 1
@@ -152,7 +153,8 @@ function atpHead(record: EditRecord, source: EditSource, keyIndex: KeyIndex | un
   return {
     href: atpHref(record),
     title: 'This spot on the AllThePlaces map',
-    name: spiderNames(
+    name: sourceName(
+      brand,
       same.map((s) => s.spider),
       keyIndex?.spider,
     ),
@@ -167,7 +169,8 @@ function createHead(record: EditRecord, keyIndex: KeyIndex | undefined): SourceH
   return {
     href: atpHref(record),
     title: 'This spot on the AllThePlaces map',
-    name: spiderNames(
+    name: sourceName(
+      atpFromChanges(record.changes).brand,
       (same.length > 0 ? same : record.sources).map((s) => s.spider),
       keyIndex?.spider,
     ),
@@ -186,8 +189,14 @@ function osmHead(element: NonNullable<EditRecord['osm']>, live: OsmElementState)
 export default function EditDetail({ detail, osm, keyIndex, conflated, draft }: EditDetailProps) {
   const record = detail.status === 'ready' ? detail.record : undefined;
   const atp = useEditAtp(conflated ?? null, record);
-  const atpTags = atp.status === 'done' ? atp.row?.atpTags : undefined;
-  const live = liveTags(osm);
+  // A new place's tags are those of the edit.
+  const atpTags =
+    record?.detail && record.action !== 'create'
+      ? record.detail.atpTags
+      : atp.status === 'done'
+        ? atp.row?.atpTags
+        : undefined;
+  const live = knownTags(osm);
   const rows = record ? tagRows(record.changes, record.action === 'create' ? undefined : live) : [];
   const qids = record
     ? [
@@ -230,7 +239,7 @@ export default function EditDetail({ detail, osm, keyIndex, conflated, draft }: 
   const create = record.action === 'create';
   const before = create ? {} : (live ?? osmFromChanges(record.changes));
   const after = applyPlan(before, planOf(rowsOfSheet ?? [], decisions));
-  const sourceHead = create ? createHead(record, keyIndex) : source ? atpHead(record, source, keyIndex) : undefined;
+  const sourceHead = create ? createHead(record, keyIndex) : source ? atpHead(record, source, atpTags?.brand, keyIndex) : undefined;
   const warned = new Set(record.warnings.flatMap((w) => warningText(w, undefined).key ?? []));
   return (
     <article className="edit">
@@ -257,6 +266,7 @@ export default function EditDetail({ detail, osm, keyIndex, conflated, draft }: 
             atpHead={sourceHead}
             labelOf={labelOf}
             warnedKeys={warned}
+            addressLine={record.detail?.addressLine}
           />
         </section>
       )}

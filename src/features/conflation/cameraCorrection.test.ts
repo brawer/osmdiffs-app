@@ -35,6 +35,12 @@ describe('cameraCorrection', () => {
     expect(c?.shiftDeg).toBeCloseTo(0.0022, 6);
   });
 
+  it('takes the guess from the place’s point, where it has one', () => {
+    const c = cameraCorrection(record({ relation: 'missing_in_osm', likelyShiftDeg: 0.002 }), undefined);
+    expect(c?.kind).toBe('guessed');
+    expect(c?.corrected[0]).toBeCloseTo(7.5925, 6);
+  });
+
   it('leaves everything else alone', () => {
     // A match at the published position.
     expect(cameraCorrection(record({}), flagged)).toBeUndefined();

@@ -9,14 +9,13 @@ const matched: ContextRecord = {
   kind: 'matched',
   class: 'food',
   position: [8.5, 47.4],
-  reason: 'no_change',
   osm: { type: 'node', id: 1, version: 5 },
 };
 
 describe('contextStatus', () => {
-  it('is green when OpenStreetMap agrees and is unchanged', () => {
+  it('is green when OpenStreetMap is unchanged', () => {
     const lines = contextStatus(matched, { status: 'found', version: 5, tags: {} });
-    expect(lines.map((l) => [l.level, l.title])).toEqual([['ok', 'No significant changes.']]);
+    expect(lines.map((l) => [l.level, l.title])).toEqual([['ok', 'No changes suggested.']]);
   });
 
   it('is red, without the green line, when OpenStreetMap is newer than the run', () => {
@@ -25,21 +24,24 @@ describe('contextStatus', () => {
     expect(lines[0]!.text).toContain('Version 5 then, 6 now');
   });
 
+  it('is green for an element as the pipeline saw it, and says if a check failed', () => {
+    const recorded = { status: 'recorded', version: 5, tags: {} } as const;
+    expect(contextStatus(matched, recorded).map((l) => l.level)).toEqual(['ok']);
+    expect(contextStatus(matched, { ...recorded, unchecked: true })[0]).toMatchObject({
+      level: 'warning',
+      text: expect.stringContaining('Couldn’t check OpenStreetMap'),
+    });
+  });
+
   it('is red when the element was deleted since the run', () => {
     expect(contextStatus(matched, { status: 'deleted' })[0]!.level).toBe('error');
   });
 
-  it('is yellow, with the reason, for a place that led to no edit', () => {
-    const lines = contextStatus({ ...matched, kind: 'unmatched', reason: 'similar_nearby', osm: undefined } as never, {
+  it('is yellow for a place that OpenStreetMap lacks and that led to no edit', () => {
+    const lines = contextStatus({ ...matched, kind: 'unmatched', osm: undefined } as never, {
       status: 'idle',
     });
-    expect(lines).toEqual([
-      {
-        level: 'warning',
-        title: 'Not suggested as a new place.',
-        text: 'OpenStreetMap has a similar place nearby, which may be this one.',
-      },
-    ]);
+    expect(lines).toEqual([{ level: 'warning', title: 'Not suggested as a new place.' }]);
   });
 });
 
@@ -103,8 +105,8 @@ describe('cameraStatus', () => {
     expect(cameraStatus(undefined)).toBeUndefined();
   });
 
-  it('adds the warning after why the place led to no edit', () => {
-    const unmatched = { ...matched, kind: 'unmatched', reason: 'similar_nearby', osm: undefined } as never;
+  it('adds the warning after the line that the place led to no edit', () => {
+    const unmatched = { ...matched, kind: 'unmatched', osm: undefined } as never;
     const lines = contextStatus(
       unmatched,
       { status: 'idle' },

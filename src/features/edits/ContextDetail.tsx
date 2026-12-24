@@ -4,7 +4,7 @@
 // The panel for a place from AllThePlaces that led to no edit, from the
 // map's `context` layer (osmdiffs-app#52): why there is no edit, the
 // OpenStreetMap element it matched or the place it would be in, its
-// AllThePlaces tags from conflated.pmtiles, and where it comes from. For
+// AllThePlaces tags, and where it comes from. For
 // a matched place, the tags are side by side with those of the element
 // as it is now on OpenStreetMap (osmdiffs-app#61), as on the matches map
 // before. OpenStreetMap comes first there, and its name is the title,
@@ -26,7 +26,7 @@ import { classLabel } from './classes.ts';
 import { formatMeters } from './format.ts';
 import IconDisc from './IconDisc.tsx';
 import { OsmVersion, SourceLabel, type SourceHead } from './SourceLabel.tsx';
-import { atpMapUrl, osmLink, osmUrl, spiderNames } from './sourceLinks.ts';
+import { atpMapUrl, osmLink, osmUrl, sourceName } from './sourceLinks.ts';
 import ContactCard from './ContactCard.tsx';
 import type { SheetDraft } from './useSheetDraft.ts';
 import { sheetRows } from './sheetRows.ts';
@@ -45,6 +45,7 @@ const NO_KEYS: ReadonlySet<string> = new Set();
 function osmSide(osm: OsmElementState): { tags: Record<string, string> | undefined; note?: string } {
   switch (osm.status) {
     case 'found':
+    case 'recorded':
       return { tags: osm.tags };
     case 'deleted':
       // The status box says so.
@@ -116,7 +117,7 @@ export default function ContextDetail({ detail, osm, keyIndex, correction, draft
   // table's head, so the facts don't name them again.
   const compared = matched && record.osm !== undefined && side?.tags !== undefined;
   const atpHead: SourceHead = {
-    name: spiderNames(record.spider ? [record.spider] : [], keyIndex?.spider),
+    name: sourceName(atpTags.brand ?? record.brand, record.spider ? [record.spider] : [], keyIndex?.spider),
     // AllThePlaces's own pin, before any camera correction.
     href: atpMapUrl(correction?.kind === 'moved' ? correction.published : (row?.atpPosition ?? record.position)),
     title: 'This spot on the AllThePlaces map',
@@ -204,6 +205,7 @@ export default function ContextDetail({ detail, osm, keyIndex, correction, draft
             atpHead={atpHead}
             labelOf={labelOf}
             warnedKeys={NO_KEYS}
+            addressLine={record.detail?.addressLine}
           />
         ) : Object.keys(atpTags).length > 0 ? (
           // Without OpenStreetMap's tags to compare with: AllThePlaces'
@@ -217,6 +219,7 @@ export default function ContextDetail({ detail, osm, keyIndex, correction, draft
             atpHead={atpHead}
             labelOf={labelOf}
             warnedKeys={NO_KEYS}
+            addressLine={record.detail?.addressLine}
           />
         ) : (
           <p className="edit__status">

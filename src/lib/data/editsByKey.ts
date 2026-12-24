@@ -57,10 +57,12 @@ export interface KeyFeature {
   properties: {
     id: string;
     action: string;
-    topics: string;
     icon: string;
     class: string;
     importance: number;
+    // Where its details are in details.zip.
+    detail_offset?: number;
+    detail_length?: number;
   };
 }
 
@@ -73,9 +75,10 @@ export interface KeyContextFeature {
     fid: number;
     // "matched" or "unmatched".
     kind: string;
-    reason: string;
     class: string;
     importance: number;
+    detail_offset?: number;
+    detail_length?: number;
   };
 }
 
@@ -107,7 +110,7 @@ export const FIRST_RANGE_BYTES = 256 * 1024;
 
 type Fetch = typeof fetch;
 
-async function range(url: string, start: number, length: number, fetchFn: Fetch): Promise<Uint8Array> {
+export async function range(url: string, start: number, length: number, fetchFn: Fetch): Promise<Uint8Array> {
   const res = await fetchFn(url, {
     headers: { Range: `bytes=${start}-${start + length - 1}` },
   });
@@ -263,14 +266,12 @@ export function collectionBbox(collection: KeyCollection): Bbox | undefined {
 }
 
 // How many of a key's edits there are of each value of a property, such
-// as each class, or each topic (an edit with two topics counts for both).
-export function countBy(collection: KeyCollection, property: 'class' | 'topics' | 'action'): Map<string, number> {
+// as each class.
+export function countBy(collection: KeyCollection, property: 'class' | 'action'): Map<string, number> {
   const counts = new Map<string, number>();
   for (const f of collection.features) {
     const value = String(f.properties[property] ?? '');
-    for (const v of property === 'topics' ? value.split(';').filter(Boolean) : [value]) {
-      counts.set(v, (counts.get(v) ?? 0) + 1);
-    }
+    counts.set(value, (counts.get(value) ?? 0) + 1);
   }
   return counts;
 }
