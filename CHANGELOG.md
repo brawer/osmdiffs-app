@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.22.0](https://github.com/brawer/osmdiffs-app/compare/v1.21.0...v1.22.0) (2026-12-24)
+
+
+### 🆕 Features
+
+* read the click details from details.zip in one request ([#167](https://github.com/brawer/osmdiffs-app/issues/167)) ([52a29df](https://github.com/brawer/osmdiffs-app/commit/52a29df15dc0c62d5fd856de81c05f1d0e288fbd))
+
+
+### 🐞 Fixes
+
+* remove the edit count next to the spider in the side panel ([#166](https://github.com/brawer/osmdiffs-app/issues/166)) ([b473e4e](https://github.com/brawer/osmdiffs-app/commit/b473e4e2969f33785065b0f653c7d60dff1412b0))
+* remove the edit count under Brand in the edit panel ([#164](https://github.com/brawer/osmdiffs-app/issues/164)) ([0282d1d](https://github.com/brawer/osmdiffs-app/commit/0282d1dd07a1b618187ba433b89bb08b93648b1f))
+
 ## [1.21.0](https://github.com/brawer/osmdiffs-app/compare/v1.20.0...v1.21.0) (2026-12-23)
 
 
