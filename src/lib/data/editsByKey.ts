@@ -6,12 +6,15 @@
 // every edit of one AllThePlaces spider, or of one Wikidata ID as brand,
 // operator or network, as a small GeoJSON file, for a map filtered to
 // that key. A spider's file also has its context points, the features
-// that led to no edit (osmdiffs-app#74).
+// that led to no edit (osmdiffs-app#74), which the map of all edits
+// leaves out.
 //
 // A key with more than 100,000 features is a PMTiles archive instead,
 // from z0 to z12, with the layers `edits` and `context`. It is stored in
 // the ZIP without compression, so the map reads its tiles with range
-// requests at the key's `offset` plus the offsets inside the archive.
+// requests at the key's `offset` plus the offsets inside the archive. At
+// z12, its context points have all the properties of a GeoJSON key's;
+// not in files from before 2026-12-24.
 //
 // No ZIP library is needed. `index.json` is the first entry, so its local
 // header is at offset 0: the 4 bytes at offset 18 are the length of its
@@ -23,6 +26,8 @@
 
 import { FetchSource, PMTiles, type RangeResponse, type Source } from 'pmtiles';
 import type { Bbox } from './bbox.ts';
+import type { FeatureSearch } from './details.ts';
+import { CONTEXT_LAYER, EditsTiles, type TileFeature } from './editsTiles.ts';
 import type { SpiderStatsFile } from './spiderStats.ts';
 
 export type KeyKind = 'spider' | 'wikidata';
@@ -66,8 +71,7 @@ export interface KeyFeature {
   };
 }
 
-// One feature of a spider that led to no edit, as in the detail of the
-// `context` layer of edits.pmtiles.
+// One feature of a spider that led to no edit.
 export interface KeyContextFeature {
   type: 'Feature';
   geometry: { type: 'Point'; coordinates: [number, number] };
@@ -75,6 +79,8 @@ export interface KeyContextFeature {
     fid: number;
     // "matched" or "unmatched".
     kind: string;
+    // Not in files from before 2026-12-24.
+    icon?: string;
     class: string;
     importance: number;
     detail_offset?: number;
@@ -233,6 +239,15 @@ export class KeyTilesSource implements Source {
 
 export function openKeyTiles(url: string, entry: KeyEntry): PMTiles {
   return new PMTiles(new KeyTilesSource(url, entry.offset, entry.length));
+}
+
+// The context points of a key, for a lookup around a spot.
+export function searchPlaces(data: KeyData): FeatureSearch {
+  if (data.format === 'pmtiles') return new EditsTiles(data.archive);
+  const features = data.collection.context.map(
+    ({ geometry, properties }): TileFeature => ({ layer: CONTEXT_LAYER, properties, geometry: () => geometry }),
+  );
+  return { search: async (_near, find) => find(features) };
 }
 
 // The box of a PMTiles key, from its header; undefined if the header

@@ -14,7 +14,8 @@
 // important edit's, and the other dot stays, without an icon.
 //
 // Beneath the edits, the `context` layer shows the AllThePlaces places
-// that led to no edit. A matched one is a small dot in its class colour.
+// that led to no edit; on the map of all edits, only in releases up to
+// 2026-12-23. A matched one is a small dot in its class colour.
 // One that isn't in OpenStreetMap is a smaller, translucent dot until
 // ATP_ICON_ZOOM (street furniture until ATP_STREET_ICON_ZOOM), and from
 // then on an AllThePlaces marker: a paper disc with a ring and an icon

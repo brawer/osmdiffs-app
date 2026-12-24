@@ -197,6 +197,33 @@ describe('DetailsLookup', () => {
     expect(await details.lookupContext(AT, { spider: 'other' })).toBeUndefined();
   });
 
+  it('finds a place that led to no edit in its spider’s file, not in the tiles', async () => {
+    const moved: DetailRow = { ...same, atp: { ...same.atp!, position: [8.541, 47.37] } };
+    const lacking: DetailRow = {
+      fid: 21,
+      match: { relation: 'missing_in_osm' },
+      atp: { spider: 'post', tags: {}, likely_shift_deg: 0.0022 },
+    };
+    const { where, fetchFn } = archive([moved, lacking]);
+    const props = { ...where[0]!, class: 'services', icon: 'maki-post' };
+    const key = tiles(
+      feature('context', { ...where[0]!, fid: 19, kind: 'deletion_candidate' }),
+      feature('context', { ...props, fid: 20, kind: 'matched' }, [8.5401, 47.37]),
+      feature('context', { ...props, fid: 21, kind: 'unmatched' }, [8.5402, 47.37]),
+    );
+    const t = tiles();
+    const spiderPlaces = vi.fn(async (spider: string) => (spider === 'post' ? key : undefined));
+    const details = new DetailsLookup('details.zip', t, fetchFn, spiderPlaces);
+    const place = (await details.lookupContext(AT, { spider: 'post' }))!;
+    expect(place).toMatchObject({ fid: 20, icon: 'maki-post', atpPosition: [8.541, 47.37] });
+    // Nothing left to look for in the tiles.
+    expect(await details.addLink(place)).toBeUndefined();
+    expect(t.search).not.toHaveBeenCalled();
+    const unmatched = (await details.lookupContext(AT, { spider: 'post', fid: 21 }))!;
+    expect(conflatedRow(unmatched)).toMatchObject({ likelyShiftDeg: 0.0022, atpPosition: [8.5402, 47.37] });
+    expect(await details.lookupContext(AT, { spider: 'other' })).toBeUndefined();
+  });
+
   it('adds the link line to a place from a key’s GeoJSON', async () => {
     const { where, fetchFn } = archive([shop, cafe, atm]);
     const props = { ...where[0]!, id: 'aa' };

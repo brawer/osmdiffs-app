@@ -12,12 +12,14 @@ import {
   openKeyTiles,
   readIndex,
   readKey,
+  searchPlaces,
   tilesBbox,
   type KeyData,
   type KeyEntry,
   type KeyIndex,
   type KeyKind,
 } from '../../lib/data/editsByKey.ts';
+import type { FeatureSearch } from '../../lib/data/details.ts';
 import { addArchive } from '../../map/pmtiles.ts';
 
 // Idle until asked for, or when this release has no edits-by-key.zip.
@@ -72,6 +74,13 @@ function loadKey(url: string, index: KeyIndex, kind: KeyKind, key: string): Prom
     if (collections.size > 8) collections.delete(collections.keys().next().value!);
   }
   return promise;
+}
+
+// The places of a spider that led to no edit, for a lookup; undefined for
+// a spider that isn't in this release.
+export async function spiderPlaces(url: string, spider: string): Promise<FeatureSearch | undefined> {
+  const data = await loadKey(url, await loadKeyIndex(url), 'spider', spider);
+  return data && searchPlaces(data);
 }
 
 // `wanted` is false until something needs the index, so the plain map

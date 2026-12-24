@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 // A selected place from AllThePlaces that led to no edit (osmdiffs-app#52):
-// its row in details.zip. In older releases, its point in the `context`
+// its point in its spider's file in edits-by-key.zip, and its row in
+// details.zip. In older releases, its point in the `context`
 // layer of edits.pmtiles, then, by its fid, its row in conflated.pmtiles,
 // which has every AllThePlaces tag and where AllThePlaces put it.
 //

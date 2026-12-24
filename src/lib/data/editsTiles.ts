@@ -16,9 +16,11 @@
 // modify, `osm:type`/`osm:id`/`osm:version`. Where AllThePlaces put the place 5 m or more away, a
 // `part: "link"` line runs from there to the point.
 //
-// A second layer, `context`, from z10 on, has the AllThePlaces features
-// that led to no edit: `kind: "matched"` at the OpenStreetMap feature,
-// and `kind: "unmatched"` at the AllThePlaces position.
+// In releases up to 2026-12-23, a second layer, `context`, from z10 on,
+// has the AllThePlaces features that led to no edit: `kind: "matched"` at
+// the OpenStreetMap feature, and `kind: "unmatched"` at the AllThePlaces
+// position. Newer ones have them only on the maps of one spider, in
+// edits-by-key.zip (editsByKey.ts).
 
 import { VectorTile } from '@mapbox/vector-tile';
 import type { Geometry, Position } from 'geojson';
@@ -579,13 +581,14 @@ export interface PlaceLookup {
 }
 
 // One opened edits.pmtiles archive, shared by the map's `pmtiles://`
-// source and the lookups of a clicked edit.
+// source and the lookups of a clicked edit; or the archive of one key of
+// edits-by-key.zip, to search it.
 export class EditsTiles implements PlaceLookup {
   readonly archive: PMTiles;
   private readonly decoded = new Map<string, Promise<TileFeature[]>>();
 
-  constructor(url: string) {
-    this.archive = new PMTiles(url);
+  constructor(archive: string | PMTiles) {
+    this.archive = typeof archive === 'string' ? new PMTiles(archive) : archive;
   }
 
   get sourceUrl(): string {

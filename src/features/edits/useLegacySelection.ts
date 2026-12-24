@@ -3,8 +3,8 @@
 
 // An old link of the matches map that selected an OpenStreetMap element,
 // `?sel=node/…`, `?sel=way/…` or `?sel=relation/…` (osmdiffs-app#61):
-// it now selects the element's edit, or else its matched place from
-// AllThePlaces that led to no edit. The element is looked for around the
+// it now selects the element's edit, or else, in releases up to
+// 2026-12-23, its matched place from AllThePlaces that led to no edit. The element is looked for around the
 // link's camera, where the matches map was showing it, and if it isn't
 // there, around where it is on OpenStreetMap now.
 
@@ -17,7 +17,7 @@ import type { Camera, OsmType, Selection } from '../../lib/route.ts';
 export type LegacySelectionState =
   | { status: 'idle' }
   | { status: 'loading' }
-  // Neither an edit nor a place on this week's map.
+  // Nothing on this week's map.
   | { status: 'unavailable'; type: OsmType; id: number }
   | { status: 'error'; type: OsmType; id: number };
 
