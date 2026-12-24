@@ -119,6 +119,8 @@ export interface TagChange {
 // One entry of an edit's `sources`: the AllThePlaces feature it rests on.
 export interface EditSource {
   spider: string;
+  // A name to show for the spider, from details.zip.
+  spiderName?: string;
   // The source's row in conflated.parquet, under which conflated.pmtiles
   // has all of its AllThePlaces tags (brawer/osmdiffs#1138). Missing in
   // files from before that.
@@ -449,6 +451,8 @@ export interface ContextRecord {
   // at AllThePlaces' position otherwise.
   position: Position;
   spider?: string;
+  // A name to show for the spider, from details.zip.
+  spiderName?: string;
   fetched?: string;
   relation?: string;
   rule?: string;

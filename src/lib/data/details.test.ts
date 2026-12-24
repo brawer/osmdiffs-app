@@ -4,7 +4,16 @@
 import { deflateRawSync } from 'node:zlib';
 import type { Geometry, Position } from 'geojson';
 import { describe, expect, it, vi } from 'vitest';
-import { conflatedRow, detailPoint, DetailsLookup, linkEnd, MAX_SEARCHED_BLOCKS, parseBlock, type DetailRow } from './details.ts';
+import {
+  conflatedRow,
+  detailPoint,
+  DetailsLookup,
+  linkEnd,
+  MAX_SEARCHED_BLOCKS,
+  parseBlock,
+  pickSpiderName,
+  type DetailRow,
+} from './details.ts';
 import type { EditsTiles, Properties, TileFeature } from './editsTiles.ts';
 
 const AT: Position = [8.54, 47.37];
@@ -14,6 +23,7 @@ const shop: DetailRow = {
   match: { relation: 'same', rule: 'brand_name', distance_m: 7.4 },
   atp: {
     spider: 'avis',
+    spider_name: 'Avis Budget Group',
     fetched: '2026-11-21',
     tags: { brand: 'Avis', ref: 'zr9', website: 'https://www.avis.com/zr9', opening_hours: 'Mo-Fr 07:30-18:00' },
     address_line: { text: 'Main St 5, Mall', unparsed: [11] },
@@ -62,7 +72,7 @@ const cafe: DetailRow = {
 const same: DetailRow = {
   fid: 20,
   match: { relation: 'same', distance_m: 30 },
-  atp: { spider: 'post', fetched: '2026-12-01', tags: { name: 'Post' } },
+  atp: { spider: 'post', spider_name: { de: 'Die Post', en: 'Swiss Post' }, fetched: '2026-12-01', tags: { name: 'Post' } },
   osm: { type: 'node', id: 9, version: 2, tags: { name: 'Post' } },
 };
 
@@ -134,7 +144,7 @@ describe('DetailsLookup', () => {
         { key: 'opening_hours', old: 'Mo-Fr 08:00-18:00', new: 'Mo-Fr 08:00-18:00', atp: 'Mo-Fr 07:30-18:00', approved: false },
       ],
       sources: [
-        { spider: 'avis', fid: 10, fetched: '2026-11-21', atpRef: 'zr9', sourceUrl: 'https://www.avis.com/zr9', distanceM: 7.4 },
+        { spider: 'avis', spiderName: 'Avis Budget Group', fid: 10, fetched: '2026-11-21', atpRef: 'zr9', sourceUrl: 'https://www.avis.com/zr9', distanceM: 7.4 },
         { spider: 'atms', fid: 12, relation: 'located_in' },
       ],
       detail: { osmTags: shop.osm!.tags, atpTags: shop.atp!.tags, addressLine: shop.atp!.address_line },
@@ -187,6 +197,7 @@ describe('DetailsLookup', () => {
       fid: 20,
       kind: 'matched',
       spider: 'post',
+      spiderName: 'Swiss Post',
       name: 'Post',
       osm: { type: 'node', id: 9, version: 2 },
       atpPosition: [8.541, 47.37],
@@ -230,5 +241,27 @@ describe('DetailsLookup', () => {
     const details = new DetailsLookup('details.zip', tiles(...points), fetchFn);
     expect(await details.lookupContext(AT, { spider: 'other' })).toBeUndefined();
     expect(requests).toHaveBeenCalledTimes(MAX_SEARCHED_BLOCKS);
+  });
+});
+
+describe('pickSpiderName', () => {
+  const zurich = { en: 'City of Zurich', 'de-CH': 'Stadt Zürich', fr: 'Ville de Zurich' };
+
+  it('takes a string as it is', () => {
+    expect(pickSpiderName('OpenTransportData.swiss', ['de'])).toBe('OpenTransportData.swiss');
+    expect(pickSpiderName('', ['de'])).toBeUndefined();
+    expect(pickSpiderName(undefined, ['de'])).toBeUndefined();
+  });
+
+  it('takes the first language with a name, also by its base', () => {
+    expect(pickSpiderName(zurich, ['fr-ch', 'fr', 'de'])).toBe('Ville de Zurich');
+    expect(pickSpiderName(zurich, ['de-ch', 'de'])).toBe('Stadt Zürich');
+    expect(pickSpiderName(zurich, ['de'])).toBe('Stadt Zürich');
+  });
+
+  it('falls back to English, then to the first by tag', () => {
+    expect(pickSpiderName(zurich, ['ja'])).toBe('City of Zurich');
+    expect(pickSpiderName({ ja: '厚生労働省', ko: '후생노동성' }, ['de'])).toBe('厚生労働省');
+    expect(pickSpiderName({}, ['de'])).toBeUndefined();
   });
 });

@@ -117,7 +117,11 @@ export default function ContextDetail({ detail, osm, keyIndex, correction, draft
   // table's head, so the facts don't name them again.
   const compared = matched && record.osm !== undefined && side?.tags !== undefined;
   const atpHead: SourceHead = {
-    name: sourceName(atpTags.brand ?? record.brand, record.spider ? [record.spider] : [], keyIndex?.spider),
+    name: sourceName(
+      atpTags.brand ?? record.brand,
+      record.spider ? [{ spider: record.spider, spiderName: record.spiderName }] : [],
+      keyIndex?.spider,
+    ),
     // AllThePlaces's own pin, before any camera correction.
     href: atpMapUrl(correction?.kind === 'moved' ? correction.published : (row?.atpPosition ?? record.position)),
     title: 'This spot on the AllThePlaces map',
