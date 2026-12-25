@@ -56,6 +56,28 @@ class.other:
   message: Other
   note: A kind of place, for anything that fits none of the other kinds.
 
+# What the state-level part of an address is called, as the label of its
+# line in a place's opened address. The app picks one by the place's
+# country (stateCaption() in cardLines.ts).
+address.state:
+  message: State
+  note: Label of the state in an address, in countries such as the United States, Australia, India and Brazil. Germany and Austria have address.land instead. In German, for example, this is a Bundesstaat.
+address.province:
+  message: Province
+  note: Label of the province in an address, in countries such as Canada, South Korea, the Philippines and South Africa.
+address.prefecture:
+  message: Prefecture
+  note: Label of the prefecture (都道府県) in an address in Japan, such as 東京都.
+address.canton:
+  message: Canton
+  note: Label of the canton in an address in Switzerland, such as Zürich.
+address.land:
+  message: State
+  note: Label of the state in an address in Germany and Austria, such as Bavaria or Tyrol. In German, this is a Bundesland, unlike address.state.
+address.department:
+  message: Department
+  note: Label of the department (departamento) in an address in Uruguay, such as Montevideo. It is a region, not a part of a company or shop.
+
 # What a reviewer should check before applying an edit (the `warnings` in
 # edits.pmtiles), in the box at the top of the panel. The lead is a
 # short heading, and the text is below it.

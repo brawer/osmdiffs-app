@@ -431,8 +431,8 @@ export interface ContactCardProps {
   create?: boolean | undefined;
   // The one-line address that the source gave, if any.
   addressLine?: AddressLine | undefined;
-  // The country the place is in, for its payment methods if its tags
-  // don't say.
+  // The country the place is in, for what a state is called there, and
+  // for its payment methods if its tags don't say.
   country?: string | undefined;
 }
 
@@ -470,6 +470,8 @@ export default function ContactCard({
   const reviews = new Map(rows.map((r) => [r.key, editable ? pendingReview(r, decisions, reviewed) : undefined]));
   const toReview = [...reviews.values()].filter(Boolean).length;
   const sourceName = atpHead?.name;
+  // With both keys, their lines are told apart by the keys' own names.
+  const captionCountry = ['addr:state', 'addr:province'].every((key) => rows.some((r) => r.key === key)) ? undefined : country;
 
   const line = (row: SheetRow, icon: Icon | undefined, caption: string | undefined) => {
     const decision = decisions[row.key];
@@ -550,7 +552,7 @@ export default function ContactCard({
             <span className="visually-hidden">{expanded ? 'Hide the address’s parts' : 'Show the address’s parts'}</span>
           </button>
         </div>
-        {expanded && <ul className="card__parts">{parts.map((row) => line(row, undefined, captionOf(row.key)))}</ul>}
+        {expanded && <ul className="card__parts">{parts.map((row) => line(row, undefined, captionOf(row.key, captionCountry)))}</ul>}
       </li>
     );
   };
@@ -624,7 +626,7 @@ export default function ContactCard({
                 {group.id === 'address' && addressLine && <SourceAddress line={addressLine} />}
                 {shown
                   .filter((r) => !addressParts.includes(r))
-                  .map((row) => line(row, iconOf(row.key), group.id === 'other' ? row.key : captionOf(row.key)))}
+                  .map((row) => line(row, iconOf(row.key), group.id === 'other' ? row.key : captionOf(row.key, captionCountry)))}
               </ul>
             )}
             {group.id === 'other' && (hidden > 0 || moreOpen) && (
