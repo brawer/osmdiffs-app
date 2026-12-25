@@ -108,7 +108,7 @@ describe('addressLines', () => {
     expect(addressLines({ 'addr:street_address': 'Rennweg 48', 'addr:city': 'Zurich', 'addr:country': 'CH' })).toEqual([
       'Rennweg 48',
       'Zurich',
-      'CH',
+      'Switzerland',
     ]);
     expect(addressLines({})).toEqual([]);
   });

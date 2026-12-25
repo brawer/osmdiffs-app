@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { afterEach, describe, expect, it } from 'vitest';
-import { appDirection, appLanguage, formatNumber, parseLanguage, pickLanguage, setAppLanguage, textDirection } from './language.ts';
+import { appDirection, appLanguage, countryName, formatNumber, parseLanguage, pickLanguage, setAppLanguage, textDirection } from './language.ts';
 
 describe('parseLanguage', () => {
   it('canonicalizes BCP 47 tags', () => {
@@ -94,5 +94,28 @@ describe('formatNumber', () => {
     // digits in either direction (Unicode bidi rule W4).
     setAppLanguage('he');
     expect(formatNumber(16183)).toBe('16,183');
+  });
+});
+
+describe('countryName', () => {
+  afterEach(() => setAppLanguage(undefined));
+
+  it('names a country in the interface language', () => {
+    expect(countryName('CH')).toBe('Switzerland');
+    setAppLanguage('de-CH');
+    expect(countryName('CH')).toBe('Schweiz');
+    setAppLanguage('he');
+    expect(countryName('CH')).toBe('שווייץ');
+  });
+
+  it('uses the short name', () => {
+    expect(countryName('HK')).toBe('Hong Kong');
+    expect(countryName('US')).toBe('US');
+  });
+
+  it('leaves a value that is no country code as it is', () => {
+    for (const value of ['', 'ch', 'UK', 'XX', 'ZZ', 'CHE', '756', 'Schweiz', 'CH;LI']) {
+      expect(countryName(value)).toBe(value);
+    }
   });
 });
