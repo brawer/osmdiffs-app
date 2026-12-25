@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.23.0](https://github.com/brawer/osmdiffs-app/compare/v1.22.0...v1.23.0) (2026-12-25)
+
+
+### 🆕 Features
+
+* ask for an address's country only near borders ([#176](https://github.com/brawer/osmdiffs-app/issues/176)) ([a3f78eb](https://github.com/brawer/osmdiffs-app/commit/a3f78eb792304fe452e18dfed3d6710c1b276f75))
+* find places without an edit in their spider's file ([#174](https://github.com/brawer/osmdiffs-app/issues/174)) ([cf7bb00](https://github.com/brawer/osmdiffs-app/commit/cf7bb008053d708455aa4aacf4c6a8ff560e0895))
+* leave out the country of places that OpenStreetMap lacks ([#178](https://github.com/brawer/osmdiffs-app/issues/178)) ([4e0e54d](https://github.com/brawer/osmdiffs-app/commit/4e0e54d264e2ea16ce192bec70fd74f6e810acee))
+* name spiders in the interface language, also in the source line ([#170](https://github.com/brawer/osmdiffs-app/issues/170)) ([6b0d182](https://github.com/brawer/osmdiffs-app/commit/6b0d18208f16a7eee165b87da44a1cfa099c175a))
+* name spiders in the panel by details.zip's spider_name ([#168](https://github.com/brawer/osmdiffs-app/issues/168)) ([76c8b20](https://github.com/brawer/osmdiffs-app/commit/76c8b204da78b79922449e259a5d4e346c2437f4))
+* show the country's name in formatted addresses ([#175](https://github.com/brawer/osmdiffs-app/issues/175)) ([ae67883](https://github.com/brawer/osmdiffs-app/commit/ae67883c0f380b35cfbc4e5b86b6b6890a485a3d))
+* show the country's name next to its code ([#177](https://github.com/brawer/osmdiffs-app/issues/177)) ([fab40a7](https://github.com/brawer/osmdiffs-app/commit/fab40a71b05adc35198525a0544a3abba5025409))
+
 ## [1.22.0](https://github.com/brawer/osmdiffs-app/compare/v1.21.0...v1.22.0) (2026-12-24)
 
 
