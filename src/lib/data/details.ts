@@ -28,6 +28,7 @@ import {
   type EditsTiles,
   type EditWarning,
   type OsmMatch,
+  type PlaceCountry,
   type OsmRef,
   type OsmType,
   type OverviewHint,
@@ -65,6 +66,7 @@ export interface DetailRow {
   };
   // For `located_in`, the place it is inside.
   osm?: { type: OsmType; id: number; version: number; tags: Tags; shape?: Geometry };
+  address?: { context?: { country?: { code: string; near_border: boolean } } };
   warnings?: EditWarning[];
   // On the row of the edit's first source; `sources` are the fids of all
   // of them, which are in the same block.
@@ -203,6 +205,11 @@ function hostOf(row: DetailRow): (OsmRef & { name?: string }) | undefined {
   return { type, id, ...(tags.name && { name: tags.name }) };
 }
 
+function countryOfRow(row: DetailRow): PlaceCountry | undefined {
+  const country = row.address?.context?.country;
+  return country && { code: country.code, nearBorder: country.near_border };
+}
+
 // An edit from its point and its block; undefined if the block doesn't
 // have it.
 export function editRecord(point: DetailPoint, rows: readonly DetailRow[]): EditRecord | undefined {
@@ -244,7 +251,10 @@ export function editRecord(point: DetailPoint, rows: readonly DetailRow[]): Edit
   const host = create ? hostOf(row) : undefined;
   if (host) record.host = host;
   if (row.osm?.shape) detail.shape = shapeOf(row.osm.shape);
-  const place = (same[0] ?? (create ? row : undefined))?.atp;
+  const placeRow = same[0] ?? (create ? row : undefined);
+  const country = placeRow && countryOfRow(placeRow);
+  if (country) detail.country = country;
+  const place = placeRow?.atp;
   if (place) {
     detail.atpTags = place.tags;
     if (place.address_line) detail.addressLine = place.address_line;
@@ -286,6 +296,8 @@ export function contextRecord(point: DetailPoint, rows: readonly DetailRow[]): C
   }
   if (osm?.shape) detail.shape = shapeOf(osm.shape);
   if (atp.address_line) detail.addressLine = atp.address_line;
+  const country = countryOfRow(row);
+  if (country) detail.country = country;
   const shift = warnedShiftDeg(row.warnings ?? []);
   if (shift !== undefined) detail.positionShiftDeg = shift;
   const likely = warnedShiftDeg(row.warnings ?? [], 'position_suspect');

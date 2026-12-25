@@ -7,7 +7,7 @@
 // tagDiff.ts). The columns only ever hold what the two sources say; what
 // the edit does is drawn on the row's edge.
 
-import type { TagChange } from '../../lib/data/editsTiles.ts';
+import type { PlaceCountry, TagChange } from '../../lib/data/editsTiles.ts';
 import { keyOrder, type TagAgreement } from '../conflation/compareTags.ts';
 import type { TagRow } from './tagDiff.ts';
 
@@ -39,6 +39,24 @@ export function atpFromChanges(changes: readonly TagChange[]): Record<string, st
     const value = c.atp ?? (c.reason === 'needs_review' ? undefined : (c.new ?? undefined));
     if (value !== undefined) tags[c.key] = value;
   }
+  return tags;
+}
+
+// The source's tags as they are compared with the element's, with the
+// country the pipeline found in place of AllThePlaces' `addr:country`.
+// AllThePlaces nearly always gives a country, but OpenStreetMap needs one
+// only near a border and can tell it from the position elsewhere. So
+// away from a border, a country that the element lacks is left out, and
+// one that differs from the element's isn't brought up.
+export function withCountry(
+  atp: Readonly<Record<string, string>> | undefined,
+  osm: Readonly<Record<string, string>>,
+  country: PlaceCountry | undefined,
+): Record<string, string> | undefined {
+  if (!atp) return undefined;
+  const tags = { ...atp };
+  delete tags['addr:country'];
+  if (country && (country.nearBorder || osm['addr:country'] === country.code)) tags['addr:country'] = country.code;
   return tags;
 }
 

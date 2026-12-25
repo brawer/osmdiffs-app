@@ -175,6 +175,15 @@ export interface OsmRef {
   id: number;
 }
 
+// The country a place is in, as the pipeline found it from
+// OpenStreetMap's borders.
+export interface PlaceCountry {
+  // ISO 3166-1, such as "CH".
+  code: string;
+  // Within about 200 m of a border, or in a disputed area.
+  nearBorder: boolean;
+}
+
 // What the panel shows of a place besides the edit, as of the pipeline's
 // run.
 export interface PlaceDetail {
@@ -187,6 +196,7 @@ export interface PlaceDetail {
   // nodes, and for the few shapes that are too large.
   shape?: OsmShape;
   addressLine?: AddressLine;
+  country?: PlaceCountry;
   // For a place that led to no edit: as EditRecord's; and how far east it
   // likely is, for one that OpenStreetMap lacks.
   positionShiftDeg?: number;
