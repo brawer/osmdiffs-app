@@ -193,6 +193,13 @@ function optionsOf(row: SheetRow, sourceName: string | undefined, create: boolea
   }
   const osm = row.osm ?? null;
   const options: Option[] = [{ who: 'OpenStreetMap', value: osm }];
+  // The country isn't the source's, but the one that the pipeline found
+  // for the place's position (withCountry() in sheetRows.ts).
+  if (row.key === 'addr:country') {
+    const country = sourceValue(row);
+    if (country !== undefined && country !== osm) options.push({ who: 'Based on location', value: country });
+    return options;
+  }
   if (row.agreement !== 'none') {
     const source = sourceValue(row) ?? null;
     const who = sourceName ?? 'AllThePlaces';
