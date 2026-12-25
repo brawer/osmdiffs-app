@@ -138,8 +138,9 @@ const regionNames = new Map<string, Intl.DisplayNames>();
 
 // The short name of a country in the interface language, from its ISO
 // 3166-1 code: "Switzerland" for CH, "Schweiz" in German, and "Hong Kong"
-// for HK, not "Hong Kong SAR China". A value that isn't such a code, or that has no name, comes back as it is, so that a
-// mistake such as "ch" or "UK" in a tag stays visible.
+// for HK, not "Hong Kong SAR China". A value that isn't such a code, or
+// that has no name, comes back as it is, so that a mistake such as "ch"
+// or "UK" in a tag stays visible.
 export function countryName(code: string): string {
   // Other codes make of() throw. ZZ is CLDR's "Unknown Region".
   if (!/^[A-Z]{2}$/.test(code) || code === 'ZZ') return code;
