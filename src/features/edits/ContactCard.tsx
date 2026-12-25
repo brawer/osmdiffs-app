@@ -43,6 +43,7 @@ import {
   GROUP_TITLES,
   iconOf,
   isAddressKey,
+  meaningOf,
   pendingReview,
   REVIEW_LABELS,
   shownValue,
@@ -163,6 +164,17 @@ function LineButton({
   );
 }
 
+// What a value stands for, beside it: "LI Liechtenstein".
+function Meaning({ of, value }: { of: string; value: string | null }) {
+  const meaning = meaningOf(of, value);
+  return meaning === undefined ? null : (
+    <>
+      {' '}
+      <bdi className="card__meaning">{meaning}</bdi>
+    </>
+  );
+}
+
 interface Option {
   // Who says so: OpenStreetMap, the source, or both.
   who: string;
@@ -181,6 +193,13 @@ function optionsOf(row: SheetRow, sourceName: string | undefined, create: boolea
   }
   const osm = row.osm ?? null;
   const options: Option[] = [{ who: 'OpenStreetMap', value: osm }];
+  // The country isn't the source's, but the one that the pipeline found
+  // for the place's position (withCountry() in sheetRows.ts).
+  if (row.key === 'addr:country') {
+    const country = sourceValue(row);
+    if (country !== undefined && country !== osm) options.push({ who: 'Based on location', value: country });
+    return options;
+  }
   if (row.agreement !== 'none') {
     const source = sourceValue(row) ?? null;
     const who = sourceName ?? 'AllThePlaces';
@@ -301,6 +320,7 @@ function OpenLine({
               <span className="card__option-who">{option.who}</span>
               <span className={`card__option-value ${option.value === null ? 'card__none' : ''}`}>
                 {option.value ?? 'No value'}
+                <Meaning of={row.key} value={option.value} />
               </span>
             </button>
           ))}
@@ -351,7 +371,10 @@ function Line({ row, decision, review, icon, caption, warned, labelOf, create, o
         {value === null ? (
           <span className="card__none">{row.osm !== undefined ? <s>{row.osm}</s> : 'No value'}</span>
         ) : (
-          <span>{/^https?:\/\//.test(value) ? value : <TagValue value={value} labelOf={labelOf} />}</span>
+          <span>
+            {/^https?:\/\//.test(value) ? value : <TagValue value={value} labelOf={labelOf} />}
+            <Meaning of={row.key} value={value} />
+          </span>
         )}
       </div>
       <LineButton review={review} warned={warned} edited={edited} name={row.key} onOpen={onOpen} />

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from 'vitest';
-import { addressLines, addressRuns, captionOf, cardGroups, groupOf, pendingReview, reviewOf, shownValue } from './cardLines.ts';
+import { addressLines, addressRuns, captionOf, cardGroups, groupOf, meaningOf, pendingReview, reviewOf, shownValue } from './cardLines.ts';
 import { sheetRows } from './sheetRows.ts';
 import type { TagRow } from './tagDiff.ts';
 
@@ -94,6 +94,15 @@ describe('shownValue', () => {
     expect(shownValue(row('opening_hours'), undefined, 'differs')).toBe('Mo-Fr 08:00-19:00');
     expect(shownValue(row('email'), undefined, 'new')).toBe('rennweg@example.com');
     expect(shownValue(row('email'), undefined, undefined)).toBeNull();
+  });
+});
+
+describe('meaningOf', () => {
+  it('names the country of a code', () => {
+    expect(meaningOf('addr:country', 'LI')).toBe('Liechtenstein');
+    expect(meaningOf('addr:country', 'Schweiz')).toBeUndefined();
+    expect(meaningOf('addr:country', null)).toBeUndefined();
+    expect(meaningOf('addr:state', 'CH')).toBeUndefined();
   });
 });
 
