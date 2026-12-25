@@ -108,6 +108,11 @@ describe('countryName', () => {
     expect(countryName('CH')).toBe('שווייץ');
   });
 
+  it('uses the short name', () => {
+    expect(countryName('HK')).toBe('Hong Kong');
+    expect(countryName('US')).toBe('US');
+  });
+
   it('leaves a value that is no country code as it is', () => {
     for (const value of ['', 'ch', 'UK', 'XX', 'ZZ', 'CHE', '756', 'Schweiz', 'CH;LI']) {
       expect(countryName(value)).toBe(value);

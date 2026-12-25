@@ -136,9 +136,9 @@ export function formatNumber(n: number): string {
 
 const regionNames = new Map<string, Intl.DisplayNames>();
 
-// The name of a country in the interface language, from its ISO 3166-1
-// code: "Switzerland" for CH, "Schweiz" in German. A value that isn't
-// such a code, or that has no name, comes back as it is, so that a
+// The short name of a country in the interface language, from its ISO
+// 3166-1 code: "Switzerland" for CH, "Schweiz" in German, and "Hong Kong"
+// for HK, not "Hong Kong SAR China". A value that isn't such a code, or that has no name, comes back as it is, so that a
 // mistake such as "ch" or "UK" in a tag stays visible.
 export function countryName(code: string): string {
   // Other codes make of() throw. ZZ is CLDR's "Unknown Region".
@@ -147,7 +147,7 @@ export function countryName(code: string): string {
   if (new Intl.Locale(`und-${code}`).region !== code) return code;
   let names = regionNames.get(current);
   if (!names) {
-    names = new Intl.DisplayNames([current, DEFAULT_LANGUAGE], { type: 'region', fallback: 'none' });
+    names = new Intl.DisplayNames([current, DEFAULT_LANGUAGE], { type: 'region', style: 'short', fallback: 'none' });
     regionNames.set(current, names);
   }
   return names.of(code) ?? code;
