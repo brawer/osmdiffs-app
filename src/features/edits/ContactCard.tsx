@@ -405,6 +405,9 @@ export interface ContactCardProps {
   create?: boolean | undefined;
   // The one-line address that the source gave, if any.
   addressLine?: AddressLine | undefined;
+  // The country the place is in, for its payment methods if its tags
+  // don't say.
+  country?: string | undefined;
 }
 
 const NO_KEYS: ReadonlySet<string> = new Set();
@@ -431,6 +434,7 @@ export default function ContactCard({
   onReview,
   create = false,
   addressLine,
+  country,
 }: ContactCardProps) {
   const [addressOpen, setAddressOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -566,7 +570,7 @@ export default function ContactCard({
               values={values}
               reviews={reviews}
               edited={group.rows.some((r) => decisions[r.key])}
-              country={countryOf(tags)}
+              country={countryOf(tags) ?? country}
               fuel={isFuelStation(tags)}
               feeRow={feeRow}
               feeValue={valueAfter(feeRow, decisions.fee)}

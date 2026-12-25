@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 import type { TagChange } from '../../lib/data/editsTiles.ts';
-import { atpFromChanges, sheetRows } from './sheetRows.ts';
+import { atpFromChanges, sheetRows, withCountry } from './sheetRows.ts';
 import { tagRows } from './tagDiff.ts';
 
 const changes: TagChange[] = [
@@ -50,5 +50,29 @@ describe('sheetRows', () => {
       phone: '+41 44 211 00 00',
       website: 'https://a.ch/zh',
     });
+  });
+});
+
+describe('withCountry', () => {
+  const atp = { name: 'Beck', 'addr:country': 'CH' };
+  const country = (osm: Record<string, string>, nearBorder: boolean, tags = atp) =>
+    withCountry(tags, osm, { code: 'LI', nearBorder })?.['addr:country'];
+
+  it('gives the country that the pipeline found near a border', () => {
+    expect(country({}, true)).toBe('LI');
+    expect(country({ 'addr:country': 'AT' }, true)).toBe('LI');
+  });
+
+  it('brings up no country elsewhere, except to agree', () => {
+    expect(country({}, false)).toBeUndefined();
+    expect(country({ 'addr:country': 'CH' }, false)).toBeUndefined();
+    expect(country({ 'addr:country': 'LI' }, false)).toBe('LI');
+    expect(withCountry(atp, {}, undefined)).toEqual({ name: 'Beck' });
+  });
+
+  it('keeps the other tags, and a missing source', () => {
+    expect(withCountry(atp, {}, { code: 'LI', nearBorder: false })).toEqual({ name: 'Beck' });
+    expect(atp['addr:country']).toBe('CH');
+    expect(withCountry(undefined, {}, { code: 'LI', nearBorder: true })).toBeUndefined();
   });
 });

@@ -24,7 +24,7 @@ import IconDisc from './IconDisc.tsx';
 import ContactCard from './ContactCard.tsx';
 import type { SheetDraft } from './useSheetDraft.ts';
 import { applyPlan, planOf, type Decisions } from './plan.ts';
-import { atpFromChanges, sheetRows } from './sheetRows.ts';
+import { atpFromChanges, sheetRows, withCountry } from './sheetRows.ts';
 import { OsmVersion, type SourceHead } from './SourceLabel.tsx';
 import { atpMapUrl, osmLink, osmUrl, sourceName, spiderLabel } from './sourceLinks.ts';
 import { qidsIn, tagRows } from './tagDiff.ts';
@@ -201,6 +201,7 @@ export default function EditDetail({ detail, osm, keyIndex, draft }: EditDetailP
     : [];
   const labelOf = useWikidataLabels(qids, keyIndex);
   const source = record && record.action !== 'create' ? samePlaceSource(record) : undefined;
+  const osmTags = live ?? record?.detail.osmTags ?? {};
   // A new place's lines have no OpenStreetMap side, and the source's
   // side holds the tags the edit gives it.
   const rowsOfSheet = !record
@@ -208,7 +209,7 @@ export default function EditDetail({ detail, osm, keyIndex, draft }: EditDetailP
     : record.action === 'create'
       ? sheetRows(rows, {}, atpFromChanges(record.changes))
       : record.osm
-        ? sheetRows(rows, live ?? record.detail.osmTags ?? {}, atpTags)
+        ? sheetRows(rows, osmTags, withCountry(atpTags, osmTags, record.detail.country))
         : undefined;
   const decisions = draft?.decisions ?? NO_DECISIONS;
   // The footer plans from the same lines.
@@ -231,7 +232,7 @@ export default function EditDetail({ detail, osm, keyIndex, draft }: EditDetailP
   }
 
   const create = record.action === 'create';
-  const before = create ? {} : (live ?? record.detail.osmTags ?? {});
+  const before = create ? {} : osmTags;
   const after = applyPlan(before, planOf(rowsOfSheet ?? [], decisions));
   const sourceHead = create ? createHead(record, keyIndex) : source ? atpHead(record, source, atpTags?.brand, keyIndex) : undefined;
   const warned = new Set(record.warnings.flatMap((w) => warningText(w, undefined).key ?? []));
@@ -260,6 +261,7 @@ export default function EditDetail({ detail, osm, keyIndex, draft }: EditDetailP
             labelOf={labelOf}
             warnedKeys={warned}
             addressLine={record.detail.addressLine}
+            country={record.detail.country?.code}
           />
         </section>
       )}
