@@ -2404,6 +2404,10 @@ a.tag-url {
   overflow-wrap: anywhere;
 }
 
+.card__meaning {
+  color: var(--ink-soft);
+}
+
 .card__option--current .card__option-who::after {
   content: ' ✓';
   color: var(--accent);

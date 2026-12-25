@@ -137,6 +137,15 @@ export function captionOf(key: string): string | undefined {
   return CAPTIONS[key] ?? key;
 }
 
+// What a value stands for, to show beside it, where people may not know:
+// a country's name in the interface language for its code. Undefined
+// for other keys, and for a value that is no country code.
+export function meaningOf(key: string, value: string | null): string | undefined {
+  if (key !== 'addr:country' || value === null) return undefined;
+  const name = countryName(value);
+  return name === value ? undefined : name;
+}
+
 // What a line asks of a person, from the two sources and the edit alone.
 export function reviewOf(row: SheetRow): Review | undefined {
   if (suggestion(row) === null && row.osm !== undefined) return 'remove';

@@ -43,6 +43,7 @@ import {
   GROUP_TITLES,
   iconOf,
   isAddressKey,
+  meaningOf,
   pendingReview,
   REVIEW_LABELS,
   shownValue,
@@ -160,6 +161,17 @@ function LineButton({
       {content}
       <span className="visually-hidden">Edit {name}</span>
     </button>
+  );
+}
+
+// What a value stands for, beside it: "LI Liechtenstein".
+function Meaning({ of, value }: { of: string; value: string | null }) {
+  const meaning = meaningOf(of, value);
+  return meaning === undefined ? null : (
+    <>
+      {' '}
+      <bdi className="card__meaning">{meaning}</bdi>
+    </>
   );
 }
 
@@ -301,6 +313,7 @@ function OpenLine({
               <span className="card__option-who">{option.who}</span>
               <span className={`card__option-value ${option.value === null ? 'card__none' : ''}`}>
                 {option.value ?? 'No value'}
+                <Meaning of={row.key} value={option.value} />
               </span>
             </button>
           ))}
@@ -351,7 +364,10 @@ function Line({ row, decision, review, icon, caption, warned, labelOf, create, o
         {value === null ? (
           <span className="card__none">{row.osm !== undefined ? <s>{row.osm}</s> : 'No value'}</span>
         ) : (
-          <span>{/^https?:\/\//.test(value) ? value : <TagValue value={value} labelOf={labelOf} />}</span>
+          <span>
+            {/^https?:\/\//.test(value) ? value : <TagValue value={value} labelOf={labelOf} />}
+            <Meaning of={row.key} value={value} />
+          </span>
         )}
       </div>
       <LineButton review={review} warned={warned} edited={edited} name={row.key} onOpen={onOpen} />
