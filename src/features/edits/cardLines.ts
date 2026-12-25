@@ -11,6 +11,7 @@
 
 import { sourceValue, suggestion, valueAfter, type Decisions, type LineDecision } from './plan.ts';
 import { isPaymentKey } from './payments/paymentModel.ts';
+import { countryName } from '../../lib/language.ts';
 import type { AddressLine } from '../../lib/data/details.ts';
 import type { SheetRow } from './sheetRows.ts';
 
@@ -253,18 +254,28 @@ export function addressRuns({ text, unparsed }: AddressLine): { text: string; un
 
 // An address as lines of text, from addr:* tags, as on an envelope in
 // much of Europe: building, street and number, postcode and city, then
-// the region and country. A full street address from the source stands
-// in for street and number only where those are missing.
+// the region and the country's name in the interface language. A full
+// street address from the source stands in for street and number only
+// where those are missing.
 export function addressLines(tags: Readonly<Record<string, string>>): string[] {
   const t = (key: string) => tags[`addr:${key}`];
   const join = (parts: (string | undefined)[], sep = ' ') => parts.filter((p) => p !== undefined && p !== '').join(sep);
   const street = t('street') ?? t('place');
+  const country = t('country');
   const lines = [
     t('housename'),
     street !== undefined ? join([street, t('housenumber')]) : (t('street_address') ?? t('housenumber')),
     join([t('unit'), t('floor') !== undefined ? `floor ${t('floor')}` : undefined], ', '),
     join([t('postcode'), t('city')]),
-    join([t('suburb') !== t('city') ? t('suburb') : undefined, t('district'), t('state') ?? t('province'), t('country')], ', '),
+    join(
+      [
+        t('suburb') !== t('city') ? t('suburb') : undefined,
+        t('district'),
+        t('state') ?? t('province'),
+        country !== undefined ? countryName(country) : undefined,
+      ],
+      ', ',
+    ),
   ];
   const out = lines.filter((l): l is string => l !== undefined && l !== '');
   return out.length > 0 ? out : t('full') !== undefined ? [t('full')!] : [];
