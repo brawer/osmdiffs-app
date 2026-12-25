@@ -181,6 +181,8 @@ interface Option {
   value: string | null;
 }
 
+const LOCATION_KEYS = new Set(['addr:country', 'addr:state', 'addr:province']);
+
 // The values to offer for a line: OpenStreetMap's and the source's, as
 // one when they agree.
 // For a new place: the source's value, or none.
@@ -193,11 +195,12 @@ function optionsOf(row: SheetRow, sourceName: string | undefined, create: boolea
   }
   const osm = row.osm ?? null;
   const options: Option[] = [{ who: 'OpenStreetMap', value: osm }];
-  // The country isn't the source's, but the one that the pipeline found
-  // for the place's position (withCountry() in sheetRows.ts).
-  if (row.key === 'addr:country') {
-    const country = sourceValue(row);
-    if (country !== undefined && country !== osm) options.push({ who: 'Based on location', value: country });
+  // The country and state aren't the source's, but the ones that the
+  // pipeline found for the place's position (withLocation() in
+  // sheetRows.ts).
+  if (LOCATION_KEYS.has(row.key)) {
+    const found = sourceValue(row);
+    if (found !== undefined && found !== osm) options.push({ who: 'Based on location', value: found });
     return options;
   }
   if (row.agreement !== 'none') {
@@ -428,8 +431,8 @@ export interface ContactCardProps {
   create?: boolean | undefined;
   // The one-line address that the source gave, if any.
   addressLine?: AddressLine | undefined;
-  // The country the place is in, for its payment methods if its tags
-  // don't say.
+  // The country the place is in, for what a state is called there, and
+  // for its payment methods if its tags don't say.
   country?: string | undefined;
 }
 
@@ -467,6 +470,8 @@ export default function ContactCard({
   const reviews = new Map(rows.map((r) => [r.key, editable ? pendingReview(r, decisions, reviewed) : undefined]));
   const toReview = [...reviews.values()].filter(Boolean).length;
   const sourceName = atpHead?.name;
+  // With both keys, their lines are told apart by the keys' own names.
+  const captionCountry = ['addr:state', 'addr:province'].every((key) => rows.some((r) => r.key === key)) ? undefined : country;
 
   const line = (row: SheetRow, icon: Icon | undefined, caption: string | undefined) => {
     const decision = decisions[row.key];
@@ -547,7 +552,7 @@ export default function ContactCard({
             <span className="visually-hidden">{expanded ? 'Hide the address’s parts' : 'Show the address’s parts'}</span>
           </button>
         </div>
-        {expanded && <ul className="card__parts">{parts.map((row) => line(row, undefined, captionOf(row.key)))}</ul>}
+        {expanded && <ul className="card__parts">{parts.map((row) => line(row, undefined, captionOf(row.key, captionCountry)))}</ul>}
       </li>
     );
   };
@@ -621,7 +626,7 @@ export default function ContactCard({
                 {group.id === 'address' && addressLine && <SourceAddress line={addressLine} />}
                 {shown
                   .filter((r) => !addressParts.includes(r))
-                  .map((row) => line(row, iconOf(row.key), group.id === 'other' ? row.key : captionOf(row.key)))}
+                  .map((row) => line(row, iconOf(row.key), group.id === 'other' ? row.key : captionOf(row.key, captionCountry)))}
               </ul>
             )}
             {group.id === 'other' && (hidden > 0 || moreOpen) && (

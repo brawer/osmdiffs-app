@@ -7,9 +7,10 @@ import { compileSource, readSources } from './messages.mjs';
 import { SAMPLE_PLACES, sampleDetails, samplePath, samplePmtiles } from './sample-places.mjs';
 
 // The app as the screenshots show it, with each message's id in it.
-let editStatus, taggedIds, EditsTiles, DetailsLookup, parseRoute;
+let captionOf, editStatus, taggedIds, EditsTiles, DetailsLookup, parseRoute;
 beforeAll(async () => {
   vi.stubGlobal('location', { search: '?l10n=ids' });
+  ({ captionOf } = await import('../src/features/edits/cardLines.ts'));
   ({ editStatus } = await import('../src/features/edits/status.ts'));
   ({ taggedIds } = await import('../src/lib/messages.ts'));
   ({ EditsTiles } = await import('../src/lib/data/editsTiles.ts'));
@@ -52,5 +53,16 @@ describe('the sample places', () => {
     expect(warnings.length).toBeGreaterThan(0);
     // One missing here needs a place in sample-places.mjs that has it.
     expect(warnings.filter((id) => !shown.has(id))).toEqual([]);
+  });
+
+  it('show every label of an address that can be translated', async () => {
+    const shown = new Set();
+    for (const place of SAMPLE_PLACES.filter((p) => p.openAddress)) {
+      const { detail } = await lookup(place);
+      for (const key of Object.keys(detail.osmTags)) for (const id of taggedIds(captionOf(key, detail.country?.code) ?? '')) shown.add(id);
+    }
+    const labels = Object.keys(compileSource(readSources().source).messages).filter((id) => id.startsWith('address.'));
+    expect(labels.length).toBeGreaterThan(0);
+    expect(labels.filter((id) => !shown.has(id))).toEqual([]);
   });
 });

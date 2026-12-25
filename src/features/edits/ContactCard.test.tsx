@@ -88,14 +88,14 @@ describe('ContactCard', () => {
     expect([...host.querySelectorAll('mark')].map(text)).toEqual(['Evaton Mall']);
   });
 
-  it('says that a country comes from the location, not the source', () => {
-    const menu = (osm: Record<string, string>, atp: Record<string, string>) => {
+  it('says that a country or state comes from the location, not the source', () => {
+    const menu = (osm: Record<string, string>, atp: Record<string, string>, open = 'addr:country') => {
       const host = document.createElement('div');
       host.innerHTML = renderToStaticMarkup(
         <ContactCard
           rows={sheetRows([], osm, atp)}
           decisions={{}}
-          open="addr:country"
+          open={open}
           onOpen={() => {}}
           onDecide={() => {}}
           mark={{ class: 'food' }}
@@ -110,6 +110,7 @@ describe('ContactCard', () => {
     expect(menu({}, { 'addr:country': 'LI' })).toEqual(['OpenStreetMapNo value', 'Based on locationLI Liechtenstein']);
     expect(menu({ 'addr:country': 'LI' }, { 'addr:country': 'LI' })).toEqual(['OpenStreetMapLI Liechtenstein']);
     expect(menu({ 'addr:country': 'DE' }, {})).toEqual(['OpenStreetMapDE Germany']);
+    expect(menu({}, { 'addr:province': '東京都' }, 'addr:province')).toEqual(['OpenStreetMapNo value', 'Based on location東京都']);
   });
 
   it('marks the lines that a warning concerns, also ones the edit leaves alone', () => {

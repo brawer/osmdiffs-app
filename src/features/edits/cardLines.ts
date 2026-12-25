@@ -12,6 +12,7 @@
 import { sourceValue, suggestion, valueAfter, type Decisions, type LineDecision } from './plan.ts';
 import { isPaymentKey } from './payments/paymentModel.ts';
 import { countryName } from '../../lib/language.ts';
+import { t, type MessageId } from '../../lib/messages.ts';
 import type { AddressLine } from '../../lib/data/details.ts';
 import type { SheetRow } from './sheetRows.ts';
 
@@ -122,19 +123,45 @@ const CAPTIONS: Readonly<Record<string, string>> = {
   'addr:place': 'Place',
   'addr:suburb': 'Suburb',
   'addr:district': 'District',
-  'addr:state': 'State',
-  'addr:province': 'Province',
   'addr:country': 'Country',
   'addr:full': 'Full address',
 };
 
+// What the state-level part of an address is called, by country. The tag
+// doesn't tell: Japan's prefectures are `addr:province`. One word for a
+// whole country is enough for a label, although Canada also has
+// territories.
+const STATE_CAPTIONS: Readonly<Record<string, MessageId>> = {
+  AT: 'address.land',
+  AU: 'address.state',
+  CA: 'address.province',
+  CH: 'address.canton',
+  DE: 'address.land',
+  IN: 'address.state',
+  JP: 'address.prefecture',
+  KR: 'address.province',
+  PH: 'address.province',
+  US: 'address.state',
+  UY: 'address.department',
+  ZA: 'address.province',
+};
+
+// The label of `addr:state` or `addr:province` in `country`; elsewhere, as
+// the key says. Undefined for other keys.
+function stateCaption(key: string, country: string | undefined): string | undefined {
+  if (key !== 'addr:state' && key !== 'addr:province') return undefined;
+  const byCountry = country === undefined ? undefined : STATE_CAPTIONS[country];
+  return t(byCountry ?? (key === 'addr:state' ? 'address.state' : 'address.province'));
+}
+
 // A few words that say what a line is, where its icon doesn't: in
 // plain words for the keys people meet most, otherwise the key itself,
 // so that keys that say the same thing twice, such as phone and
-// contact:phone, can be told apart.
-export function captionOf(key: string): string | undefined {
+// contact:phone, can be told apart. `country` is where the place is, by
+// its ISO 3166-1 code, if known.
+export function captionOf(key: string, country?: string): string | undefined {
   if (PLAIN.has(key)) return undefined;
-  return CAPTIONS[key] ?? key;
+  return stateCaption(key, country) ?? CAPTIONS[key] ?? key;
 }
 
 // What a value stands for, to show beside it, where people may not know:

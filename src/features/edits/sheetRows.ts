@@ -7,7 +7,7 @@
 // tagDiff.ts). The columns only ever hold what the two sources say; what
 // the edit does is drawn on the row's edge.
 
-import type { PlaceCountry, TagChange } from '../../lib/data/editsTiles.ts';
+import type { PlaceDetail, TagChange } from '../../lib/data/editsTiles.ts';
 import { keyOrder, type TagAgreement } from '../conflation/compareTags.ts';
 import type { TagRow } from './tagDiff.ts';
 
@@ -42,21 +42,36 @@ export function atpFromChanges(changes: readonly TagChange[]): Record<string, st
   return tags;
 }
 
+const STATE_KEYS = ['addr:state', 'addr:province'];
+
 // The source's tags as they are compared with the element's, with the
-// country the pipeline found in place of AllThePlaces' `addr:country`.
+// country and state the pipeline found in place of AllThePlaces'.
+//
 // AllThePlaces nearly always gives a country, but OpenStreetMap needs one
 // only near a border and can tell it from the position elsewhere. So
 // away from a border, a country that the element lacks is left out, and
 // one that differs from the element's isn't brought up.
-export function withCountry(
+//
+// AllThePlaces always calls a state `addr:state`, but the key and the
+// spelling in OpenStreetMap depend on the place, and many countries don't
+// use either. So a state is brought up, the way OpenStreetMap writes it,
+// only where its addresses usually have one, and only if AllThePlaces
+// gives one and the element has none under either key.
+export function withLocation(
   atp: Readonly<Record<string, string>> | undefined,
   osm: Readonly<Record<string, string>>,
-  country: PlaceCountry | undefined,
+  { country, stateTag }: Pick<PlaceDetail, 'country' | 'stateTag'>,
 ): Record<string, string> | undefined {
   if (!atp) return undefined;
   const tags = { ...atp };
   delete tags['addr:country'];
   if (country && (country.nearBorder || osm['addr:country'] === country.code)) tags['addr:country'] = country.code;
+  for (const key of STATE_KEYS) delete tags[key];
+  if (stateTag) {
+    const { key, value, expected } = stateTag;
+    const missing = STATE_KEYS.every((k) => osm[k] === undefined) && STATE_KEYS.some((k) => atp[k] !== undefined);
+    if (osm[key] === value || (expected && missing)) tags[key] = value;
+  }
   return tags;
 }
 

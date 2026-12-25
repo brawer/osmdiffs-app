@@ -30,7 +30,9 @@ import { SAMPLE_PLACES, samplePath, serveSamplePlaces } from './sample-places.mj
 // The screens to take. Keep the names: Weblate keeps a screenshot by its
 // name, "<screen>: <message id>", and replaces its image when one with the
 // same name comes again. A screen with `sample` shows made-up places instead
-// of this week's edits, for messages that the live data may not need.
+// of this week's edits, for messages that the live data may not need. One
+// with `click` first clicks what this CSS selector finds, for messages that
+// show only then.
 export const SCREENS = [
   { name: 'Map', path: '/', viewport: { width: 1280, height: 800 } },
   { name: 'Map on a phone', path: '/', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
@@ -38,6 +40,7 @@ export const SCREENS = [
     name: place.name,
     path: samplePath(place),
     sample: true,
+    ...(place.openAddress && { click: '.card__address button' }),
     viewport: { width: 1280, height: 800 },
   })),
 ];
@@ -159,7 +162,7 @@ export async function takeScreenshots(outDir, { baseUrl = 'http://localhost:4173
   const shots = [];
   try {
     for (const screen of screens) {
-      const { name, path, sample, ...contextOptions } = screen;
+      const { name, path, sample, click, ...contextOptions } = screen;
       const context = await browser.newContext({ colorScheme: 'light', locale: 'en-US', ...contextOptions });
       const page = await context.newPage();
       if (sample) await serveSamplePlaces(page);
@@ -167,6 +170,7 @@ export async function takeScreenshots(outDir, { baseUrl = 'http://localhost:4173
       url.searchParams.set('l10n', 'ids');
       await page.goto(url.href, { waitUntil: 'networkidle' });
       await page.evaluate(() => globalThis.document.fonts.ready);
+      if (click) await page.click(click);
       await page.waitForTimeout(SETTLE_MS);
       const shown = await page.evaluate(findMessages);
       let count = 0;
