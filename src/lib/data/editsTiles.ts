@@ -15,10 +15,12 @@
 // place 5 m or more away, a `part: "link"` line runs from there to the
 // point.
 //
-// A second layer, `context`, from z10 on, has the AllThePlaces features
-// that led to no edit: `kind: "matched"` at the OpenStreetMap feature,
-// and `kind: "unmatched"` at the AllThePlaces position. From z13 on, a
-// point also has its `fid`, and where its details are.
+// In releases from before osmdiffs#1341, a second layer, `context`, from z10 on,
+// has the AllThePlaces features that led to no edit: `kind: "matched"` at
+// the OpenStreetMap feature, and `kind: "unmatched"` at the AllThePlaces
+// position. From z13 on, a point also has its `fid`, and where its details
+// are. Newer releases have them only on the maps of one spider or Wikidata
+// ID, in edits-by-key.zip (editsByKey.ts).
 //
 // The records that details.ts makes of an edit or place are here too.
 
@@ -322,13 +324,14 @@ export type OsmMatch = { kind: 'edit'; record: EditRecord } | { kind: 'context';
 export const NEAREST_LIMIT_METERS = 2000;
 
 // One opened edits.pmtiles archive, shared by the map's `pmtiles://`
-// source and the lookups of details.ts.
+// source and the lookups of details.ts; or the archive of one key of
+// edits-by-key.zip, to search it.
 export class EditsTiles {
   readonly archive: PMTiles;
   private readonly decoded = new Map<string, Promise<TileFeature[]>>();
 
-  constructor(url: string) {
-    this.archive = new PMTiles(url);
+  constructor(archive: string | PMTiles) {
+    this.archive = typeof archive === 'string' ? new PMTiles(archive) : archive;
   }
 
   get sourceUrl(): string {

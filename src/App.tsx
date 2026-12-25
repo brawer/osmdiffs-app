@@ -13,7 +13,7 @@ import { editsOverlay, KEY_CONTEXT_SOURCE_ID } from './features/edits/editsOverl
 import KeySearch from './features/edits/KeySearch.tsx';
 import KeySummary from './features/edits/KeySummary.tsx';
 import { keyLabel } from './features/edits/keyLabel.ts';
-import { useKeyEdits, useKeyIndex } from './features/edits/useEditsByKey.ts';
+import { spiderPlaces, useKeyEdits, useKeyIndex } from './features/edits/useEditsByKey.ts';
 import { sinceRecorded, useOsmObject, type OsmElementState } from './features/conflation/useOsmElement.ts';
 import EditActions, { type CheckResult } from './features/edits/EditActions.tsx';
 import ContextDetail from './features/edits/ContextDetail.tsx';
@@ -253,7 +253,7 @@ function LegacyStatus({ state }: { state: LegacySelectionState }) {
       <p className="detail__status">
         {state.status === 'error'
           ? 'Couldn’t look it up. Try again later.'
-          : 'This week’s map has no suggested edit for it, nor a place from AllThePlaces that matched it.'}{' '}
+          : 'This week’s map has no suggested edit for it.'}{' '}
         <a href={url} target="_blank" rel="noreferrer">
           Open it on OpenStreetMap
         </a>
@@ -302,9 +302,18 @@ export default function App() {
   const editsUrl = datapackage ? getResource(datapackage, 'edits-tiles')?.url : undefined;
   const editsTiles = useMemo(() => (editsUrl ? openEditsTiles(editsUrl) : null), [editsUrl]);
   const detailsUrl = datapackage ? getResource(datapackage, 'details')?.url : undefined;
+  const byKeyUrl = datapackage ? getResource(datapackage, 'edits-by-key')?.url : undefined;
   const details = useMemo(
-    () => (editsTiles && detailsUrl ? new DetailsLookup(detailsUrl, editsTiles) : null),
-    [editsTiles, detailsUrl],
+    () =>
+      editsTiles && detailsUrl
+        ? new DetailsLookup(
+            detailsUrl,
+            editsTiles,
+            undefined,
+            byKeyUrl ? (spider) => spiderPlaces(byKeyUrl, spider) : undefined,
+          )
+        : null,
+    [editsTiles, detailsUrl, byKeyUrl],
   );
   // The map needs edits.pmtiles, which older releases don't have; until
   // the release is known, it may.
@@ -314,7 +323,6 @@ export default function App() {
   // from edits-by-key.zip (osmdiffs-app#54). Its index is loaded once
   // something needs it: the search field, a filter, or the list of
   // spiders. A selected place doesn't, so that a click takes one request.
-  const byKeyUrl = datapackage ? getResource(datapackage, 'edits-by-key')?.url : undefined;
   const filter: { kind: KeyKind; key: string } | undefined =
     route.view.kind === 'spider'
       ? { kind: 'spider', key: route.view.spider }

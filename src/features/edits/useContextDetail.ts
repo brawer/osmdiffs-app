@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 // A selected place from AllThePlaces that led to no edit (osmdiffs-app#52):
-// its point in the `context` layer of edits.pmtiles, and its row in
-// details.zip.
+// its point in its spider's file in edits-by-key.zip (in older releases,
+// in the `context` layer of edits.pmtiles), and its row in details.zip.
 //
 // An AllThePlaces selection is a spider and a position. An old link of
 // the matches map has where AllThePlaces put the place, which led to an

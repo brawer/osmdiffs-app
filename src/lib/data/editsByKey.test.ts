@@ -3,8 +3,11 @@
 
 import { randomBytes } from 'node:crypto';
 import { deflateRawSync } from 'node:zlib';
+import Point from '@mapbox/point-geometry';
+import { fromVectorTileJs } from '@maplibre/vt-pbf';
 import { zxyToTileId } from 'pmtiles';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { tileFor, type TileFeature } from './editsTiles.ts';
 import type { BrandCount, SpiderStatsFile } from './spiderStats.ts';
 import {
   FIRST_RANGE_BYTES,
@@ -15,6 +18,7 @@ import {
   parseIndex,
   readIndex,
   readKey,
+  searchPlaces,
   keysFromStats,
   searchKeys,
   tilesBbox,
@@ -338,6 +342,44 @@ describe('context points and tiles (osmdiffs-app#74)', () => {
       expect(start).toBeGreaterThanOrEqual(entry.offset);
       expect(end).toBeLessThan(entry.offset + entry.length);
     }
+  });
+
+  it('searches a key’s places, in GeoJSON or in its z12 tiles', async () => {
+    const fids = (features: TileFeature[]) =>
+      features.filter((f) => f.layer === 'context').map((f) => [f.properties.fid, f.properties.detail_offset]);
+    expect(await searchPlaces({ format: 'geojson', collection: denner }).search([8.55, 47.35], fids)).toEqual([
+      [11, undefined],
+      [12, undefined],
+    ]);
+
+    const data = fromVectorTileJs({
+      layers: {
+        context: {
+          version: 2,
+          name: 'context',
+          extent: 4096,
+          length: 1,
+          feature: () => ({
+            id: undefined,
+            type: 1,
+            extent: 4096,
+            properties: { fid: 11, kind: 'matched', detail_offset: 5e9, detail_length: 700 },
+            loadGeometry: () => [[new Point(2048, 2048)]],
+          }),
+        },
+      },
+    } as unknown as Parameters<typeof fromVectorTileJs>[0]);
+    const [x, y] = tileFor(8.55, 47.35, 12);
+    const zip = buildZip(
+      { spider: { gbfs: { file: 't' } }, wikidata: {} },
+      { t: { pmtiles: buildPmtiles([{ z: 12, x, y, data }], [5.9, 45.8, 10.5, 47.8]), edits: 0, context: 1 } },
+    );
+    const { fetchFn } = server(zip);
+    const index = await readIndex('x.zip', fetchFn);
+    vi.stubGlobal('fetch', fetchFn);
+    const archive = openKeyTiles('https://example.org/y.zip', index.spider.gbfs!);
+    const found = await searchPlaces({ format: 'pmtiles', archive, sourceUrl: '', bbox: undefined }).search([8.55, 47.35], fids);
+    expect(found).toEqual([[11, 5e9]]);
   });
 });
 

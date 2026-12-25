@@ -52,7 +52,17 @@ export interface AddressLine {
 export interface DetailRow {
   fid: number;
   match: { relation: string; rule?: string; distance_m?: number };
-  atp?: { spider: string; spider_name?: SpiderName; fetched?: string; tags: Tags; address_line?: AddressLine };
+  atp?: {
+    spider: string;
+    spider_name?: SpiderName;
+    fetched?: string;
+    tags: Tags;
+    address_line?: AddressLine;
+    // For a match that led to no edit, where AllThePlaces put the place,
+    // if 5 m or more away. Older releases have this in the `context`
+    // layer of edits.pmtiles instead.
+    position?: [number, number];
+  };
   // For `located_in`, the place it is inside.
   osm?: { type: OsmType; id: number; version: number; tags: Tags; shape?: Geometry };
   warnings?: EditWarning[];
@@ -93,7 +103,8 @@ export interface DetailPoint {
   // For a context point: "matched" or "unmatched".
   kind: string;
   // Where AllThePlaces put the place, if 5 m or more away: the far end of
-  // its link line, which only the tiles have.
+  // its link line in the tiles. For a place that led to no edit, newer
+  // releases have it in details.zip.
   atpPosition?: Position;
   // Whether that has been looked for.
   linkKnown: boolean;
@@ -123,6 +134,10 @@ export function detailPoint(
   else point.fid = fid as number;
   const icon = iconOf(props);
   if (icon) point.icon = icon;
+  // The context points of edits-by-key.zip have an icon since the release
+  // that says in details.zip where AllThePlaces put them; there is no link
+  // line to look for then.
+  if (layer === 'context' && props.icon !== undefined) point.linkKnown = true;
   return point;
 }
 
@@ -259,7 +274,8 @@ export function contextRecord(point: DetailPoint, rows: readonly DetailRow[]): C
   if (match.distance_m !== undefined) record.distanceM = match.distance_m;
   if (atp.tags.name) record.name = atp.tags.name;
   if (atp.tags.brand) record.brand = atp.tags.brand;
-  if (point.atpPosition) record.atpPosition = point.atpPosition;
+  const atpPosition = point.atpPosition ?? atp.position;
+  if (atpPosition) record.atpPosition = atpPosition;
   // A matched ATM or postal partner is `located_in` its host too, but the
   // host's element is the one that has its tags.
   const host = point.kind === 'matched' ? undefined : hostOf(row);
@@ -291,10 +307,16 @@ function matchesHint(props: Properties, hint: Omit<OverviewHint & ContextHint, '
   return (['action', 'class', 'icon', 'kind'] as const).every((key) => hint[key] === undefined || props[key] === hint[key]);
 }
 
+// Finds the features around a spot: those of edits.pmtiles, or of one key
+// of edits-by-key.zip.
+export type FeatureSearch = Pick<EditsTiles, 'search'>;
+
 // One release's details.zip, with the edits.pmtiles whose points lead to
 // it. For a point the map has at hand, which open() and remember() take,
 // a lookup needs only its block; otherwise, as for a shared link or a dot
-// of the overview, the point is first looked for in the tiles.
+// of the overview, the point is first looked for in the tiles. A place
+// that led to no edit is only on its spider's map, in edits-by-key.zip,
+// where `spiderPlaces` looks; older releases have it in the tiles too.
 export class DetailsLookup {
   private readonly blocks = new Map<number, Promise<DetailRow[]>>();
   // Points already found, by "edit/<id>" or "row/<fid>".
@@ -302,8 +324,9 @@ export class DetailsLookup {
 
   constructor(
     readonly url: string,
-    private readonly tiles: Pick<EditsTiles, 'search'>,
+    private readonly tiles: FeatureSearch,
     private readonly fetchFn: Fetch = (...args) => fetch(...args),
+    private readonly spiderPlaces?: (spider: string) => Promise<FeatureSearch | undefined>,
   ) {}
 
   // A block of neighbouring rows, by where it is. Recently used blocks
@@ -428,9 +451,9 @@ export class DetailsLookup {
   async lookupContext(near: Position, { fid, spider, ...hint }: ContextHint = {}): Promise<ContextRecord | undefined> {
     const known = fid === undefined ? undefined : this.points.get(this.key({ fid }));
     if (known) return this.context(known);
-    const point = await this.tiles.search(near, async (features) => {
-      // A deletion candidate has no AllThePlaces side.
-      const points = this.near(
+    // A deletion candidate has no AllThePlaces side.
+    const nearest = (features: readonly TileFeature[]) =>
+      this.near(
         features,
         near,
         (layer, p) =>
@@ -438,6 +461,11 @@ export class DetailsLookup {
           p.kind !== 'deletion_candidate' &&
           (fid !== undefined ? p.fid === fid : matchesHint(p, hint)),
       ).filter((p) => distanceMeters(near, p.position) <= NEAREST_LIMIT_METERS);
+    const places = spider === undefined ? undefined : await this.spiderPlaces?.(spider);
+    const own = await places?.search(near, (features) => nearest(features)[0]);
+    if (own) return this.context(own);
+    const point = await this.tiles.search(near, async (features) => {
+      const points = nearest(features);
       const found =
         fid !== undefined || spider === undefined
           ? points[0]
