@@ -29,7 +29,7 @@ import { OsmVersion, SourceLabel, type SourceHead } from './SourceLabel.tsx';
 import { atpMapUrl, osmLink, osmUrl, sourceName, spiderLabel } from './sourceLinks.ts';
 import ContactCard from './ContactCard.tsx';
 import type { SheetDraft } from './useSheetDraft.ts';
-import { sheetRows, withCountry } from './sheetRows.ts';
+import { sheetRows, withLocation } from './sheetRows.ts';
 import { streetLevelPages } from './verify.ts';
 import { qidsIn } from './tagDiff.ts';
 import type { ContextDetailState } from './useContextDetail.ts';
@@ -68,7 +68,7 @@ export default function ContextDetail({ detail, osm, keyIndex, correction, draft
   // footer plans from the same lines.
   const rowsOfSheet =
     record?.kind === 'matched' && record.osm && osmTags && Object.keys(atpTags).length > 0
-      ? sheetRows([], osmTags, withCountry(atpTags, osmTags, record.detail.country))
+      ? sheetRows([], osmTags, withLocation(atpTags, osmTags, record.detail))
       : undefined;
   const setRows = draft?.setRows;
   const signature = JSON.stringify(rowsOfSheet ?? null);
@@ -195,7 +195,7 @@ export default function ContextDetail({ detail, osm, keyIndex, correction, draft
           // Without OpenStreetMap's tags to compare with: AllThePlaces'
           // tags, as for a new place, to read only.
           <ContactCard
-            rows={sheetRows([], {}, withCountry(atpTags, {}, record.detail.country))}
+            rows={sheetRows([], {}, withLocation(atpTags, {}, record.detail))}
             decisions={NO_DECISIONS}
             create
             mark={mark}

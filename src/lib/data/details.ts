@@ -29,6 +29,7 @@ import {
   type EditWarning,
   type OsmMatch,
   type PlaceCountry,
+  type StateTag,
   type OsmRef,
   type OsmType,
   type OverviewHint,
@@ -66,7 +67,7 @@ export interface DetailRow {
   };
   // For `located_in`, the place it is inside.
   osm?: { type: OsmType; id: number; version: number; tags: Tags; shape?: Geometry };
-  address?: { context?: { country?: { code: string; near_border: boolean } } };
+  address?: { context?: { country?: { code: string; near_border: boolean }; state?: { osm_tag?: StateTag } } };
   warnings?: EditWarning[];
   // On the row of the edit's first source; `sources` are the fids of all
   // of them, which are in the same block.
@@ -210,6 +211,12 @@ function countryOfRow(row: DetailRow): PlaceCountry | undefined {
   return country && { code: country.code, nearBorder: country.near_border };
 }
 
+// The state's tag, only with the fields the app uses.
+function stateTagOfRow(row: DetailRow): StateTag | undefined {
+  const tag = row.address?.context?.state?.osm_tag;
+  return tag && { key: tag.key, value: tag.value, expected: tag.expected };
+}
+
 // An edit from its point and its block; undefined if the block doesn't
 // have it.
 export function editRecord(point: DetailPoint, rows: readonly DetailRow[]): EditRecord | undefined {
@@ -254,6 +261,8 @@ export function editRecord(point: DetailPoint, rows: readonly DetailRow[]): Edit
   const placeRow = same[0] ?? (create ? row : undefined);
   const country = placeRow && countryOfRow(placeRow);
   if (country) detail.country = country;
+  const stateTag = placeRow && stateTagOfRow(placeRow);
+  if (stateTag) detail.stateTag = stateTag;
   const place = placeRow?.atp;
   if (place) {
     detail.atpTags = place.tags;
@@ -298,6 +307,8 @@ export function contextRecord(point: DetailPoint, rows: readonly DetailRow[]): C
   if (atp.address_line) detail.addressLine = atp.address_line;
   const country = countryOfRow(row);
   if (country) detail.country = country;
+  const stateTag = stateTagOfRow(row);
+  if (stateTag) detail.stateTag = stateTag;
   const shift = warnedShiftDeg(row.warnings ?? []);
   if (shift !== undefined) detail.positionShiftDeg = shift;
   const likely = warnedShiftDeg(row.warnings ?? [], 'position_suspect');

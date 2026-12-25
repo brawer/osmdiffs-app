@@ -184,6 +184,16 @@ export interface PlaceCountry {
   nearBorder: boolean;
 }
 
+// How OpenStreetMap tags the state or province a place is in, as the
+// pipeline knows it for some countries: `addr:state=CA` in the United
+// States, but `addr:province=東京都` in Japan.
+export interface StateTag {
+  key: string;
+  value: string;
+  // Whether addresses in OpenStreetMap usually have the tag.
+  expected: boolean;
+}
+
 // What the panel shows of a place besides the edit, as of the pipeline's
 // run.
 export interface PlaceDetail {
@@ -197,6 +207,7 @@ export interface PlaceDetail {
   shape?: OsmShape;
   addressLine?: AddressLine;
   country?: PlaceCountry;
+  stateTag?: StateTag;
   // For a place that led to no edit: as EditRecord's; and how far east it
   // likely is, for one that OpenStreetMap lacks.
   positionShiftDeg?: number;

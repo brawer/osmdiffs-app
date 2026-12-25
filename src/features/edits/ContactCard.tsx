@@ -181,6 +181,8 @@ interface Option {
   value: string | null;
 }
 
+const LOCATION_KEYS = new Set(['addr:country', 'addr:state', 'addr:province']);
+
 // The values to offer for a line: OpenStreetMap's and the source's, as
 // one when they agree.
 // For a new place: the source's value, or none.
@@ -193,11 +195,12 @@ function optionsOf(row: SheetRow, sourceName: string | undefined, create: boolea
   }
   const osm = row.osm ?? null;
   const options: Option[] = [{ who: 'OpenStreetMap', value: osm }];
-  // The country isn't the source's, but the one that the pipeline found
-  // for the place's position (withCountry() in sheetRows.ts).
-  if (row.key === 'addr:country') {
-    const country = sourceValue(row);
-    if (country !== undefined && country !== osm) options.push({ who: 'Based on location', value: country });
+  // The country and state aren't the source's, but the ones that the
+  // pipeline found for the place's position (withLocation() in
+  // sheetRows.ts).
+  if (LOCATION_KEYS.has(row.key)) {
+    const found = sourceValue(row);
+    if (found !== undefined && found !== osm) options.push({ who: 'Based on location', value: found });
     return options;
   }
   if (row.agreement !== 'none') {
