@@ -195,7 +195,7 @@ export default function ContextDetail({ detail, osm, keyIndex, correction, draft
           // Without OpenStreetMap's tags to compare with: AllThePlaces'
           // tags, as for a new place, to read only.
           <ContactCard
-            rows={sheetRows([], {}, atpTags)}
+            rows={sheetRows([], {}, withCountry(atpTags, {}, record.detail.country))}
             decisions={NO_DECISIONS}
             create
             mark={mark}
@@ -204,6 +204,7 @@ export default function ContextDetail({ detail, osm, keyIndex, correction, draft
             labelOf={labelOf}
             warnedKeys={NO_KEYS}
             addressLine={record.detail.addressLine}
+            country={record.detail.country?.code}
           />
         ) : (
           <p className="edit__status">Its tags aren’t available here.</p>
