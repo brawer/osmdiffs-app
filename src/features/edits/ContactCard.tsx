@@ -33,10 +33,10 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import type { AddressLine } from '../../lib/data/details.ts';
+import type { AddressContext } from '../../lib/data/editsTiles.ts';
 import { useCloseOnBack } from '../../lib/closeOnBack.ts';
 import { onTapOutside } from '../../lib/press.ts';
 import {
-  addressLines,
   addressRuns,
   captionOf,
   cardGroups,
@@ -51,6 +51,7 @@ import {
   type Icon,
   type Review,
 } from './cardLines.ts';
+import { addressLines } from './addressLines.ts';
 import { classAccent } from './classes.ts';
 import PaymentGroup from './payments/PaymentGroup.tsx';
 import { countryOf, isFuelStation, isPaymentKey } from './payments/paymentModel.ts';
@@ -431,9 +432,13 @@ export interface ContactCardProps {
   create?: boolean | undefined;
   // The one-line address that the source gave, if any.
   addressLine?: AddressLine | undefined;
-  // The country the place is in, for what a state is called there, and
-  // for its payment methods if its tags don't say.
+  // The country the place is in, for how addresses are written and what a
+  // state is called there, and for its payment methods if its tags don't
+  // say.
   country?: string | undefined;
+  // What the formatted address takes from the place's location where its
+  // tags lack it.
+  addressContext?: AddressContext | undefined;
 }
 
 const NO_KEYS: ReadonlySet<string> = new Set();
@@ -461,6 +466,7 @@ export default function ContactCard({
   create = false,
   addressLine,
   country,
+  addressContext,
 }: ContactCardProps) {
   const [addressOpen, setAddressOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -520,7 +526,7 @@ export default function ContactCard({
       const value = shownValue(row, decisions[row.key], create ? 'new' : reviews.get(row.key));
       if (value !== null) tags[row.key] = value;
     }
-    const lines = addressLines(tags);
+    const lines = addressLines(tags, { country, context: addressContext, known: new Set(parts.map((r) => r.key)) });
     const pending = parts.filter((r) => reviews.get(r.key)).length;
     const warned = parts.some((r) => concerns(warnedKeys, r.key));
     const expanded = addressOpen || (focus && isAddressKey(open!));
