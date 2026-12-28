@@ -88,6 +88,25 @@ describe('ContactCard', () => {
     expect([...host.querySelectorAll('mark')].map(text)).toEqual(['Evaton Mall']);
   });
 
+  it('completes the address from the location, but adds no line for it', () => {
+    const host = document.createElement('div');
+    host.innerHTML = renderToStaticMarkup(
+      <ContactCard
+        rows={sheetRows([], live, atp)}
+        decisions={{}}
+        mark={{ class: 'food' }}
+        osmHead={undefined}
+        atpHead={undefined}
+        labelOf={() => undefined}
+        warnedKeys={new Set()}
+        country="CH"
+        addressContext={{ city: { names: {}, tag: { key: 'addr:city', value: 'Zürich' } }, postcode: '8001' }}
+      />,
+    );
+    expect([...host.querySelectorAll('.card__address .card__value > span')].map(text)).toEqual(['Bahnhofplatz 1', '8001 Zürich']);
+    expect(host.querySelectorAll('.card__address .card__line')).toHaveLength(1);
+  });
+
   it('says that a country or state comes from the location, not the source', () => {
     const menu = (osm: Record<string, string>, atp: Record<string, string>, open = 'addr:country') => {
       const host = document.createElement('div');

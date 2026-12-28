@@ -74,23 +74,29 @@ export function languageChain(languages: readonly string[]): string[] {
   return chain;
 }
 
-// The best of some names by BCP 47 language tag for a reader of
+// Of some names by BCP 47 language tag, the one for a reader of
 // `language`: one that languageChain() finds, else one of a region where
 // the language is written the same way, so that de finds de-CH, but
-// zh-Hans not zh-TW. Failing that, the English one, or else the first by
-// tag.
-export function pickLanguage(names: Readonly<Record<string, string>>, language: string = appLanguage()): string | undefined {
+// zh-Hans not zh-TW. Undefined if there is none.
+export function nameIn(names: Readonly<Record<string, string>>, language: string = appLanguage()): string | undefined {
   const tags = Object.keys(names).sort();
   const written = (tag: string) => languageChain([tag])[1];
-  for (const wanted of [language, DEFAULT_LANGUAGE]) {
-    for (const link of languageChain([wanted])) {
-      const tag = tags.find((t) => parseLanguage(t) === link);
-      if (tag !== undefined) return names[tag];
-    }
-    const tag = tags.find((t) => written(t) !== undefined && written(t) === written(wanted));
+  for (const link of languageChain([language])) {
+    const tag = tags.find((t) => parseLanguage(t) === link);
     if (tag !== undefined) return names[tag];
   }
-  return tags[0] === undefined ? undefined : names[tags[0]];
+  const tag = tags.find((t) => written(t) !== undefined && written(t) === written(language));
+  return tag === undefined ? undefined : names[tag];
+}
+
+// The best of some names by BCP 47 language tag for a reader of
+// `language`: the one nameIn() finds, failing that, the English one, or
+// else the first by tag.
+export function pickLanguage(names: Readonly<Record<string, string>>, language: string = appLanguage()): string | undefined {
+  const best = nameIn(names, language) ?? nameIn(names, DEFAULT_LANGUAGE);
+  if (best !== undefined) return best;
+  const first = Object.keys(names).sort()[0];
+  return first === undefined ? undefined : names[first];
 }
 
 let current = DEFAULT_LANGUAGE;

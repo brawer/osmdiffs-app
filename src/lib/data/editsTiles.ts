@@ -194,6 +194,24 @@ export interface StateTag {
   expected: boolean;
 }
 
+// A city or neighbourhood that a place is in, as the pipeline found it.
+export interface AddressUnit {
+  // By BCP 47 language tag; `und` where OpenStreetMap doesn't say which
+  // language its name is in.
+  names: Record<string, string>;
+  // How OpenStreetMap's addresses there tag it, where the pipeline has
+  // learned it, such as `addr:suburb` for a neighbourhood in Brazil.
+  tag?: { key: string; value?: string };
+}
+
+// What the pipeline found for a place's address from its location alone.
+export interface AddressContext {
+  city?: AddressUnit;
+  // Only in countries whose addresses name one.
+  neighbourhood?: AddressUnit;
+  postcode?: string;
+}
+
 // What the panel shows of a place besides the edit, as of the pipeline's
 // run.
 export interface PlaceDetail {
@@ -208,6 +226,7 @@ export interface PlaceDetail {
   addressLine?: AddressLine;
   country?: PlaceCountry;
   stateTag?: StateTag;
+  addressContext?: AddressContext;
   // For a place that led to no edit: as EditRecord's; and how far east it
   // likely is, for one that OpenStreetMap lacks.
   positionShiftDeg?: number;

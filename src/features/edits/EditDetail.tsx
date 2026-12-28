@@ -262,6 +262,7 @@ export default function EditDetail({ detail, osm, keyIndex, draft }: EditDetailP
             warnedKeys={warned}
             addressLine={record.detail.addressLine}
             country={record.detail.country?.code}
+            addressContext={record.detail.addressContext}
           />
         </section>
       )}

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from 'vitest';
-import { addressLines, addressRuns, captionOf, cardGroups, groupOf, meaningOf, pendingReview, reviewOf, shownValue } from './cardLines.ts';
+import { addressRuns, captionOf, cardGroups, groupOf, meaningOf, pendingReview, reviewOf, shownValue } from './cardLines.ts';
 import { sheetRows } from './sheetRows.ts';
 import type { TagRow } from './tagDiff.ts';
 
@@ -113,23 +113,6 @@ describe('meaningOf', () => {
     expect(meaningOf('addr:country', 'Schweiz')).toBeUndefined();
     expect(meaningOf('addr:country', null)).toBeUndefined();
     expect(meaningOf('addr:state', 'CH')).toBeUndefined();
-  });
-});
-
-describe('addressLines', () => {
-  it('formats street, number, postcode and city', () => {
-    expect(
-      addressLines({ 'addr:street': 'Rennweg', 'addr:housenumber': '48', 'addr:postcode': '8001', 'addr:city': 'Zürich' }),
-    ).toEqual(['Rennweg 48', '8001 Zürich']);
-  });
-
-  it('falls back on a full street address', () => {
-    expect(addressLines({ 'addr:street_address': 'Rennweg 48', 'addr:city': 'Zurich', 'addr:country': 'CH' })).toEqual([
-      'Rennweg 48',
-      'Zurich',
-      'Switzerland',
-    ]);
-    expect(addressLines({})).toEqual([]);
   });
 });
 

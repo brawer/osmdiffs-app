@@ -190,6 +190,7 @@ export default function ContextDetail({ detail, osm, keyIndex, correction, draft
             warnedKeys={NO_KEYS}
             addressLine={record.detail.addressLine}
             country={record.detail.country?.code}
+            addressContext={record.detail.addressContext}
           />
         ) : Object.keys(atpTags).length > 0 ? (
           // Without OpenStreetMap's tags to compare with: AllThePlaces'
@@ -205,6 +206,7 @@ export default function ContextDetail({ detail, osm, keyIndex, correction, draft
             warnedKeys={NO_KEYS}
             addressLine={record.detail.addressLine}
             country={record.detail.country?.code}
+            addressContext={record.detail.addressContext}
           />
         ) : (
           <p className="edit__status">Its tags aren’t available here.</p>

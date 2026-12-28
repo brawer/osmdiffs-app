@@ -1,0 +1,212 @@
+// SPDX-FileCopyrightText: 2026 Sascha Brawer <sascha@brawer.ch>
+// SPDX-License-Identifier: MIT
+
+// A place's address as lines of text, the way people write it in its
+// country, from its addr:* tags. What the tags lack of the city, the
+// postcode and the neighbourhood comes from the place's location, as the
+// pipeline found it (osmdiffs-app#159).
+//
+// The order of the parts follows Google's libaddressinput
+// (https://github.com/google/libaddressinput), and whether the house
+// number comes before the street OpenCage's address-formatting templates
+// (https://github.com/OpenCageData/address-formatting).
+
+import type { AddressContext, AddressUnit } from '../../lib/data/editsTiles.ts';
+import { countryName, nameIn } from '../../lib/language.ts';
+
+type Tags = Readonly<Record<string, string>>;
+
+// The parts of an address. `street` has the house number; `area` is a
+// suburb or district that isn't the `neighbourhood`.
+type Part = 'house' | 'street' | 'unit' | 'neighbourhood' | 'area' | 'postcode' | 'city' | 'state' | 'country';
+
+type Parts = Readonly<Partial<Record<Part, string | undefined>>>;
+
+// Lines with parts in braces. The text between two parts is left out if
+// either side of it is missing.
+type Format = readonly string[];
+
+// An address from the smallest part to the largest, as in most of the
+// world.
+const smallToLarge = (...rest: string[]): Format => ['{house}', '{street}', '{unit}', ...rest];
+
+const DEFAULT_FORMAT = smallToLarge('{neighbourhood}', '{postcode} {city}', '{area}, {state}, {country}');
+
+const AREA = '{neighbourhood}, {area}';
+const UNITED_STATES = smallToLarge(AREA, '{city}, {state} {postcode}', '{country}');
+const CITY_STATE_POSTCODE = smallToLarge(AREA, '{city} {state} {postcode}', '{country}');
+const LINE_EACH = smallToLarge(AREA, '{city}', '{state}', '{postcode}', '{country}');
+
+const FORMATS: Readonly<Record<string, Format>> = {
+  AU: CITY_STATE_POSTCODE,
+  BR: smallToLarge(AREA, '{city} - {state}', '{postcode}', '{country}'),
+  CA: CITY_STATE_POSTCODE,
+  CN: smallToLarge(AREA, '{city}', '{state}, {postcode}', '{country}'),
+  CO: smallToLarge(AREA, '{city}, {state}, {postcode}', '{country}'),
+  GB: LINE_EACH,
+  IE: LINE_EACH,
+  IN: smallToLarge(AREA, '{city} {postcode}', '{state}', '{country}'),
+  JP: smallToLarge('{neighbourhood}, {area}, {city}', '{state} {postcode}', '{country}'),
+  KR: LINE_EACH,
+  MX: smallToLarge(AREA, '{postcode} {city}, {state}', '{country}'),
+  MY: smallToLarge(AREA, '{postcode} {city}', '{state}', '{country}'),
+  NZ: smallToLarge(AREA, '{city} {postcode}', '{state}', '{country}'),
+  PH: smallToLarge('{neighbourhood}, {area}, {city}', '{postcode} {state}', '{country}'),
+  PK: smallToLarge(AREA, '{city}-{postcode}', '{state}', '{country}'),
+  PR: UNITED_STATES,
+  RU: LINE_EACH,
+  SG: smallToLarge(AREA, '{city} {postcode}', '{country}'),
+  TH: smallToLarge('{neighbourhood}, {area}, {city}', '{state} {postcode}', '{country}'),
+  // The mahalle comes before the street. The city is the province, and
+  // the district before it goes into addr:district.
+  TR: ['{neighbourhood}', ...smallToLarge('{postcode} {area}/{city}', '{state}', '{country}')],
+  TW: smallToLarge(AREA, '{city}, {state} {postcode}', '{country}'),
+  UA: LINE_EACH,
+  US: UNITED_STATES,
+  ZA: LINE_EACH,
+};
+
+// In East Asia, an address in the local script goes from the largest unit
+// to the smallest, and one in Latin letters the other way (FORMATS).
+const LOCAL_FORMATS: Readonly<Record<string, Format>> = {
+  CN: ['{postcode}', '{state}{city}{neighbourhood}{area}', '{street}', '{house}', '{unit}', '{country}'],
+  JP: ['〒{postcode}', '{state}{city}{neighbourhood}{area}', '{street}', '{house}', '{unit}', '{country}'],
+  KR: ['{state} {city} {neighbourhood} {area}', '{street}', '{house}', '{unit}', '{postcode}', '{country}'],
+  TW: ['{postcode}', '{state}{city}{neighbourhood}{area}', '{street}', '{house}', '{unit}', '{country}'],
+};
+const LOCAL_LANGUAGES: Readonly<Record<string, string>> = { CN: 'zh-CN', JP: 'ja', KR: 'ko', TW: 'zh-TW' };
+const EAST_ASIAN = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
+const LATIN = /\p{Script=Latin}/u;
+
+// Where the house number comes before the street: "12 Rue de Lyon".
+const NUMBER_FIRST = new Set(
+  (
+    'AD AE AG AM AU AZ BB BD BF BH BJ BM BN BZ CA CD CG CI CK DJ DM DZ EG FJ FM FR GA GB GH GI GM GN GY HK IE IN IQ ' +
+    'JM KE KH KN KY LA LB LK LS LU MA MC MG MH MM MR MS MT MU MV MW MY NA NE NG NR NU NZ OM PG PH PK PR RW SA SC SG ' +
+    'SL SN TC TG TH TM TN TO TT TV TZ UG US VG VN YE ZA ZM ZW'
+  ).split(' '),
+);
+// Where a comma goes between the street and the number.
+const NUMBER_AFTER_COMMA = new Set(['BR', 'ES', 'KZ', 'RU', 'UA']);
+
+// Fills in a line; empty if it has none of its parts.
+function fillLine(line: string, parts: Parts): string {
+  let out = '';
+  for (const [, before = '', part] of line.matchAll(/([^{]*)\{(\w+)\}/g)) {
+    const value = parts[part as Part];
+    if (!value) continue;
+    // A line's own start, such as 〒, stays; a separator needs a part
+    // before it.
+    if (out !== '' || line.startsWith(`${before}{${part}}`)) out += before;
+    out += value;
+  }
+  return out;
+}
+
+const words = (text: string) => ` ${text.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim()} `;
+
+// Whether a street line that is really a longer address, such as
+// "Rennweg 48, 8001 Zürich", has one of these after its first comma, so
+// that "Washington Street" in Washington doesn't count.
+function mentions(street: string, values: readonly (string | undefined)[]): boolean {
+  const comma = street.search(/[,，、]/);
+  if (comma < 0) return false;
+  const rest = words(street.slice(comma + 1));
+  return values.some((v) => v !== undefined && rest.includes(words(v)));
+}
+
+// What to call the city: in the reader's language, else as OpenStreetMap's
+// addresses write it. An address in an East Asian script takes the name in
+// that language, `local`, instead, so that it doesn't mix scripts.
+function cityName({ names, tag }: AddressUnit, local: string | undefined): string | undefined {
+  const name = local === undefined ? nameIn(names) : (tag?.value ?? nameIn(names, local));
+  return name ?? tag?.value ?? names.und ?? Object.values(names)[0];
+}
+
+// The same for the neighbourhood, but its own name goes before the tag's
+// value, which may lack a part that addresses have: in Turkey, "Muratbey
+// Merkez" for "Muratbey Merkez Mahallesi".
+function neighbourhoodName({ names, tag }: AddressUnit, local: string | undefined): string | undefined {
+  const name = local === undefined ? nameIn(names) : (tag?.value ?? nameIn(names, local));
+  return name ?? names.und ?? tag?.value ?? Object.values(names)[0];
+}
+
+const NEIGHBOURHOOD_KEYS = ['neighbourhood', 'suburb', 'quarter', 'subdistrict', 'townland'].map((k) => `addr:${k}`);
+
+// The tags that go into the lines, besides the neighbourhood's.
+const SHOWN_KEYS = new Set(
+  [
+    'housename', 'street', 'place', 'street_address', 'housenumber', 'unit', 'floor',
+    'postcode', 'city', 'suburb', 'district', 'state', 'province', 'country',
+  ].map((k) => `addr:${k}`),
+);
+
+export interface AddressPlace {
+  // Where the place is, by its ISO 3166-1 code; else its addr:country.
+  country?: string | undefined;
+  context?: AddressContext | undefined;
+  // Tags that the card has a line for, though they may have no value: what
+  // the mapper has left out isn't filled in again.
+  known?: ReadonlySet<string> | undefined;
+}
+
+// An address as lines of text, from addr:* tags and what `place` says of
+// its location. A full street address from the source stands in for street
+// and number only where those are missing. Without any tag, there is no
+// address, even if the location is known.
+export function addressLines(tags: Tags, place: AddressPlace = {}): string[] {
+  const t = (key: string) => tags[`addr:${key}`] || undefined;
+  const { context = {}, known } = place;
+  const country = place.country ?? t('country') ?? '';
+  const lacks = (key: string) => !tags[key] && !known?.has(key);
+
+  const given = Object.keys(tags).filter((k) => k.startsWith('addr:') && tags[k]);
+  if (given.length === 0) return [];
+  // A full address is complete, so it needs nothing from the location.
+  if (t('full') !== undefined && !given.some((k) => SHOWN_KEYS.has(k))) return [t('full')!];
+
+  const written = given.flatMap((k) => (k === 'addr:country' ? [] : tags[k])).join(' ');
+  const inReadersWords = (context.city && nameIn(context.city.names)) ?? '';
+  const local =
+    country in LOCAL_FORMATS && (EAST_ASIAN.test(written) || (!LATIN.test(written) && EAST_ASIAN.test(inReadersWords)));
+  const language = local ? LOCAL_LANGUAGES[country] : undefined;
+
+  const name = t('street') ?? t('place');
+  const number = t('housenumber');
+  const street =
+    name === undefined
+      ? (t('street_address') ?? number)
+      : number === undefined
+        ? name
+        : NUMBER_FIRST.has(country)
+          ? `${number} ${name}`
+          : `${name}${NUMBER_AFTER_COMMA.has(country) ? ',' : ''} ${number}`;
+
+  // A part of the location, unless the street line has it already.
+  const found = (value: string | undefined, unit?: AddressUnit) =>
+    value !== undefined && !mentions(street ?? '', [value, unit?.tag?.value, unit?.names.und]) ? value : undefined;
+
+  const { city: cityUnit, neighbourhood: unit } = context;
+  const city = t('city') ?? (cityUnit && lacks('addr:city') ? found(cityName(cityUnit, language), cityUnit) : undefined);
+  const postcode = t('postcode') ?? (lacks('addr:postcode') ? found(context.postcode) : undefined);
+  const key = unit && (unit.tag?.key ?? NEIGHBOURHOOD_KEYS.find((k) => !lacks(k)));
+  const neighbourhood =
+    unit && ((key && tags[key]) || (!key || lacks(key) ? found(neighbourhoodName(unit, language), unit) : undefined));
+
+  const areas = ['addr:suburb', 'addr:district'].filter((k) => k !== key).map((k) => tags[k]);
+  const state = t('state') ?? t('province');
+  const parts: Parts = {
+    house: t('housename'),
+    street,
+    unit: [t('unit'), t('floor') !== undefined ? `floor ${t('floor')}` : undefined].filter(Boolean).join(', '),
+    neighbourhood,
+    area: areas.filter((a) => a && a !== city && a !== neighbourhood).join(local ? '' : ', '),
+    postcode,
+    city,
+    // Berlin, Tokyo or İstanbul are both; once is enough.
+    state: state !== city ? state : undefined,
+    country: t('country') !== undefined ? countryName(t('country')!) : undefined,
+  };
+  const format = (local ? LOCAL_FORMATS[country] : FORMATS[country]) ?? DEFAULT_FORMAT;
+  return format.map((line) => fillLine(line, parts)).filter((line) => line !== '');
+}

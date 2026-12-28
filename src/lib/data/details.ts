@@ -20,6 +20,8 @@ import {
   iconOf,
   NEAREST_LIMIT_METERS,
   warnedShiftDeg,
+  type AddressContext,
+  type AddressUnit,
   type ClassKey,
   type ContextHint,
   type ContextRecord,
@@ -50,6 +52,11 @@ export interface AddressLine {
   unparsed: number[];
 }
 
+interface UnitOfRow {
+  names?: Record<string, string>;
+  osm_tag?: { key: string; value?: string };
+}
+
 // One line of a block. Fields the app doesn't use are left out here.
 export interface DetailRow {
   fid: number;
@@ -67,7 +74,15 @@ export interface DetailRow {
   };
   // For `located_in`, the place it is inside.
   osm?: { type: OsmType; id: number; version: number; tags: Tags; shape?: Geometry };
-  address?: { context?: { country?: { code: string; near_border: boolean }; state?: { osm_tag?: StateTag } } };
+  address?: {
+    context?: {
+      country?: { code: string; near_border: boolean };
+      state?: { osm_tag?: StateTag };
+      city?: UnitOfRow;
+      neighbourhood?: UnitOfRow;
+      postcode?: { osm_tag?: { value?: string } };
+    };
+  };
   warnings?: EditWarning[];
   // On the row of the edit's first source; `sources` are the fids of all
   // of them, which are in the same block.
@@ -217,6 +232,24 @@ function stateTagOfRow(row: DetailRow): StateTag | undefined {
   return tag && { key: tag.key, value: tag.value, expected: tag.expected };
 }
 
+function unitOf(unit: UnitOfRow): AddressUnit {
+  const tag = unit.osm_tag;
+  return {
+    names: unit.names ?? {},
+    ...(tag && { tag: { key: tag.key, ...(tag.value !== undefined && { value: tag.value }) } }),
+  };
+}
+
+// The city, neighbourhood and postcode, or undefined without any of them.
+function addressContextOfRow(row: DetailRow): AddressContext | undefined {
+  const { city, neighbourhood, postcode } = row.address?.context ?? {};
+  const context: AddressContext = {};
+  if (city) context.city = unitOf(city);
+  if (neighbourhood) context.neighbourhood = unitOf(neighbourhood);
+  if (postcode?.osm_tag?.value !== undefined) context.postcode = postcode.osm_tag.value;
+  return Object.keys(context).length > 0 ? context : undefined;
+}
+
 // An edit from its point and its block; undefined if the block doesn't
 // have it.
 export function editRecord(point: DetailPoint, rows: readonly DetailRow[]): EditRecord | undefined {
@@ -263,6 +296,8 @@ export function editRecord(point: DetailPoint, rows: readonly DetailRow[]): Edit
   if (country) detail.country = country;
   const stateTag = placeRow && stateTagOfRow(placeRow);
   if (stateTag) detail.stateTag = stateTag;
+  const addressContext = placeRow && addressContextOfRow(placeRow);
+  if (addressContext) detail.addressContext = addressContext;
   const place = placeRow?.atp;
   if (place) {
     detail.atpTags = place.tags;
@@ -309,6 +344,8 @@ export function contextRecord(point: DetailPoint, rows: readonly DetailRow[]): C
   if (country) detail.country = country;
   const stateTag = stateTagOfRow(row);
   if (stateTag) detail.stateTag = stateTag;
+  const addressContext = addressContextOfRow(row);
+  if (addressContext) detail.addressContext = addressContext;
   const shift = warnedShiftDeg(row.warnings ?? []);
   if (shift !== undefined) detail.positionShiftDeg = shift;
   const likely = warnedShiftDeg(row.warnings ?? [], 'position_suspect');
