@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.24.0](https://github.com/brawer/osmdiffs-app/compare/v1.23.0...v1.24.0) (2026-12-28)
+
+
+### 🆕 Features
+
+* format addresses as people in the country write them ([#182](https://github.com/brawer/osmdiffs-app/issues/182)) ([03de5f6](https://github.com/brawer/osmdiffs-app/commit/03de5f6a3c5d1c6c08b1abc21ba6231c296c0810))
+* show the district and block in Japanese addresses ([#184](https://github.com/brawer/osmdiffs-app/issues/184)) ([e87745e](https://github.com/brawer/osmdiffs-app/commit/e87745e62347f6be92921ff5c0807b9800244c08))
+
 ## [1.23.0](https://github.com/brawer/osmdiffs-app/compare/v1.22.0...v1.23.0) (2026-12-28)
 
 
