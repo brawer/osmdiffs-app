@@ -112,7 +112,7 @@ jobs:
               '{base_tree: $base, tree: $entries}' |
             gh api "repos/${REPO}/git/trees" --input - --jq .sha)
           commit=$(jq -n --arg tree "$tree" --arg parent "$parent" \
-              '{message: "chore(l10n): update translations from Weblate", tree: $tree, parents: [$parent]}' |
+              '{message: "l10n: update translations from Weblate", tree: $tree, parents: [$parent]}' |
             gh api "repos/${REPO}/git/commits" --input - --jq .sha)
           if gh api "repos/${REPO}/git/ref/heads/${BRANCH}" --silent 2>/dev/null; then
             gh api -X PATCH "repos/${REPO}/git/refs/heads/${BRANCH}" -f sha="$commit" -F force=true --silent
@@ -122,7 +122,7 @@ jobs:
           open=$(gh api "repos/${REPO}/pulls?state=open&head=${REPO%%/*}:${BRANCH}" --jq length)
           if [ "$open" = 0 ]; then
             gh api "repos/${REPO}/pulls" \
-              -f title='chore(l10n): update translations from Weblate' \
+              -f title='l10n: update translations from Weblate' \
               -f head="$BRANCH" -f base=main \
               -f body='The finished translations from Weblate, by the weekly weblate workflow. See docs/localization.md.' \
               --jq .html_url >> "$GITHUB_STEP_SUMMARY"

@@ -11,6 +11,7 @@
     { "type": "feat", "section": "🆕 Features" },
     { "type": "fix", "section": "🐞 Fixes" },
     { "type": "perf", "section": "🏎️ Performance" },
+    { "type": "l10n", "section": "🌍 Translations" },
     { "type": "docs", "section": "Documentation", "hidden": true },
     { "type": "refactor", "section": "Refactoring", "hidden": true },
     { "type": "test", "section": "Tests", "hidden": true },

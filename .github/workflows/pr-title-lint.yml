@@ -41,13 +41,14 @@ jobs:
     # A plain shell check, with no third-party action: the title comes in
     # through an environment variable, never spliced into the script, so a
     # crafted title can't run code. The types are those release-please and
-    # the Conventional Commits spec use; a scope and `!` are optional.
+    # the Conventional Commits spec use, and our own `l10n` for updated
+    # translations; a scope and `!` are optional.
     steps:
       - name: Check the title
         env:
           TITLE: ${{ github.event.pull_request.title }}
         run: |
-          pattern='^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([^()]+\))?!?: [^ ].*$'
+          pattern='^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert|l10n)(\([^()]+\))?!?: [^ ].*$'
           if printf '%s' "$TITLE" | grep -Eq "$pattern"; then
             echo "PR title OK: $TITLE"
           else

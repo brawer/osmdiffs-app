@@ -13,7 +13,8 @@ Bunny storage zone defined in `brawer/production`.
 
 1. Every pull request has a [Conventional Commits](https://www.conventionalcommits.org)
    title (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `build:`, `ci:`,
-   `chore:`). PRs are squash-merged, so the title becomes the commit on `main`.
+   `chore:`, or our own `l10n:` for updated translations). PRs are
+   squash-merged, so the title becomes the commit on `main`.
    `.github/workflows/pr-title-lint.yml` enforces this.
 2. `.github/workflows/release-please.yml` watches `main` and keeps a single open
    **"chore(main): release x.y.z"** pull request, bumping `version` in
@@ -51,10 +52,10 @@ Bunny storage zone defined in `brawer/production`.
 ## Choosing the version number
 
 release-please picks the bump from the commit types since the last release:
-`fix:` and `perf:` → patch, `feat:` → minor, and a `!` after the type or a
-`BREAKING CHANGE:` footer → major.
+`fix:`, `perf:` and `l10n:` → patch, `feat:` → minor, and a `!` after the
+type or a `BREAKING CHANGE:` footer → major.
 
-Only `feat:`, `fix:` and `perf:` commits cut a release (and appear in
+Only `feat:`, `fix:`, `perf:` and `l10n:` commits cut a release (and appear in
 `CHANGELOG.md`).
 `docs:`, `refactor:`, `test:`, `build:`, `ci:` and `chore:` are silent — they
 ride along with the next real release. Use `Release-As:` in a commit body to

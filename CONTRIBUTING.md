@@ -46,8 +46,8 @@ CI requires all four to be clean.
 
 We use [Conventional Commits](https://www.conventionalcommits.org) for pull
 request titles (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `build:`,
-`chore:`, `ci:`), and CI checks the PR title. PRs are squash-merged, so the
-title becomes the commit message on `main`.
+`chore:`, `ci:`, `l10n:` for updated translations), and CI checks the PR title.
+PRs are squash-merged, so the title becomes the commit message on `main`.
 
 Please keep changes focused, and credit any sources you adapt code or data
 from.
