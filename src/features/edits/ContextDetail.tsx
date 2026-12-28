@@ -33,6 +33,7 @@ import { sheetRows, withLocation } from './sheetRows.ts';
 import { streetLevelPages } from './verify.ts';
 import { qidsIn } from './tagDiff.ts';
 import type { ContextDetailState } from './useContextDetail.ts';
+import { idsToName, withWikidataNames } from './addressNames.ts';
 import { useWikidataLabels } from './useWikidataLabels.ts';
 import { contextStatus } from './status.ts';
 import StatusBox from './StatusBox.tsx';
@@ -60,9 +61,13 @@ export default function ContextDetail({ detail, osm, keyIndex, correction, draft
   // the status box says so then.
   const osmTags = record?.kind === 'matched' && record.osm ? knownTags(osm) : undefined;
   const labelOf = useWikidataLabels(
-    [...Object.values(atpTags), ...Object.values(osmTags ?? {})].flatMap(qidsIn),
+    [
+      ...[...Object.values(atpTags), ...Object.values(osmTags ?? {})].flatMap(qidsIn),
+      ...idsToName(record?.detail.addressContext, record?.detail.country?.code),
+    ],
     keyIndex,
   );
+  const addressContext = withWikidataNames(record?.detail.addressContext, record?.detail.country?.code);
 
   // A matched place's tags side by side, which the mapper can edit; the
   // footer plans from the same lines.
@@ -190,7 +195,7 @@ export default function ContextDetail({ detail, osm, keyIndex, correction, draft
             warnedKeys={NO_KEYS}
             addressLine={record.detail.addressLine}
             country={record.detail.country?.code}
-            addressContext={record.detail.addressContext}
+            addressContext={addressContext}
           />
         ) : Object.keys(atpTags).length > 0 ? (
           // Without OpenStreetMap's tags to compare with: AllThePlaces'
@@ -206,7 +211,7 @@ export default function ContextDetail({ detail, osm, keyIndex, correction, draft
             warnedKeys={NO_KEYS}
             addressLine={record.detail.addressLine}
             country={record.detail.country?.code}
-            addressContext={record.detail.addressContext}
+            addressContext={addressContext}
           />
         ) : (
           <p className="edit__status">Its tags aren’t available here.</p>
