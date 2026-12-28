@@ -77,7 +77,7 @@ export interface DetailRow {
   address?: {
     context?: {
       country?: { code: string; near_border: boolean };
-      state?: { osm_tag?: StateTag };
+      state?: { names?: Record<string, string>; osm_tag?: StateTag };
       city?: UnitOfRow;
       neighbourhood?: UnitOfRow;
       postcode?: { osm_tag?: { value?: string } };
@@ -240,10 +240,12 @@ function unitOf(unit: UnitOfRow): AddressUnit {
   };
 }
 
-// The city, neighbourhood and postcode, or undefined without any of them.
+// The state, city, neighbourhood and postcode, or undefined without any of
+// them.
 function addressContextOfRow(row: DetailRow): AddressContext | undefined {
-  const { city, neighbourhood, postcode } = row.address?.context ?? {};
+  const { state, city, neighbourhood, postcode } = row.address?.context ?? {};
   const context: AddressContext = {};
+  if (state?.names || state?.osm_tag) context.state = { ...unitOf(state), expected: state.osm_tag?.expected ?? false };
   if (city) context.city = unitOf(city);
   if (neighbourhood) context.neighbourhood = unitOf(neighbourhood);
   if (postcode?.osm_tag?.value !== undefined) context.postcode = postcode.osm_tag.value;

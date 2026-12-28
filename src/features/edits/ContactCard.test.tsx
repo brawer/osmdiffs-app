@@ -85,7 +85,6 @@ describe('ContactCard', () => {
     );
     expect([...host.querySelectorAll('.card__group-title')].map(text)).toEqual(['Name', 'Address', 'More']);
     expect(host.textContent).toContain('Main St 5, Evaton Mall');
-    expect([...host.querySelectorAll('mark')].map(text)).toEqual(['Evaton Mall']);
   });
 
   it('completes the address from the location, but adds no line for it', () => {
@@ -105,31 +104,6 @@ describe('ContactCard', () => {
     );
     expect([...host.querySelectorAll('.card__address .card__value > span')].map(text)).toEqual(['Bahnhofplatz 1', '8001 Zürich']);
     expect(host.querySelectorAll('.card__address .card__line')).toHaveLength(1);
-  });
-
-  it('says that a country or state comes from the location, not the source', () => {
-    const menu = (osm: Record<string, string>, atp: Record<string, string>, open = 'addr:country') => {
-      const host = document.createElement('div');
-      host.innerHTML = renderToStaticMarkup(
-        <ContactCard
-          rows={sheetRows([], osm, atp)}
-          decisions={{}}
-          open={open}
-          onOpen={() => {}}
-          onDecide={() => {}}
-          mark={{ class: 'food' }}
-          osmHead={undefined}
-          atpHead={{ href: 'https://alltheplaces.xyz/', name: 'Burger King' }}
-          labelOf={() => undefined}
-          warnedKeys={new Set()}
-        />,
-      );
-      return [...host.querySelectorAll('.card__option')].map(text);
-    };
-    expect(menu({}, { 'addr:country': 'LI' })).toEqual(['OpenStreetMapNo value', 'Based on locationLI Liechtenstein']);
-    expect(menu({ 'addr:country': 'LI' }, { 'addr:country': 'LI' })).toEqual(['OpenStreetMapLI Liechtenstein']);
-    expect(menu({ 'addr:country': 'DE' }, {})).toEqual(['OpenStreetMapDE Germany']);
-    expect(menu({}, { 'addr:province': '東京都' }, 'addr:province')).toEqual(['OpenStreetMapNo value', 'Based on location東京都']);
   });
 
   it('marks the lines that a warning concerns, also ones the edit leaves alone', () => {

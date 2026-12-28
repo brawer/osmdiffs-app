@@ -78,6 +78,145 @@ address.department:
   message: Department
   note: Label of the department (departamento) in an address in Uruguay, such as Montevideo. It is a region, not a part of a company or shop.
 
+# The parts of an address, as labels of the fields in the address editor
+# (addressForm.ts), and as answers to addresseditor.unclear.question.
+address.part.entrance:
+  message: Entrance
+  note: Label of a field in an address, for one of several entrances of a building, such as B.
+address.part.staircase:
+  message: Staircase
+  note: Label of a field in an address, for one of several staircases of a building.
+address.part.door:
+  message: Door
+  note: Label of a field in an address, for the door of a flat or shop inside a building.
+address.part.suburb:
+  message: Suburb
+  note: Label of a field in an address, for a part of a city, or a ward (区) in Japan.
+address.part.neighbourhood:
+  message: Neighborhood
+  note: Label of a field in an address, for a small part of a city, such as a mahalle in Turkey, or a district with its chōme (町名・丁目) in Japan.
+address.part.milestone:
+  message: Kilometer
+  note: Label of a field in an address, for the kilometer of a road that a place is at, as it is written on the milestone.
+address.part.corner:
+  message: Corner with
+  note: Label of a field in an address, for the other street, for a place at a street corner.
+address.part.district:
+  message: District
+  note: Label of a field in an address, for a district of a city or province.
+address.part.quarter:
+  message: Quarter
+  note: Label of a field in an address, for a part of a city that is smaller than a suburb, or a 大字 in Japan.
+address.part.county:
+  message: County
+  note: Label of a field in an address, for a county, or a 郡 in Japan.
+address.part.hamlet:
+  message: Hamlet
+  note: Label of a field in an address, for a hamlet or named locality in the countryside.
+address.part.place:
+  message: Place
+  note: Label of a field in an address, for the village or place that stands in for a street where streets have no names.
+address.part.conscriptionnumber:
+  message: Conscription number
+  note: Label of a field in an address, for the number of a house within its village or part of town, in Czechia (číslo popisné), Slovakia and Austria.
+address.part.streetnumber:
+  message: Street number
+  note: Label of a field in an address, for the number of a house along its street, in Czechia (číslo orientační) and Slovakia, where it has a conscription number too.
+address.part.provisionalnumber:
+  message: Provisional number
+  note: Label of a field in an address, for the number of a building for temporary use in Czechia (číslo evidenční).
+address.part.block:
+  message: Block
+  note: Label of a field in an address, for the number of a city block, as in Japan (街区).
+address.part.street:
+  message: Street
+  note: Label of a field in an address, for the name of the street.
+address.part.number:
+  message: Number
+  note: Label of a field in an address, for the house number.
+address.part.building:
+  message: Building
+  note: Label of a field in an address, for the name of a building.
+address.part.floor:
+  message: Floor
+  note: Label of a field in an address, for the floor of a building.
+address.part.unit:
+  message: Unit
+  note: Label of a field in an address, for a flat, shop or suite in a building.
+address.part.postcode:
+  message: Postcode
+  note: Label of a field in an address, for the postcode.
+address.part.city:
+  message: City
+  note: Label of a field in an address, for the city, town or village.
+address.part.country:
+  message: Country
+  note: Label of a field in an address, for the country.
+address.part.streetaddress:
+  message: Street and number
+  note: Label of a field in an address, for street and house number in one.
+address.part.full:
+  message: Full address
+  note: Label of a field in an address, for the whole address in one.
+
+# The address editor (AddressEditor.tsx), which opens with a click on a
+# place's formatted address.
+addresseditor.edit:
+  message: Edit the address
+  note: What a click on a formatted address does, for screen readers; and the name of the editor that it opens.
+addresseditor.none:
+  message: No address
+  note: Shown in place of the address of a place that has none.
+addresseditor.source:
+  message: "On the website of {$name}"
+  note: Above the address as the website of a company has it, in the address editor. {$name} is the company.
+  examples: { name: Burger King }
+addresseditor.unclear.question:
+  message: "What is “{$text}”?"
+  note: Asks what a part of an address from a website is, which we did not understand. The answers below it are parts of an address, such as address.part.building, or addresseditor.unclear.skip. {$text} is that part, as the website has it.
+  examples: { text: Galería Real }
+addresseditor.unclear.count:
+  message: "{$number} of {$total}"
+  note: "Next to addresseditor.unclear.question, if several parts are unclear: which of them this is about, and how many there are."
+  examples: { number: "1", total: "2" }
+addresseditor.unclear.skip:
+  message: Leave out
+  note: "Button that answers addresseditor.unclear.question: this part of the address is not needed."
+addresseditor.unclear.other:
+  message: Other…
+  note: "Button that answers addresseditor.unclear.question: opens a list of all parts of an address to pick from."
+addresseditor.add:
+  message: Add a part
+  note: Button in the address editor, and the title of the list that it opens, which has parts of an address that the form has no field for.
+addresseditor.back:
+  message: Back
+  note: Button that goes from the list of parts of an address back to the form.
+addresseditor.search:
+  message: Name or OpenStreetMap tag
+  note: Placeholder in the field for searching the list of parts of an address. A tag is something like addr:door.
+addresseditor.located:
+  message: Based on location
+  note: "Says where a value in the address comes from, such as a postcode: it follows from where the place is on the map."
+addresseditor.located.add:
+  message: Based on location. Tap to add it
+  note: Below a value for a part of the address, such as a postcode, on a button that writes it into the address.
+addresseditor.located.known:
+  message: Known from the location, so OpenStreetMap doesn’t need a tag for it.
+  note: Shown for a part of the address, such as the country, that is shown in grey and that nobody needs to fill in.
+addresseditor.website:
+  message: "{$name}’s website"
+  note: Below a value on a button, says where it comes from. {$name} is a company.
+  examples: { name: Burger King }
+addresseditor.novalue:
+  message: No value
+  note: On a button, for leaving a part of the address empty.
+addresseditor.cancel:
+  message: Cancel
+  note: Button that closes the address editor without changing anything.
+addresseditor.done:
+  message: Done
+  note: Button that closes the address editor and keeps the changes.
+
 # What a reviewer should check before applying an edit (the `warnings` in
 # edits.pmtiles), in the box at the top of the panel. The lead is a
 # short heading, and the text is below it.

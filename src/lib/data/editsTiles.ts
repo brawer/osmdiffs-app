@@ -206,6 +206,9 @@ export interface AddressUnit {
 
 // What the pipeline found for a place's address from its location alone.
 export interface AddressContext {
+  // With whether addresses in OpenStreetMap usually have its tag. Older
+  // releases have no names.
+  state?: AddressUnit & { expected: boolean };
   city?: AddressUnit;
   // Only in countries whose addresses name one.
   neighbourhood?: AddressUnit;

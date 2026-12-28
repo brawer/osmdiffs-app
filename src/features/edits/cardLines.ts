@@ -13,7 +13,7 @@ import { sourceValue, suggestion, valueAfter, type Decisions, type LineDecision 
 import { isPaymentKey } from './payments/paymentModel.ts';
 import { countryName } from '../../lib/language.ts';
 import { t, type MessageId } from '../../lib/messages.ts';
-import type { AddressLine } from '../../lib/data/details.ts';
+import { partName } from './addressForm.ts';
 import type { SheetRow } from './sheetRows.ts';
 
 export type GroupId = 'name' | 'address' | 'contact' | 'times' | 'payment' | 'other';
@@ -59,6 +59,10 @@ const PHONE_KEYS = new Set(['phone', 'contact:phone', 'mobile', 'contact:mobile'
 const FAX_KEYS = new Set(['fax', 'contact:fax']);
 const MAIL_KEYS = new Set(['email', 'contact:email']);
 const TIMES = /^(opening_hours|collection_times|service_times|happy_hours)(:|$)/;
+
+// The keys whose value isn't the source's, but the one that the pipeline
+// found for the place's position (withLocation() in sheetRows.ts).
+export const LOCATION_KEYS: ReadonlySet<string> = new Set(['addr:country', 'addr:state', 'addr:province']);
 
 export function isAddressKey(key: string): boolean {
   return key.startsWith('addr:');
@@ -112,19 +116,6 @@ const CAPTIONS: Readonly<Record<string, string>> = {
   'contact:linkedin': 'LinkedIn',
   'contact:youtube': 'YouTube',
   'contact:tiktok': 'TikTok',
-  'addr:street': 'Street',
-  'addr:housenumber': 'Number',
-  'addr:street_address': 'Street and number',
-  'addr:housename': 'Building',
-  'addr:unit': 'Unit',
-  'addr:floor': 'Floor',
-  'addr:postcode': 'Postcode',
-  'addr:city': 'City',
-  'addr:place': 'Place',
-  'addr:suburb': 'Suburb',
-  'addr:district': 'District',
-  'addr:country': 'Country',
-  'addr:full': 'Full address',
 };
 
 // What the state-level part of an address is called, by country. The tag
@@ -161,7 +152,7 @@ function stateCaption(key: string, country: string | undefined): string | undefi
 // its ISO 3166-1 code, if known.
 export function captionOf(key: string, country?: string): string | undefined {
   if (PLAIN.has(key)) return undefined;
-  return stateCaption(key, country) ?? CAPTIONS[key] ?? key;
+  return stateCaption(key, country) ?? CAPTIONS[key] ?? partName(key) ?? key;
 }
 
 // What a value stands for, to show beside it, where people may not know:
@@ -270,20 +261,4 @@ export function cardGroups(rows: readonly SheetRow[]): CardGroup[] {
     const group = byGroup.get(id);
     return group ? [{ id, rows: group }] : [];
   });
-}
-
-// The one-line address of the source, cut where the pipeline understood it
-// or didn't. `unparsed` has run lengths in code points, understood text
-// first, and leaves out the last run: [4, 2] marks code points 4 to 5, and
-// [0] all of the text.
-export function addressRuns({ text, unparsed }: AddressLine): { text: string; unparsed: boolean }[] {
-  const chars = Array.from(text);
-  const runs: { text: string; unparsed: boolean }[] = [];
-  let at = 0;
-  for (const [i, length] of [...unparsed, chars.length].entries()) {
-    const run = chars.slice(at, at + length).join('');
-    if (run) runs.push({ text: run, unparsed: i % 2 === 1 });
-    at += length;
-  }
-  return runs;
 }

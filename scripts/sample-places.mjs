@@ -24,7 +24,9 @@ import { zxyToTileId } from 'pmtiles';
 // ([lng, lat]), with an edit that adds a phone number and has `warnings`.
 // `country` is the ISO 3166-1 code of the country it is in, where that
 // matters. With `openAddress`, the screenshots show the parts of its
-// address, which the app shows after a click.
+// address, which the app shows after a click. `context` is what the
+// pipeline found for the address from the location, and `addressLine` the
+// address on the store's website.
 // Its name says what the screen is for, and is part of the screenshot's
 // name on Weblate, so keep it.
 export const SAMPLE_PLACES = [
@@ -134,6 +136,71 @@ export const SAMPLE_PLACES = [
     warnings: [],
     openAddress: true,
   },
+  {
+    name: 'Address with all its parts',
+    id: 'sample0000000009',
+    position: [14.4208, 50.088],
+    country: 'CZ',
+    osm: {
+      type: 'node',
+      id: 9,
+      version: 3,
+      tags: {
+        shop: 'books',
+        name: 'Sample Bookstore',
+        'addr:street': 'Dlouhá',
+        'addr:street:corner': 'Rybná',
+        'addr:street_address': 'Dlouhá 730/35',
+        'addr:housenumber': '730/35',
+        'addr:conscriptionnumber': '730',
+        'addr:streetnumber': '35',
+        'addr:provisionalnumber': '7',
+        'addr:block_number': '6',
+        'addr:housename': 'Sample House',
+        'addr:entrance': 'B',
+        'addr:staircase': '2',
+        'addr:floor': '1',
+        'addr:door': '3',
+        'addr:unit': '12',
+        'addr:postcode': '110 00',
+        'addr:city': 'Praha',
+        'addr:suburb': 'Staré Město',
+        'addr:quarter': 'Josefov',
+        'addr:neighbourhood': 'Haštal',
+        'addr:district': 'Praha 1',
+        'addr:county': 'Praha',
+        'addr:hamlet': 'Sample Hamlet',
+        'addr:place': 'Sample Place',
+        'addr:milestone': '1',
+        'addr:country': 'CZ',
+        'addr:full': 'Dlouhá 730/35, 110 00 Praha',
+      },
+    },
+    phone: '+420 000 000 000',
+    warnings: [],
+    openAddress: true,
+  },
+  {
+    name: 'Address with unclear parts',
+    id: 'sample0000000010',
+    position: [-3.7038, 40.4168],
+    country: 'ES',
+    context: {
+      state: { names: { en: 'Community of Madrid', es: 'Comunidad de Madrid' } },
+      postcode: { osm_tag: { key: 'addr:postcode', value: '28013', expected: true } },
+    },
+    osm: {
+      type: 'node',
+      id: 10,
+      version: 3,
+      tags: { shop: 'books', name: 'Sample Bookstore', 'addr:street': 'Calle Mayor', 'addr:housenumber': '5', 'addr:city': 'Madrid' },
+    },
+    phone: '+34 910 000 000',
+    warnings: [],
+    // As in `atp` of details.zip; Galería Real and Local 3 are unclear.
+    addressLine: { text: 'Calle Mayor 5, Galería Real, Local 3', unparsed: [15, 12, 2] },
+    openAddress: true,
+  },
 ];
 
 const EXTENT = 4096;
@@ -141,13 +208,13 @@ const MAX_ZOOM = 14;
 
 // The places' records in details.zip: one block, without the ZIP around
 // it, which the app never reads.
-function detailRow({ id, osm, phone, warnings, country }, fid) {
+function detailRow({ id, osm, phone, warnings, country, context, addressLine }, fid) {
   return {
     fid,
     match: { relation: 'same', distance_m: 0 },
-    atp: { spider: 'sample_store', fetched: '2026-12-01', tags: { ...osm.tags, phone } },
+    atp: { spider: 'sample_store', fetched: '2026-12-01', tags: { ...osm.tags, phone }, ...(addressLine && { address_line: addressLine }) },
     osm,
-    ...(country && { address: { context: { country: { code: country, near_border: false } } } }),
+    ...(country && { address: { context: { country: { code: country, near_border: false }, ...context } } }),
     warnings,
     edit: {
       id,
