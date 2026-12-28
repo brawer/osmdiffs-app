@@ -17,8 +17,9 @@ import { countryName, nameIn } from '../../lib/language.ts';
 type Tags = Readonly<Record<string, string>>;
 
 // The parts of an address. `street` has the house number; `area` is a
-// suburb or district that isn't the `neighbourhood`.
-type Part = 'house' | 'street' | 'unit' | 'neighbourhood' | 'area' | 'postcode' | 'city' | 'state' | 'country';
+// suburb or district that isn't the `neighbourhood`; `county` is shown
+// only in Japan.
+type Part = 'house' | 'street' | 'unit' | 'neighbourhood' | 'area' | 'postcode' | 'city' | 'county' | 'state' | 'country';
 
 type Parts = Readonly<Partial<Record<Part, string | undefined>>>;
 
@@ -46,7 +47,7 @@ const FORMATS: Readonly<Record<string, Format>> = {
   GB: LINE_EACH,
   IE: LINE_EACH,
   IN: smallToLarge(AREA, '{city} {postcode}', '{state}', '{country}'),
-  JP: smallToLarge('{neighbourhood}, {area}, {city}', '{state} {postcode}', '{country}'),
+  JP: smallToLarge('{neighbourhood}, {area}, {city}, {county}', '{state} {postcode}', '{country}'),
   KR: LINE_EACH,
   MX: smallToLarge(AREA, '{postcode} {city}, {state}', '{country}'),
   MY: smallToLarge(AREA, '{postcode} {city}', '{state}', '{country}'),
@@ -70,7 +71,7 @@ const FORMATS: Readonly<Record<string, Format>> = {
 // to the smallest, and one in Latin letters the other way (FORMATS).
 const LOCAL_FORMATS: Readonly<Record<string, Format>> = {
   CN: ['{postcode}', '{state}{city}{neighbourhood}{area}', '{street}', '{house}', '{unit}', '{country}'],
-  JP: ['〒{postcode}', '{state}{city}{neighbourhood}{area}', '{street}', '{house}', '{unit}', '{country}'],
+  JP: ['〒{postcode}', '{state}{county}{city}{neighbourhood}{area}{street}', '{house}', '{unit}', '{country}'],
   KR: ['{state} {city} {neighbourhood} {area}', '{street}', '{house}', '{unit}', '{postcode}', '{country}'],
   TW: ['{postcode}', '{state}{city}{neighbourhood}{area}', '{street}', '{house}', '{unit}', '{country}'],
 };
@@ -101,6 +102,22 @@ function fillLine(line: string, parts: Parts): string {
     out += value;
   }
   return out;
+}
+
+// What stands for street and number in Japan, where most addresses name
+// a district instead of a street, and then the block and the house in it:
+// 新田1丁目6-2, or in Latin letters "6-2 Shinden 1-chome". Some mappers put
+// a number into addr:neighbourhood; it gets a hyphen like the others.
+function japaneseStreet(tags: Tags, local: boolean): string | undefined {
+  const [street, place, quarter, neighbourhood, block, house] = [
+    'street', 'place', 'quarter', 'neighbourhood', 'block_number', 'housenumber',
+  ].map((k) => tags[`addr:${k}`] || undefined);
+  const districts = [quarter, neighbourhood, street ?? place].filter((d) => d !== undefined);
+  const numbers = [block, house].filter((n) => n !== undefined);
+  const number = numbers.join('-');
+  if (districts.length === 0) return tags['addr:street_address'] || number || undefined;
+  if (!local) return [number, districts.reverse().join(', ')].filter(Boolean).join(' ');
+  return [...districts, ...numbers].reduce((a, b) => (/\p{Nd}$/u.test(a) && /^\p{Nd}/u.test(b) ? `${a}-${b}` : a + b));
 }
 
 const words = (text: string) => ` ${text.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim()} `;
@@ -174,13 +191,15 @@ export function addressLines(tags: Tags, place: AddressPlace = {}): string[] {
   const name = t('street') ?? t('place');
   const number = t('housenumber');
   const street =
-    name === undefined
-      ? (t('street_address') ?? number)
-      : number === undefined
-        ? name
-        : NUMBER_FIRST.has(country)
-          ? `${number} ${name}`
-          : `${name}${NUMBER_AFTER_COMMA.has(country) ? ',' : ''} ${number}`;
+    country === 'JP'
+      ? japaneseStreet(tags, local)
+      : name === undefined
+        ? (t('street_address') ?? number)
+        : number === undefined
+          ? name
+          : NUMBER_FIRST.has(country)
+            ? `${number} ${name}`
+            : `${name}${NUMBER_AFTER_COMMA.has(country) ? ',' : ''} ${number}`;
 
   // A part of the location, unless the street line has it already.
   const found = (value: string | undefined, unit?: AddressUnit) =>
@@ -200,6 +219,7 @@ export function addressLines(tags: Tags, place: AddressPlace = {}): string[] {
     street,
     unit: [t('unit'), t('floor') !== undefined ? `floor ${t('floor')}` : undefined].filter(Boolean).join(', '),
     neighbourhood,
+    county: t('county'),
     area: areas.filter((a) => a && a !== city && a !== neighbourhood).join(local ? '' : ', '),
     postcode,
     city,

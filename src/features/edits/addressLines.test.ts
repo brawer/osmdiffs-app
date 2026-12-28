@@ -93,6 +93,31 @@ describe('addressLines', () => {
     expect(lines('TR', tags, izmir, ['neighbourhood'])[0]).toBe('Pakistan Bulvarı 19/11A');
   });
 
+  it('gives the district, block and house of a Japanese address', () => {
+    const joetsu = { postcode: '942-0061', province: '新潟県', city: '上越市' };
+    expect(lines('JP', { ...joetsu, neighbourhood: '新田1丁目', block_number: '6', housenumber: '2' })).toEqual([
+      '〒942-0061',
+      '新潟県上越市新田1丁目6-2',
+    ]);
+    expect(lines('JP', { city: '千葉市', suburb: '中央区', quarter: '本町', neighbourhood: '2丁目', block_number: '2' })).toEqual([
+      '千葉市中央区本町2丁目2',
+    ]);
+    expect(lines('JP', { neighbourhood: '東寺山町', block_number: '820番', housenumber: '19号' })).toEqual(['東寺山町820番19号']);
+    // A number in addr:neighbourhood, in a town of a county.
+    expect(
+      lines('JP', { province: '石川県', county: '鳳珠郡', city: '能登町', quarter: '小木', neighbourhood: '15', block_number: '13', housenumber: '1' }),
+    ).toEqual(['石川県鳳珠郡能登町小木15-13-1']);
+    expect(lines('JP', { postcode: '943-0804', city: '上越市', street: '新光町', housenumber: '2-1-7' })).toEqual([
+      '〒943-0804',
+      '上越市新光町2-1-7',
+    ]);
+    expect(lines('JP', { neighbourhood: 'Shinden 1-chome', block_number: '6', housenumber: '2', city: 'Joetsu' })).toEqual([
+      '6-2 Shinden 1-chome',
+      'Joetsu',
+    ]);
+    expect(lines('JP', { housenumber: '1-151-25', street: 'Onda-cho', city: 'Kariya' })).toEqual(['1-151-25 Onda-cho', 'Kariya']);
+  });
+
   it('writes East Asian addresses in the order of their script', () => {
     expect(lines('JP', { postcode: '260-0013', province: '千葉県' }, chiba)).toEqual(['〒260-0013', '千葉県千葉市']);
     expect(lines('JP', { street: 'Chuo-dori', postcode: '260-0013' }, chiba)).toEqual(['Chuo-dori', 'Chiba', '260-0013']);
