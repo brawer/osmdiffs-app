@@ -1,5 +1,5 @@
 {
-  "class.shopping": "Shopping",
+  "class.shopping": "Shoppen",
   "class.services": "Dienstleistungen",
   "class.food": "Essen & Trinken",
   "class.infrastructure": "Infrastruktur",
@@ -7,5 +7,9 @@
   "class.leisure": "Freizeit",
   "class.lodging": "Unterkunft",
   "class.tree": "Bäume",
-  "class.other": "Anderes"
+  "class.other": "Anderes",
+  "warning.position.corrected.lead": "Wir haben die Position verschoben.",
+  "warning.position.corrected.text": "Die Koordinaten des Geschäfts scheinen aus Google Maps kopiert worden zu sein (vom Geschäft selbst, nicht von uns), wodurch sie zu weit westlich liegen. Wir haben {$distance} weiter östlich gesucht. Prüfe bitte, ob dies der richtige Ort ist.",
+  "warning.datum.converted.lead": "Wir haben die Position umgerechnet.",
+  "warning.datum.converted.text": "Die Koordinaten des Geschäfts scheinen im chinesischen System {$system} angegeben zu sein, das um einige hundert Meter abweicht. Wir haben sie daher umgerechnet. Bitte überprüfe, ob sich der Ort tatsächlich dort befindet, wo er auf der Karte eingezeichnet ist."
 }
