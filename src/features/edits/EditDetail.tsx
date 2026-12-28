@@ -31,6 +31,7 @@ import { qidsIn, tagRows } from './tagDiff.ts';
 import type { EditDetailState } from './useEditDetail.ts';
 import StatusBox from './StatusBox.tsx';
 import { editStatus } from './status.ts';
+import { idsToName, withWikidataNames } from './addressNames.ts';
 import { useWikidataLabels } from './useWikidataLabels.ts';
 import { plain, warningText } from './words.ts';
 
@@ -197,9 +198,11 @@ export default function EditDetail({ detail, osm, keyIndex, draft }: EditDetailP
         ...record.changes.flatMap((c) => [...qidsIn(c.old), ...qidsIn(c.new), ...qidsIn(c.atp)]),
         ...Object.values(live ?? {}).flatMap((v) => qidsIn(v)),
         ...Object.values(atpTags ?? {}).flatMap((v) => qidsIn(v)),
+        ...idsToName(record.detail.addressContext, record.detail.country?.code),
       ]
     : [];
   const labelOf = useWikidataLabels(qids, keyIndex);
+  const addressContext = withWikidataNames(record?.detail.addressContext, record?.detail.country?.code);
   const source = record && record.action !== 'create' ? samePlaceSource(record) : undefined;
   const osmTags = live ?? record?.detail.osmTags ?? {};
   // A new place's lines have no OpenStreetMap side, and the source's
@@ -262,7 +265,7 @@ export default function EditDetail({ detail, osm, keyIndex, draft }: EditDetailP
             warnedKeys={warned}
             addressLine={record.detail.addressLine}
             country={record.detail.country?.code}
-            addressContext={record.detail.addressContext}
+            addressContext={addressContext}
           />
         </section>
       )}

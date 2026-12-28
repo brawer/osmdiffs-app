@@ -30,7 +30,7 @@ const shop: DetailRow = {
     context: {
       country: { code: 'CH', near_border: true },
       state: { osm_tag: { key: 'addr:state', value: 'ZH', expected: false } },
-      city: { names: { de: 'Zürich', en: 'Zurich' }, osm_tag: { key: 'addr:city', value: 'Zürich' } },
+      city: { names: { de: 'Zürich', en: 'Zurich' }, osm_tag: { key: 'addr:city', value: 'Zürich' }, wikidata_id: 'Q72' },
       postcode: { osm_tag: { value: '8001' } },
     },
   },
@@ -147,7 +147,7 @@ describe('DetailsLookup', () => {
         { spider: 'atms', fid: 12, relation: 'located_in' },
       ],
       detail: { osmTags: shop.osm!.tags, atpTags: shop.atp!.tags, addressLine: shop.atp!.address_line, country: { code: 'CH', nearBorder: true }, stateTag: { key: 'addr:state', value: 'ZH', expected: false },
-        addressContext: { city: { names: { de: 'Zürich', en: 'Zurich' }, tag: { key: 'addr:city', value: 'Zürich' } }, postcode: '8001' } },
+        addressContext: { city: { names: { de: 'Zürich', en: 'Zurich' }, tag: { key: 'addr:city', value: 'Zürich' }, wikidata: 'Q72' }, postcode: '8001' } },
     });
     expect(edit!.detail.shape!.features).toHaveLength(1);
     // Of the rows' warnings, those that go with this edit.

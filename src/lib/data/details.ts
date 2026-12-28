@@ -55,6 +55,7 @@ export interface AddressLine {
 interface UnitOfRow {
   names?: Record<string, string>;
   osm_tag?: { key: string; value?: string };
+  wikidata_id?: string;
 }
 
 // One line of a block. Fields the app doesn't use are left out here.
@@ -77,7 +78,7 @@ export interface DetailRow {
   address?: {
     context?: {
       country?: { code: string; near_border: boolean };
-      state?: { names?: Record<string, string>; osm_tag?: StateTag };
+      state?: { names?: Record<string, string>; osm_tag?: StateTag; wikidata_id?: string };
       city?: UnitOfRow;
       neighbourhood?: UnitOfRow;
       postcode?: { osm_tag?: { value?: string } };
@@ -237,6 +238,7 @@ function unitOf(unit: UnitOfRow): AddressUnit {
   return {
     names: unit.names ?? {},
     ...(tag && { tag: { key: tag.key, ...(tag.value !== undefined && { value: tag.value }) } }),
+    ...(unit.wikidata_id !== undefined && { wikidata: unit.wikidata_id }),
   };
 }
 
@@ -245,7 +247,7 @@ function unitOf(unit: UnitOfRow): AddressUnit {
 function addressContextOfRow(row: DetailRow): AddressContext | undefined {
   const { state, city, neighbourhood, postcode } = row.address?.context ?? {};
   const context: AddressContext = {};
-  if (state?.names || state?.osm_tag) context.state = { ...unitOf(state), expected: state.osm_tag?.expected ?? false };
+  if (state?.names || state?.osm_tag || state?.wikidata_id) context.state = { ...unitOf(state), expected: state.osm_tag?.expected ?? false };
   if (city) context.city = unitOf(city);
   if (neighbourhood) context.neighbourhood = unitOf(neighbourhood);
   if (postcode?.osm_tag?.value !== undefined) context.postcode = postcode.osm_tag.value;

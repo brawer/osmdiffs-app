@@ -202,6 +202,8 @@ export interface AddressUnit {
   // How OpenStreetMap's addresses there tag it, where the pipeline has
   // learned it, such as `addr:suburb` for a neighbourhood in Brazil.
   tag?: { key: string; value?: string };
+  // Such as `Q72`.
+  wikidata?: string;
 }
 
 // What the pipeline found for a place's address from its location alone.
