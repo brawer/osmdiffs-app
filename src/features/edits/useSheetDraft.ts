@@ -22,7 +22,8 @@ export interface SheetDraft {
   // (ContactCard), which asks a person to review every line where the
   // two sources disagree.
   reviewed: ReadonlySet<string>;
-  review: (key: string) => void;
+  // Settles a line, or with `done` false, has it ask again.
+  review: (key: string, done?: boolean) => void;
   // The sheet's lines, as the panel last drew them, for the footer;
   // undefined before the panel has drawn a sheet.
   rows: readonly SheetRow[] | undefined;
@@ -60,10 +61,11 @@ export function useSheetDraft(place: string): SheetDraft {
     [place],
   );
   const review = useCallback(
-    (key: string) =>
+    (key: string, done = true) =>
       setState((s) => {
         const reviewed = new Set(s.place === place ? s.reviewed : undefined);
-        reviewed.add(key);
+        if (done) reviewed.add(key);
+        else reviewed.delete(key);
         return s.place === place ? { ...s, reviewed } : { place, decisions: NONE, open: undefined, reviewed };
       }),
     [place],

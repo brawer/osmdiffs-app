@@ -17,8 +17,10 @@
 // Clicking a line opens it in place: a field with its value, and under
 // it a menu with OpenStreetMap's value and the source's. Picking one, or
 // Enter in the field, settles the line; Esc or a tap outside leaves it
-// as it was. The address is one line, formatted; clicking it shows its
-// parts, each a line of its own.
+// as it was. The address is one line, formatted, which is yellow also if
+// the pipeline didn't understand a part of the source's address; clicking
+// it opens an editor of its own (AddressEditor.tsx), or, on a card that
+// can't be edited, shows its parts and the source's address.
 //
 // On a phone, the open line leaves the panel and docks to the bottom of
 // the screen, just above the on-screen keyboard, with Cancel and Done,
@@ -31,18 +33,19 @@
 // What the mapper decides goes into the place's plan (plan.ts), which
 // the footer's editor links and Copy read.
 
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import type { AddressLine } from '../../lib/data/details.ts';
 import type { AddressContext } from '../../lib/data/editsTiles.ts';
 import { useCloseOnBack } from '../../lib/closeOnBack.ts';
+import { t } from '../../lib/messages.ts';
 import { onTapOutside } from '../../lib/press.ts';
 import {
-  addressRuns,
   captionOf,
   cardGroups,
   GROUP_TITLES,
   iconOf,
   isAddressKey,
+  LOCATION_KEYS,
   meaningOf,
   pendingReview,
   REVIEW_LABELS,
@@ -51,7 +54,9 @@ import {
   type Icon,
   type Review,
 } from './cardLines.ts';
-import { addressLines } from './addressLines.ts';
+import AddressEditor, { AddressText } from './AddressEditor.tsx';
+import { addressRuns, unclearKey, unclearParts } from './addressForm.ts';
+import { formatAddress } from './addressLines.ts';
 import { classAccent } from './classes.ts';
 import PaymentGroup from './payments/PaymentGroup.tsx';
 import { countryOf, isFuelStation, isPaymentKey } from './payments/paymentModel.ts';
@@ -124,22 +129,25 @@ function lineClick(onOpen: (() => void) | undefined) {
 // pencil that shows on hover.
 function LineButton({
   review,
+  label = review ? REVIEW_LABELS[review] : undefined,
   warned,
   edited,
   name,
   onOpen,
 }: {
   review: Review | undefined;
+  // What to say of a line that waits for review.
+  label?: string | undefined;
   warned: boolean;
   edited: boolean;
   name: string;
   onOpen: (() => void) | undefined;
 }) {
-  const label = review ? REVIEW_LABELS[review] : edited ? 'Edited' : '';
+  const badge = review ? label : edited ? 'Edited' : '';
   const content = (
     <>
       {warned && <span aria-hidden="true">⚠ </span>}
-      {label}
+      {badge}
       {!review && (
         <span className="card__pencil" aria-hidden="true">
           {' '}
@@ -148,12 +156,12 @@ function LineButton({
       )}
     </>
   );
-  if (!onOpen) return label ? <span className={`card__badge ${review ? 'card__badge--review' : ''}`}>{label}</span> : null;
+  if (!onOpen) return badge ? <span className={`card__badge ${review ? 'card__badge--review' : ''}`}>{badge}</span> : null;
   return (
     <button
       type="button"
       className={`card__badge ${review ? 'card__badge--review' : ''}`}
-      title={`${label ? `${label}. ` : ''}Edit ${name}`}
+      title={`${badge ? `${badge}. ` : ''}Edit ${name}`}
       onClick={(e) => {
         e.stopPropagation();
         onOpen();
@@ -181,8 +189,6 @@ interface Option {
   who: string;
   value: string | null;
 }
-
-const LOCATION_KEYS = new Set(['addr:country', 'addr:state', 'addr:province']);
 
 // The values to offer for a line: OpenStreetMap's and the source's, as
 // one when they agree.
@@ -392,7 +398,7 @@ function SourceAddress({ line }: { line: AddressLine }) {
   const runs = addressRuns(line);
   return (
     <li className="card__line">
-      <LineIcon icon="pin" />
+      <LineIcon icon={undefined} />
       <div className="card__value">
         <span className="card__caption">
           {runs.some((r) => r.unparsed) ? 'As AllThePlaces has it, unclear parts underlined' : 'As AllThePlaces has it'}
@@ -427,7 +433,7 @@ export interface ContactCardProps {
   open?: string | undefined;
   onOpen?: ((key: string | undefined) => void) | undefined;
   onDecide?: ((key: string, decision: LineDecision | undefined) => void) | undefined;
-  onReview?: ((key: string) => void) | undefined;
+  onReview?: ((key: string, done?: boolean) => void) | undefined;
   // A new place: every line is a tag it gets, and all are shown.
   create?: boolean | undefined;
   // The one-line address that the source gave, if any.
@@ -442,6 +448,9 @@ export interface ContactCardProps {
 }
 
 const NO_KEYS: ReadonlySet<string> = new Set();
+
+// The value of `open` while the address's editor is open.
+export const ADDRESS_OPEN = 'addr:*';
 
 // The value of `open` while the Payment group's editor is open.
 export const PAYMENT_OPEN = 'payment:*';
@@ -471,10 +480,23 @@ export default function ContactCard({
   const [addressOpen, setAddressOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const editable = !!onOpen && !!onDecide;
-  const focus = editable && open !== undefined && (open === PAYMENT_OPEN || rows.some((r) => r.key === open));
+  const closeLine = useCallback(() => onOpen?.(undefined), [onOpen]);
+  const focus = editable && open !== undefined && (open === PAYMENT_OPEN || open === ADDRESS_OPEN || rows.some((r) => r.key === open));
   // Without a way to settle them, lines ask for nothing.
   const reviews = new Map(rows.map((r) => [r.key, editable ? pendingReview(r, decisions, reviewed) : undefined]));
-  const toReview = [...reviews.values()].filter(Boolean).length;
+  // A tag that the mapper has added to the address has no line of its own.
+  const lineKeys = new Set(rows.map((r) => r.key));
+  const addressRows = [
+    ...rows.filter((r) => isAddressKey(r.key)),
+    ...Object.keys(decisions).filter((k) => isAddressKey(k) && !lineKeys.has(k)).sort().map(emptyRow),
+  ];
+  const addressTags: Record<string, string> = {};
+  for (const row of addressRows) {
+    const value = shownValue(row, decisions[row.key], create ? 'new' : reviews.get(row.key));
+    if (value !== null) addressTags[row.key] = value;
+  }
+  const unclear = editable ? unclearParts(addressLine, addressTags).filter((p) => !reviewed.has(unclearKey(p))) : [];
+  const toReview = [...reviews.values()].filter(Boolean).length + unclear.length;
   const sourceName = atpHead?.name;
   // With both keys, their lines are told apart by the keys' own names.
   const captionCountry = ['addr:state', 'addr:province'].every((key) => rows.some((r) => r.key === key)) ? undefined : country;
@@ -519,46 +541,73 @@ export default function ContactCard({
     );
   };
 
-  // The address as one line, formatted; open, its parts.
-  const address = (parts: SheetRow[]) => {
-    const tags: Record<string, string> = {};
-    for (const row of parts) {
-      const value = shownValue(row, decisions[row.key], create ? 'new' : reviews.get(row.key));
-      if (value !== null) tags[row.key] = value;
+  // The address, formatted; open, its editor, or if it can't be edited, its
+  // parts.
+  const address = () => {
+    const place = { country, context: addressContext };
+    if (focus && (open === ADDRESS_OPEN || isAddressKey(open!))) {
+      return (
+        <AddressEditor
+          key="addr"
+          rows={addressRows}
+          decisions={decisions}
+          reviews={reviews}
+          reviewed={reviewed}
+          place={place}
+          addressLine={addressLine}
+          sourceName={sourceName ?? 'AllThePlaces'}
+          warnedKeys={warnedKeys}
+          create={create}
+          onDecide={onDecide!}
+          onReview={(key, done) => onReview?.(key, done)}
+          onClose={closeLine}
+        />
+      );
     }
-    const lines = addressLines(tags, { country, context: addressContext, known: new Set(parts.map((r) => r.key)) });
-    const pending = parts.filter((r) => reviews.get(r.key)).length;
-    const warned = parts.some((r) => concerns(warnedKeys, r.key));
-    const expanded = addressOpen || (focus && isAddressKey(open!));
-    const toggle = () => setAddressOpen((o) => !o);
+    const formatted = formatAddress(addressTags, { ...place, known: new Set(addressRows.map((r) => r.key)) });
+    const pending = addressRows.filter((r) => reviews.get(r.key)).length + unclear.length;
+    const warned = addressRows.some((r) => concerns(warnedKeys, r.key));
+    const edited = addressRows.some((r) =>
+      create ? decisions[r.key] !== undefined : valueAfter(r, decisions[r.key]) !== (r.osm ?? null),
+    );
+    const expanded = !editable && addressOpen;
+    const toggle = editable ? (focus ? undefined : () => onOpen!(ADDRESS_OPEN)) : () => setAddressOpen((o) => !o);
     return (
       <li key="addr" className="card__address">
-        <div
-          className={`card__line ${pending ? 'card__line--review' : ''}`}
-          onClick={(e) => {
-            if (!(e.target as Element).closest('a, button')) toggle();
-          }}
-          data-pressable=""
-        >
+        <div className={`card__line ${pending ? 'card__line--review' : ''}`} onClick={lineClick(toggle)} data-pressable={toggle ? '' : undefined}>
           <LineIcon icon="pin" />
           <div className="card__value">
-            {lines.length > 0 ? lines.map((l, i) => <span key={i}>{l}</span>) : <span className="card__none">No address</span>}
+            {formatted.lines.length > 0 ? (
+              <AddressText {...formatted} />
+            ) : (
+              <span className={addressLine ? '' : 'card__none'}>{addressLine?.text ?? t('addresseditor.none')}</span>
+            )}
           </div>
-          <button
-            type="button"
-            className={`card__badge ${pending ? 'card__badge--review' : ''}`}
-            aria-expanded={expanded}
-            onClick={toggle}
-          >
-            {warned && !expanded && <span aria-hidden="true">⚠ </span>}
-            {pending ? (pending === 1 ? '1 to review' : `${pending} to review`) : ''}
-            <span className={`card__chevron ${expanded ? 'card__chevron--open' : ''}`} aria-hidden="true">
-              ›
-            </span>
-            <span className="visually-hidden">{expanded ? 'Hide the address’s parts' : 'Show the address’s parts'}</span>
-          </button>
+          {editable ? (
+            <LineButton
+              review={pending ? 'new' : undefined}
+              label={pending === 1 ? '1 to review' : `${pending} to review`}
+              warned={warned}
+              edited={edited}
+              name="address"
+              onOpen={toggle}
+            />
+          ) : (
+            <button type="button" className="card__badge" aria-expanded={expanded} onClick={toggle}>
+              {warned && !expanded && <span aria-hidden="true">⚠ </span>}
+              <span className={`card__chevron ${expanded ? 'card__chevron--open' : ''}`} aria-hidden="true">
+                ›
+              </span>
+              <span className="visually-hidden">{expanded ? 'Hide the address’s parts' : 'Show the address’s parts'}</span>
+            </button>
+          )}
         </div>
-        {expanded && <ul className="card__parts">{parts.map((row) => line(row, undefined, captionOf(row.key, captionCountry)))}</ul>}
+        {expanded && (
+          <ul className="card__parts">
+            {addressRows.map((row) => line(row, undefined, captionOf(row.key, captionCountry)))}
+            {addressLine && <SourceAddress line={addressLine} />}
+          </ul>
+        )}
       </li>
     );
   };
@@ -622,16 +671,15 @@ export default function ContactCard({
           shown = group.rows.filter((r) => reviews.get(r.key) || r.key === open || decisions[r.key]);
           hidden = group.rows.length - shown.length;
         }
-        const addressParts = group.id === 'address' ? shown.filter((r) => isAddressKey(r.key)) : [];
+        const hasAddress = group.id === 'address' && (addressRows.length > 0 || !!addressLine);
         return (
           <section key={group.id} className="card__group">
             <h3 className="card__group-title">{GROUP_TITLES[group.id]}</h3>
             {(shown.length > 0 || group.id === 'address') && (
               <ul className="card__box">
-                {addressParts.length > 0 && address(addressParts)}
-                {group.id === 'address' && addressLine && <SourceAddress line={addressLine} />}
+                {hasAddress && address()}
                 {shown
-                  .filter((r) => !addressParts.includes(r))
+                  .filter((r) => !isAddressKey(r.key))
                   .map((row) => line(row, iconOf(row.key), group.id === 'other' ? row.key : captionOf(row.key, captionCountry)))}
               </ul>
             )}

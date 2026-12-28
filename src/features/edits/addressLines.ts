@@ -3,7 +3,8 @@
 
 // A place's address as lines of text, the way people write it in its
 // country, from its addr:* tags. What the tags lack of the city, the
-// postcode and the neighbourhood comes from the place's location, as the
+// postcode, the neighbourhood and, where OpenStreetMap's addresses usually
+// have it, the state comes from the place's location, as the
 // pipeline found it (osmdiffs-app#159).
 //
 // The order of the parts follows Google's libaddressinput
@@ -80,7 +81,7 @@ const EAST_ASIAN = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Scri
 const LATIN = /\p{Script=Latin}/u;
 
 // Where the house number comes before the street: "12 Rue de Lyon".
-const NUMBER_FIRST = new Set(
+export const NUMBER_FIRST = new Set(
   (
     'AD AE AG AM AU AZ BB BD BF BH BJ BM BN BZ CA CD CG CI CK DJ DM DZ EG FJ FM FR GA GB GH GI GM GN GY HK IE IN IQ ' +
     'JM KE KH KN KY LA LB LK LS LU MA MC MG MH MM MR MS MT MU MV MW MY NA NE NG NR NU NZ OM PG PH PK PR RW SA SC SG ' +
@@ -90,16 +91,32 @@ const NUMBER_FIRST = new Set(
 // Where a comma goes between the street and the number.
 const NUMBER_AFTER_COMMA = new Set(['BR', 'ES', 'KZ', 'RU', 'UA']);
 
-// Fills in a line; empty if it has none of its parts.
-function fillLine(line: string, parts: Parts): string {
-  let out = '';
+// A piece of a line. Japanese prefectures and cities have readings, in
+// hiragana (furigana) and in Latin letters (rōmaji), where OpenStreetMap
+// knows them.
+export interface Segment {
+  text: string;
+  reading?: { hira: string; latn?: string };
+}
+
+// Fills in a line; empty if it has none of its parts. Pieces without a
+// reading are joined.
+function fillLine(line: string, parts: Parts, readings: Partial<Record<Part, Segment['reading']>>): Segment[] {
+  const out: Segment[] = [];
+  const add = (text: string) => {
+    const last = out.at(-1);
+    if (last && !last.reading) last.text += text;
+    else if (text) out.push({ text });
+  };
   for (const [, before = '', part] of line.matchAll(/([^{]*)\{(\w+)\}/g)) {
     const value = parts[part as Part];
     if (!value) continue;
     // A line's own start, such as 〒, stays; a separator needs a part
     // before it.
-    if (out !== '' || line.startsWith(`${before}{${part}}`)) out += before;
-    out += value;
+    if (out.length > 0 || line.startsWith(`${before}{${part}}`)) add(before);
+    const reading = readings[part as Part];
+    if (reading) out.push({ text: value, reading });
+    else add(value);
   }
   return out;
 }
@@ -130,6 +147,15 @@ function mentions(street: string, values: readonly (string | undefined)[]): bool
   if (comma < 0) return false;
   const rest = words(street.slice(comma + 1));
   return values.some((v) => v !== undefined && rest.includes(words(v)));
+}
+
+// The reading of `written`, a name in an address, if it is the unit's own
+// name in Japanese. Not so for Tokyo, whose boundary is called 東京 but
+// which addresses call 東京都.
+function readingOf(written: string | undefined, unit: AddressUnit | undefined): Segment['reading'] {
+  const { ja, 'ja-Hira': hira, 'ja-Latn': latn } = unit?.names ?? {};
+  if (!written || !hira || written !== ja || written === hira) return undefined;
+  return { hira, ...(latn && { latn }) };
 }
 
 // What to call the city: in the reader's language, else as OpenStreetMap's
@@ -172,15 +198,21 @@ export interface AddressPlace {
 // and number only where those are missing. Without any tag, there is no
 // address, even if the location is known.
 export function addressLines(tags: Tags, place: AddressPlace = {}): string[] {
+  return formatAddress(tags, place).lines.map((line) => line.map((s) => s.text).join(''));
+}
+
+// The same, with the readings of Japanese names, and the language that the
+// address is in, if that is the country's own rather than the reader's.
+export function formatAddress(tags: Tags, place: AddressPlace = {}): { lines: Segment[][]; lang?: string } {
   const t = (key: string) => tags[`addr:${key}`] || undefined;
   const { context = {}, known } = place;
   const country = place.country ?? t('country') ?? '';
   const lacks = (key: string) => !tags[key] && !known?.has(key);
 
   const given = Object.keys(tags).filter((k) => k.startsWith('addr:') && tags[k]);
-  if (given.length === 0) return [];
+  if (given.length === 0) return { lines: [] };
   // A full address is complete, so it needs nothing from the location.
-  if (t('full') !== undefined && !given.some((k) => SHOWN_KEYS.has(k))) return [t('full')!];
+  if (t('full') !== undefined && !given.some((k) => SHOWN_KEYS.has(k))) return { lines: [[{ text: t('full')! }]] };
 
   const written = given.flatMap((k) => (k === 'addr:country' ? [] : tags[k])).join(' ');
   const inReadersWords = (context.city && nameIn(context.city.names)) ?? '';
@@ -205,7 +237,7 @@ export function addressLines(tags: Tags, place: AddressPlace = {}): string[] {
   const found = (value: string | undefined, unit?: AddressUnit) =>
     value !== undefined && !mentions(street ?? '', [value, unit?.tag?.value, unit?.names.und]) ? value : undefined;
 
-  const { city: cityUnit, neighbourhood: unit } = context;
+  const { state: stateUnit, city: cityUnit, neighbourhood: unit } = context;
   const city = t('city') ?? (cityUnit && lacks('addr:city') ? found(cityName(cityUnit, language), cityUnit) : undefined);
   const postcode = t('postcode') ?? (lacks('addr:postcode') ? found(context.postcode) : undefined);
   const key = unit && (unit.tag?.key ?? NEIGHBOURHOOD_KEYS.find((k) => !lacks(k)));
@@ -213,7 +245,11 @@ export function addressLines(tags: Tags, place: AddressPlace = {}): string[] {
     unit && ((key && tags[key]) || (!key || lacks(key) ? found(neighbourhoodName(unit, language), unit) : undefined));
 
   const areas = ['addr:suburb', 'addr:district'].filter((k) => k !== key).map((k) => tags[k]);
-  const state = t('state') ?? t('province');
+  // A state goes into the lines the way it goes into its tag.
+  const state =
+    t('state') ??
+    t('province') ??
+    (stateUnit?.expected && lacks('addr:state') && lacks('addr:province') ? found(stateUnit.tag?.value, stateUnit) : undefined);
   const parts: Parts = {
     house: t('housename'),
     street,
@@ -228,5 +264,7 @@ export function addressLines(tags: Tags, place: AddressPlace = {}): string[] {
     country: t('country') !== undefined ? countryName(t('country')!) : undefined,
   };
   const format = (local ? LOCAL_FORMATS[country] : FORMATS[country]) ?? DEFAULT_FORMAT;
-  return format.map((line) => fillLine(line, parts)).filter((line) => line !== '');
+  const readings = country === 'JP' && local ? { state: readingOf(parts.state, stateUnit), city: readingOf(city, cityUnit) } : {};
+  const lines = format.map((line) => fillLine(line, parts, readings)).filter((line) => line.length > 0);
+  return { lines, ...(language && { lang: language }) };
 }
