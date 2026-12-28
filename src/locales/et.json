@@ -7,5 +7,9 @@
   "class.leisure": "Vaba aeg",
   "class.lodging": "Majutus",
   "class.tree": "Puud",
-  "class.other": "Muud"
+  "class.other": "Muud",
+  "warning.position.corrected.lead": "Oleme seda asukohta muutnud.",
+  "warning.position.corrected.text": "Selle poe koordinaadid näivad olevat kopeeritud Google Mapsist (kaupluse poolt, mitte meie poolt), mistõttu asuvad need koha tegelikust asukohast lääne pool. Me otsisime {$distance} ida poolt, seega kontrolli, kas see on õige koht.",
+  "warning.datum.converted.lead": "Oleme seda asukohta teisendanud.",
+  "warning.datum.converted.text": "Selle poe asukoha koordinaadid näivad olevat Hiina süsteemis {$system}, mis erineb tegelikust mõnesajand meetri võrra, seega teisendasime need ümber. Kontrolli, kas koht asub tõepoolest seal, kus kaart seda näitab."
 }

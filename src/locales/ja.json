@@ -1,3 +1,15 @@
 {
-  "class.shopping": "買い物"
+  "class.shopping": "買い物",
+  "class.services": "サービス",
+  "class.food": "飲食店",
+  "class.infrastructure": "インフラ",
+  "class.health": "健康",
+  "class.leisure": "レジャー",
+  "class.lodging": "宿泊",
+  "class.tree": "木",
+  "class.other": "その他",
+  "warning.position.corrected.lead": "位置を移動した。",
+  "warning.position.corrected.text": "この店の座標は（このアプリではなく店側によって）Googleマップからコピーされたものと思われ、そのため実際の所在地よりも西側に位置している。東側 {$distance} の範囲を検索したので、ここが正しい場所かどうか確認してください。",
+  "warning.datum.converted.lead": "この位置を変換した。",
+  "warning.datum.converted.text": "店の座標は中国の測地系{$system}に基づいているようで、数百メートルのずれが生じていたため変換した。地図上に示されている場所が正しいかどうか確認してください。"
 }
