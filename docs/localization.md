@@ -97,9 +97,11 @@ the existing screens, since Weblate keeps a screenshot by its name.
 Warnings about a place can't rely on this week's data, since no place may
 have that problem anymore. Their screens show the made-up places of
 `scripts/sample-places.mjs` instead, which the script serves to the page in
-place of `edits.pmtiles` and the OpenStreetMap API. When you add a
-`warning.*` message to `en.yaml`, add a place that has it; a test fails
-until there is one.
+place of `edits.pmtiles` and the OpenStreetMap API. The labels in an address
+that depend on the country (`address.*`) have such places too; for those, the
+script first opens the address with a click. When you add a `warning.*` or
+`address.*` message to `en.yaml`, add a place that has it; a test fails until
+there is one.
 
 ### Quirks
 

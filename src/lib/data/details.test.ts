@@ -26,7 +26,9 @@ const shop: DetailRow = {
     tags: { name: 'Avis Zürich', opening_hours: 'Mo-Fr 08:00-18:00' },
     shape: { type: 'LineString', coordinates: [[8.54, 47.37], [8.541, 47.37]] },
   },
-  address: { context: { country: { code: 'CH', near_border: true } } },
+  address: {
+    context: { country: { code: 'CH', near_border: true }, state: { osm_tag: { key: 'addr:state', value: 'ZH', expected: false } } },
+  },
   warnings: [
     { code: 'position_corrected', params: ['google_camera', '0.0022'] },
     { code: 'side_nearby', params: ['way/1'] },
@@ -139,7 +141,7 @@ describe('DetailsLookup', () => {
         { spider: 'avis', spiderName: 'Avis', fid: 10, fetched: '2026-11-21', atpRef: 'zr9', sourceUrl: 'https://www.avis.com/zr9', distanceM: 7.4 },
         { spider: 'atms', fid: 12, relation: 'located_in' },
       ],
-      detail: { osmTags: shop.osm!.tags, atpTags: shop.atp!.tags, addressLine: shop.atp!.address_line, country: { code: 'CH', nearBorder: true } },
+      detail: { osmTags: shop.osm!.tags, atpTags: shop.atp!.tags, addressLine: shop.atp!.address_line, country: { code: 'CH', nearBorder: true }, stateTag: { key: 'addr:state', value: 'ZH', expected: false } },
     });
     expect(edit!.detail.shape!.features).toHaveLength(1);
     // Of the rows' warnings, those that go with this edit.

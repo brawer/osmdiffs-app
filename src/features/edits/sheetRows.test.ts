@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 import type { TagChange } from '../../lib/data/editsTiles.ts';
-import { atpFromChanges, sheetRows, withCountry } from './sheetRows.ts';
+import { atpFromChanges, sheetRows, withLocation } from './sheetRows.ts';
 import { tagRows } from './tagDiff.ts';
 
 const changes: TagChange[] = [
@@ -53,10 +53,10 @@ describe('sheetRows', () => {
   });
 });
 
-describe('withCountry', () => {
+describe('withLocation', () => {
   const atp = { name: 'Beck', 'addr:country': 'CH' };
   const country = (osm: Record<string, string>, nearBorder: boolean, tags = atp) =>
-    withCountry(tags, osm, { code: 'LI', nearBorder })?.['addr:country'];
+    withLocation(tags, osm, { country: { code: 'LI', nearBorder } })?.['addr:country'];
 
   it('gives the country that the pipeline found near a border', () => {
     expect(country({}, true)).toBe('LI');
@@ -67,12 +67,32 @@ describe('withCountry', () => {
     expect(country({}, false)).toBeUndefined();
     expect(country({ 'addr:country': 'CH' }, false)).toBeUndefined();
     expect(country({ 'addr:country': 'LI' }, false)).toBe('LI');
-    expect(withCountry(atp, {}, undefined)).toEqual({ name: 'Beck' });
+    expect(withLocation(atp, {}, {})).toEqual({ name: 'Beck' });
   });
 
   it('keeps the other tags, and a missing source', () => {
-    expect(withCountry(atp, {}, { code: 'LI', nearBorder: false })).toEqual({ name: 'Beck' });
+    expect(withLocation(atp, {}, { country: { code: 'LI', nearBorder: false } })).toEqual({ name: 'Beck' });
     expect(atp['addr:country']).toBe('CH');
-    expect(withCountry(undefined, {}, { code: 'LI', nearBorder: true })).toBeUndefined();
+    expect(withLocation(undefined, {}, { country: { code: 'LI', nearBorder: true } })).toBeUndefined();
+  });
+
+  const tokyo = { key: 'addr:province', value: '東京都', expected: true };
+  const states = (osm: Record<string, string>, stateTag?: typeof tokyo, tags: Record<string, string> = { 'addr:state': 'Tokyo' }) =>
+    withLocation(tags, osm, stateTag ? { stateTag } : {});
+
+  it('brings up a missing state the way OpenStreetMap writes it', () => {
+    expect(states({}, tokyo)).toEqual({ 'addr:province': '東京都' });
+    expect(states({ 'addr:province': '東京都' }, tokyo)).toEqual({ 'addr:province': '東京都' });
+  });
+
+  it('leaves a state alone that OpenStreetMap has, under either key', () => {
+    expect(states({ 'addr:province': 'Tokyo' }, tokyo)).toEqual({});
+    expect(states({ 'addr:state': '東京都' }, tokyo)).toEqual({});
+  });
+
+  it('brings up no state that is unusual, unknown, or not in the source', () => {
+    expect(states({}, { ...tokyo, expected: false })).toEqual({});
+    expect(states({})).toEqual({});
+    expect(states({}, tokyo, {})).toEqual({});
   });
 });

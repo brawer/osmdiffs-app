@@ -24,7 +24,7 @@ import IconDisc from './IconDisc.tsx';
 import ContactCard from './ContactCard.tsx';
 import type { SheetDraft } from './useSheetDraft.ts';
 import { applyPlan, planOf, type Decisions } from './plan.ts';
-import { atpFromChanges, sheetRows, withCountry } from './sheetRows.ts';
+import { atpFromChanges, sheetRows, withLocation } from './sheetRows.ts';
 import { OsmVersion, type SourceHead } from './SourceLabel.tsx';
 import { atpMapUrl, osmLink, osmUrl, sourceName, spiderLabel } from './sourceLinks.ts';
 import { qidsIn, tagRows } from './tagDiff.ts';
@@ -209,7 +209,7 @@ export default function EditDetail({ detail, osm, keyIndex, draft }: EditDetailP
     : record.action === 'create'
       ? sheetRows(rows, {}, atpFromChanges(record.changes))
       : record.osm
-        ? sheetRows(rows, osmTags, withCountry(atpTags, osmTags, record.detail.country))
+        ? sheetRows(rows, osmTags, withLocation(atpTags, osmTags, record.detail))
         : undefined;
   const decisions = draft?.decisions ?? NO_DECISIONS;
   // The footer plans from the same lines.

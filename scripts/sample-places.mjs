@@ -8,9 +8,12 @@
 // come in a small edits.pmtiles and details.zip of their own, and with
 // their own answers from the OpenStreetMap API.
 //
-// To show one more warning, add a place that has it.
-// sample-places.test.mjs checks that every warning.* message of en.yaml
-// has one.
+// Others show only in some countries and after a click, such as what the
+// state in an address is called there.
+//
+// To show one more of these messages, add a place that has it.
+// sample-places.test.mjs checks that every warning.* and address.*
+// message of en.yaml has one.
 
 import { deflateRawSync } from 'node:zlib';
 import Point from '@mapbox/point-geometry';
@@ -19,6 +22,9 @@ import { zxyToTileId } from 'pmtiles';
 
 // Each place is a store that is `osm` on OpenStreetMap, at `position`
 // ([lng, lat]), with an edit that adds a phone number and has `warnings`.
+// `country` is the ISO 3166-1 code of the country it is in, where that
+// matters. With `openAddress`, the screenshots show the parts of its
+// address, which the app shows after a click.
 // Its name says what the screen is for, and is part of the screenshot's
 // name on Weblate, so keep it.
 export const SAMPLE_PLACES = [
@@ -38,6 +44,96 @@ export const SAMPLE_PLACES = [
     phone: '+86 10 0000 0000',
     warnings: [{ code: 'datum_converted', params: ['gcj02'] }],
   },
+  {
+    name: 'Address in the United States',
+    id: 'sample0000000003',
+    position: [-122.4194, 37.7749],
+    country: 'US',
+    osm: {
+      type: 'node',
+      id: 3,
+      version: 3,
+      tags: { shop: 'books', name: 'Sample Bookstore', 'addr:street': 'Market Street', 'addr:housenumber': '1', 'addr:postcode': '94103', 'addr:city': 'San Francisco', 'addr:state': 'CA' },
+    },
+    phone: '+1 415 555 0100',
+    warnings: [],
+    openAddress: true,
+  },
+  {
+    name: 'Address in Canada',
+    id: 'sample0000000004',
+    position: [-79.3832, 43.6532],
+    country: 'CA',
+    osm: {
+      type: 'node',
+      id: 4,
+      version: 3,
+      tags: { shop: 'books', name: 'Sample Bookstore', 'addr:street': 'Queen Street West', 'addr:housenumber': '1', 'addr:postcode': 'M5H 2N2', 'addr:city': 'Toronto', 'addr:province': 'ON' },
+    },
+    phone: '+1 416 555 0100',
+    warnings: [],
+    openAddress: true,
+  },
+  {
+    name: 'Address in Japan',
+    id: 'sample0000000005',
+    position: [139.7671, 35.6812],
+    country: 'JP',
+    osm: {
+      type: 'node',
+      id: 5,
+      version: 3,
+      tags: { shop: 'books', name: 'Sample Bookstore', 'addr:postcode': '100-0005', 'addr:city': '千代田区', 'addr:province': '東京都' },
+    },
+    phone: '+81 3 0000 0000',
+    warnings: [],
+    openAddress: true,
+  },
+  {
+    name: 'Address in Switzerland',
+    id: 'sample0000000006',
+    position: [8.5417, 47.3769],
+    country: 'CH',
+    osm: {
+      type: 'node',
+      id: 6,
+      version: 3,
+      tags: { shop: 'books', name: 'Sample Bookstore', 'addr:street': 'Bahnhofstrasse', 'addr:housenumber': '1', 'addr:postcode': '8001', 'addr:city': 'Zürich', 'addr:state': 'ZH' },
+    },
+    phone: '+41 44 000 00 00',
+    warnings: [],
+    openAddress: true,
+  },
+  {
+    name: 'Address in Austria',
+    id: 'sample0000000007',
+    position: [11.4041, 47.2692],
+    country: 'AT',
+    osm: {
+      type: 'node',
+      id: 7,
+      version: 3,
+      tags: { shop: 'books', name: 'Sample Bookstore', 'addr:street': 'Maria-Theresien-Straße', 'addr:housenumber': '1', 'addr:postcode': '6020', 'addr:city': 'Innsbruck', 'addr:state': 'Tirol' },
+    },
+    phone: '+43 512 000000',
+    warnings: [],
+    openAddress: true,
+  },
+  {
+    name: 'Address in Uruguay',
+    id: 'sample0000000008',
+    position: [-56.1645, -34.9011],
+    country: 'UY',
+    osm: {
+      type: 'node',
+      id: 8,
+      version: 3,
+      tags: { shop: 'books', name: 'Sample Bookstore', 'addr:street': 'Avenida 18 de Julio', 'addr:housenumber': '1', 'addr:postcode': '11200', 'addr:city': 'Montevideo', 'addr:state': 'Montevideo' },
+    },
+    phone: '+598 2000 0000',
+    warnings: [],
+    openAddress: true,
+  },
 ];
 
 const EXTENT = 4096;
@@ -45,12 +141,13 @@ const MAX_ZOOM = 14;
 
 // The places' records in details.zip: one block, without the ZIP around
 // it, which the app never reads.
-function detailRow({ id, osm, phone, warnings }, fid) {
+function detailRow({ id, osm, phone, warnings, country }, fid) {
   return {
     fid,
     match: { relation: 'same', distance_m: 0 },
     atp: { spider: 'sample_store', fetched: '2026-12-01', tags: { ...osm.tags, phone } },
     osm,
+    ...(country && { address: { context: { country: { code: country, near_border: false } } } }),
     warnings,
     edit: {
       id,

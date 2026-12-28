@@ -51,6 +51,16 @@ describe('captionOf', () => {
     expect(captionOf('brand')).toBe('Brand');
     expect(captionOf('contact:phone')).toBe('contact:phone');
   });
+
+  it('calls a state what it is called in the country, else what its key says', () => {
+    expect(captionOf('addr:province', 'JP')).toBe('Prefecture');
+    expect(captionOf('addr:state', 'CH')).toBe('Canton');
+    expect(captionOf('addr:state', 'CA')).toBe('Province');
+    expect(captionOf('addr:state', 'FR')).toBe('State');
+    expect(captionOf('addr:province', 'IT')).toBe('Province');
+    expect(captionOf('addr:province')).toBe('Province');
+    expect(captionOf('addr:city', 'CH')).toBe('City');
+  });
 });
 
 describe('cardGroups', () => {
