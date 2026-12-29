@@ -43,6 +43,17 @@ describe('addressNames', () => {
     expect(state(() => 'Community of Madrid')).toEqual({ text: 'Community of Madrid' });
   });
 
+  it('names the states of all claims to a disputed area', () => {
+    const state = (name: string, wikidata: string) => ({ names: { ru: name }, wikidata });
+    const claims = [
+      { country: 'RU', state: state('Севастополь', 'Q17436425'), boundaries: [] },
+      { country: 'UA', state: state('Севастополь', 'Q2659239'), boundaries: [] },
+    ];
+    expect(idsToName({ claims }, undefined)).toEqual(['Q17436425', 'Q2659239']);
+    const named = withWikidataNames({ claims }, undefined, (qid) => `Name of ${qid}`);
+    expect(named?.claims?.map((c) => c.state?.names.en)).toEqual(['Name of Q17436425', 'Name of Q2659239']);
+  });
+
   it('leaves an address in Japanese script as it is', () => {
     const city = { names: { ja: '袋井市' }, tag: { key: 'addr:city', value: '袋井市' }, wikidata: 'Q696021' };
     const context = withWikidataNames({ city }, 'JP', () => 'Fukuroi');

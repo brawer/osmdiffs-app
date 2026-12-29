@@ -203,6 +203,26 @@ addresseditor.located.add:
 addresseditor.located.known:
   message: Known from the location, so OpenStreetMap doesn’t need a tag for it.
   note: Shown for a part of the address, such as the country, that is shown in grey and that nobody needs to fill in.
+addresseditor.claims.count:
+  message: |-
+    .input {$count :number}
+    .match $count
+    one {{{$count} claim in OpenStreetMap}}
+    *   {{{$count} claims in OpenStreetMap}}
+  note: "In the field for the country, for a place in a disputed area: how many countries claim it, according to the data of OpenStreetMap. A click shows them. Never 0 or 1, but some languages use the form “one” for other numbers too, such as 21. Keep the lines that start with a dot, and add a line for each plural form of your language."
+  examples: { count: "2" }
+addresseditor.claims.owntag:
+  message: This place’s own tag
+  note: For a place in a disputed area, says that the OpenStreetMap tag next to it, such as addr:country=UY, is on the shop or other place itself, and not on a boundary around it.
+addresseditor.claims.intro:
+  message: OpenStreetMap has overlapping boundaries here, each tagged with the country claiming it.
+  note: "Above a list of the countries that claim a disputed area, each with its OpenStreetMap tag, such as claimed_by=UY. Please stay neutral: this only says what OpenStreetMap’s data has, not which country the area belongs to."
+addresseditor.claims.policy:
+  message: We show these tags as they are. How to map disputed areas is decided in the OpenStreetMap community.
+  note: "Below the list of the countries that claim a disputed area. We are OSMDiffs, this app, which takes no position. To map means to enter into OpenStreetMap."
+addresseditor.claims.wiki:
+  message: Disputed areas on the OpenStreetMap wiki
+  note: Link to the page of the OpenStreetMap wiki about how to map disputed areas.
 addresseditor.website:
   message: "{$name}’s website"
   note: Below a value on a button, says where it comes from. {$name} is a company.

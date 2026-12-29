@@ -19,6 +19,7 @@ import {
   EDITS_LAYER,
   iconOf,
   NEAREST_LIMIT_METERS,
+  parseOsmRef,
   warnedShiftDeg,
   type AddressContext,
   type AddressUnit,
@@ -82,6 +83,7 @@ export interface DetailRow {
       city?: UnitOfRow;
       neighbourhood?: UnitOfRow;
       postcode?: { osm_tag?: { value?: string } };
+      claims?: { country: { code: string }; state?: UnitOfRow; boundaries?: string[] }[];
     };
   };
   warnings?: EditWarning[];
@@ -242,15 +244,22 @@ function unitOf(unit: UnitOfRow): AddressUnit {
   };
 }
 
-// The state, city, neighbourhood and postcode, or undefined without any of
-// them.
+// The state, city, neighbourhood, postcode and claims, or undefined without
+// any of them.
 function addressContextOfRow(row: DetailRow): AddressContext | undefined {
-  const { state, city, neighbourhood, postcode } = row.address?.context ?? {};
+  const { state, city, neighbourhood, postcode, claims } = row.address?.context ?? {};
   const context: AddressContext = {};
   if (state?.names || state?.osm_tag || state?.wikidata_id) context.state = { ...unitOf(state), expected: state.osm_tag?.expected ?? false };
   if (city) context.city = unitOf(city);
   if (neighbourhood) context.neighbourhood = unitOf(neighbourhood);
   if (postcode?.osm_tag?.value !== undefined) context.postcode = postcode.osm_tag.value;
+  if (claims?.length) {
+    context.claims = claims.map(({ country, state, boundaries = [] }) => ({
+      country: country.code,
+      ...(state && { state: unitOf(state) }),
+      boundaries: boundaries.flatMap((b) => parseOsmRef(b) ?? []),
+    }));
+  }
   return Object.keys(context).length > 0 ? context : undefined;
 }
 

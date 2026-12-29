@@ -34,10 +34,12 @@ function lacksName({ names, tag, wikidata }: AddressUnit, isState: boolean, coun
 
 // The Wikidata IDs of the units to look up.
 export function idsToName(context: AddressContext | undefined, country: string | undefined): string[] {
-  return UNITS.flatMap((part) => {
-    const unit = context?.[part];
-    return unit?.wikidata && lacksName(unit, part === 'state', country) ? [unit.wikidata] : [];
-  });
+  const lacking = (unit: AddressUnit | undefined, isState: boolean, country: string | undefined) =>
+    unit?.wikidata && lacksName(unit, isState, country) ? [unit.wikidata] : [];
+  return [
+    ...UNITS.flatMap((part) => lacking(context?.[part], part === 'state', country)),
+    ...(context?.claims ?? []).flatMap((claim) => lacking(claim.state, true, claim.country)),
+  ];
 }
 
 // The context with the names that Wikidata has given so far.
@@ -47,10 +49,14 @@ export function withWikidataNames(
   nameOf: (qid: string) => string | undefined = knownName,
 ): AddressContext | undefined {
   if (!context) return undefined;
-  const named = <T extends AddressUnit>(unit: T | undefined, isState = false): T | undefined => {
-    const name = unit?.wikidata && lacksName(unit, isState, country) ? nameOf(unit.wikidata) : undefined;
+  const named = <T extends AddressUnit>(unit: T | undefined, isState = false, inCountry = country): T | undefined => {
+    const name = unit?.wikidata && lacksName(unit, isState, inCountry) ? nameOf(unit.wikidata) : undefined;
     return unit && name !== undefined ? { ...unit, names: { ...unit.names, [appLanguage()]: name } } : unit;
   };
   const [state, city, neighbourhood] = [named(context.state, true), named(context.city), named(context.neighbourhood)];
-  return { ...context, ...(state && { state }), ...(city && { city }), ...(neighbourhood && { neighbourhood }) };
+  const claims = context.claims?.map((claim) => {
+    const state = named(claim.state, true, claim.country);
+    return { ...claim, ...(state && { state }) };
+  });
+  return { ...context, ...(state && { state }), ...(city && { city }), ...(neighbourhood && { neighbourhood }), ...(claims && { claims }) };
 }

@@ -20,13 +20,24 @@ import Point from '@mapbox/point-geometry';
 import { fromVectorTileJs } from '@maplibre/vt-pbf';
 import { zxyToTileId } from 'pmtiles';
 
+// What the pipeline finds in a disputed area: no country, but the claims
+// that OpenStreetMap records.
+const DISPUTED = {
+  claims: [
+    { country: { code: 'BR', near_border: false }, state: { names: { pt: 'Rio Grande do Sul' } }, boundaries: ['relation/1'] },
+    { country: { code: 'UY', near_border: false }, state: { names: { es: 'Artigas' } }, boundaries: ['relation/2'] },
+  ],
+};
+
 // Each place is a store that is `osm` on OpenStreetMap, at `position`
 // ([lng, lat]), with an edit that adds a phone number and has `warnings`.
 // `country` is the ISO 3166-1 code of the country it is in, where that
 // matters. With `openAddress`, the screenshots show the parts of its
 // address, which the app shows after a click. `context` is what the
 // pipeline found for the address from the location, and `addressLine` the
-// address on the store's website.
+// address on the store's website. A place without `country` can still have
+// a `context`, as in a disputed area. `openField` finds a field of the
+// address to click next, for what shows only under it.
 // Its name says what the screen is for, and is part of the screenshot's
 // name on Weblate, so keep it.
 export const SAMPLE_PLACES = [
@@ -201,6 +212,35 @@ export const SAMPLE_PLACES = [
     addressLine: { text: 'Calle Mayor 5, Galería Real, Local 3', unparsed: [15, 12, 2] },
     openAddress: true,
   },
+  // Brazil and Uruguay both claim this area, in good friendship. The
+  // boundaries' ids are made up.
+  {
+    name: 'Address in a disputed area',
+    id: 'sample0000000011',
+    position: [-55.95, -31.02],
+    context: DISPUTED,
+    osm: { type: 'node', id: 11, version: 3, tags: { shop: 'books', name: 'Sample Bookstore', 'addr:street': 'Rua Principal', 'addr:housenumber': '1' } },
+    phone: '+55 55 0000 0000',
+    warnings: [],
+    openAddress: true,
+    openField: '.addr__field--claims',
+  },
+  {
+    name: 'Address with a country in a disputed area',
+    id: 'sample0000000012',
+    position: [-55.95, -31.02],
+    context: DISPUTED,
+    osm: {
+      type: 'node',
+      id: 12,
+      version: 3,
+      tags: { shop: 'books', name: 'Sample Bookstore', 'addr:street': 'Rua Principal', 'addr:housenumber': '1', 'addr:country': 'BR' },
+    },
+    phone: '+55 55 0000 0000',
+    warnings: [],
+    openAddress: true,
+    openField: '.addr__field:has-text("Country") input',
+  },
 ];
 
 const EXTENT = 4096;
@@ -214,7 +254,7 @@ function detailRow({ id, osm, phone, warnings, country, context, addressLine }, 
     match: { relation: 'same', distance_m: 0 },
     atp: { spider: 'sample_store', fetched: '2026-12-01', tags: { ...osm.tags, phone }, ...(addressLine && { address_line: addressLine }) },
     osm,
-    ...(country && { address: { context: { country: { code: country, near_border: false }, ...context } } }),
+    ...((country || context) && { address: { context: { ...(country && { country: { code: country, near_border: false } }), ...context } } }),
     warnings,
     edit: {
       id,
