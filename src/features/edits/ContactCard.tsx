@@ -112,12 +112,7 @@ const PATHS: Readonly<Record<Icon, ReactNode>> = {
 function LineIcon({ icon }: { icon: Icon | SocialNetwork | undefined }) {
   if (typeof icon === 'object') {
     return (
-      <svg
-        className="card__icon card__icon--brand"
-        viewBox="0 0 24 24"
-        style={{ '--brand': icon.color } as CSSProperties}
-        aria-hidden="true"
-      >
+      <svg className="card__icon card__icon--logo" viewBox="0 0 24 24" aria-hidden="true">
         <path d={icon.path} />
       </svg>
     );

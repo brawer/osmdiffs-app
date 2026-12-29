@@ -47,7 +47,7 @@ describe('groupOf', () => {
 
 describe('iconOf', () => {
   it('gives social networks their logos', () => {
-    expect(iconOf('contact:youtube')).toMatchObject({ name: 'YouTube', color: '#FF0000' });
+    expect(iconOf('contact:youtube')).toMatchObject({ name: 'YouTube' });
     expect(iconOf('contact:ok')).toBe(iconOf('contact:odnoklassniki'));
     expect(iconOf('contact:linkedin')).toMatchObject({ name: 'LinkedIn' });
   });

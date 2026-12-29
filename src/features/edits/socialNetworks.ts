@@ -47,18 +47,15 @@ export interface SocialNetwork {
   name: string;
   // The logo, as one path in a 24×24 box.
   path: string;
-  // The brand's colour, for light paper; without one, the text colour.
-  color?: string | undefined;
 }
 
-function network(icon: { title: string; path: string; hex: string }, name = icon.title): SocialNetwork {
-  return { name, path: icon.path, color: `#${icon.hex}` };
+function network(icon: { title: string; path: string }, name = icon.title): SocialNetwork {
+  return { name, path: icon.path };
 }
 
 const LINKEDIN: SocialNetwork = {
   name: 'LinkedIn',
   path: 'M3 1h18a2 2 0 0 1 2 2v18a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2zM4.5 9.5v10h3.2v-10zM6.1 4.4a1.85 1.85 0 1 0 0 3.7a1.85 1.85 0 0 0 0-3.7zM9.8 9.5v10H13v-5.2c0-1.5.6-2.3 1.8-2.3s1.7.8 1.7 2.3v5.2h3.2v-5.9c0-2.8-1.4-4.3-3.6-4.3c-1.5 0-2.5.6-3.1 1.6V9.5z',
-  color: '#0A66C2',
 };
 
 const ODNOKLASSNIKI = network(siOdnoklassniki);
@@ -78,8 +75,7 @@ const NETWORKS: ReadonlyMap<string, SocialNetwork> = new Map([
   ['contact:odnoklassniki', ODNOKLASSNIKI],
   ['contact:ok', ODNOKLASSNIKI],
   ['contact:pinterest', network(siPinterest)],
-  // Its yellow can't be seen on light paper.
-  ['contact:snapchat', { ...network(siSnapchat), color: undefined }],
+  ['contact:snapchat', network(siSnapchat)],
   ['contact:spotify', network(siSpotify)],
   ['contact:telegram', network(siTelegram)],
   ['contact:threads', network(siThreads)],

@@ -2261,20 +2261,16 @@ a.tag-url {
   opacity: 1;
 }
 
-/* A social network's logo: in the brand's colour, or in the text colour on
-   dark paper, as the payment methods' logos. */
-.card__icon--brand,
-.card__line--review .card__icon--brand {
-  fill: var(--brand, var(--ink));
+/* A social network's logo is a filled shape, in the same quiet colour as the
+   other icons: the brand's own would draw too much attention. */
+.card__icon--logo {
+  fill: var(--ink-faint);
   stroke: none;
-  opacity: 1;
 }
 
-@media (prefers-color-scheme: dark) {
-  .card__icon--brand,
-  .card__line--review .card__icon--brand {
-    fill: var(--ink);
-  }
+.card__line--review .card__icon--logo {
+  fill: var(--review-ink);
+  stroke: none;
 }
 
 .card__value,
