@@ -2261,6 +2261,22 @@ a.tag-url {
   opacity: 1;
 }
 
+/* A social network's logo: in the brand's colour, or in the text colour on
+   dark paper, as the payment methods' logos. */
+.card__icon--brand,
+.card__line--review .card__icon--brand {
+  fill: var(--brand, var(--ink));
+  stroke: none;
+  opacity: 1;
+}
+
+@media (prefers-color-scheme: dark) {
+  .card__icon--brand,
+  .card__line--review .card__icon--brand {
+    fill: var(--ink);
+  }
+}
+
 .card__value,
 .card__edit {
   flex: 1;

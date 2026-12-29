@@ -15,6 +15,7 @@ import { countryName } from '../../lib/language.ts';
 import { t, type MessageId } from '../../lib/messages.ts';
 import { partName } from './addressForm.ts';
 import type { SheetRow } from './sheetRows.ts';
+import { socialNetwork, type SocialNetwork } from './socialNetworks.ts';
 
 export type GroupId = 'name' | 'address' | 'contact' | 'times' | 'payment' | 'other';
 
@@ -78,14 +79,15 @@ export function groupOf(key: string): GroupId {
   return 'other';
 }
 
-export function iconOf(key: string): Icon | undefined {
+// A line's icon: one of ours, or a social network's logo.
+export function iconOf(key: string): Icon | SocialNetwork | undefined {
   if (NAME_KEYS.has(key)) return 'tag';
   if (isAddressKey(key)) return 'pin';
   if (WEB_KEYS.has(key)) return 'globe';
   if (PHONE_KEYS.has(key)) return 'phone';
   if (FAX_KEYS.has(key)) return 'fax';
   if (MAIL_KEYS.has(key)) return 'mail';
-  if (key.startsWith('contact:')) return 'link';
+  if (key.startsWith('contact:')) return socialNetwork(key) ?? 'link';
   if (TIMES.test(key)) return 'clock';
   return undefined;
 }
@@ -110,12 +112,6 @@ const CAPTIONS: Readonly<Record<string, string>> = {
   collection_times: 'Collection times',
   service_times: 'Service times',
   happy_hours: 'Happy hours',
-  'contact:facebook': 'Facebook',
-  'contact:instagram': 'Instagram',
-  'contact:twitter': 'X (Twitter)',
-  'contact:linkedin': 'LinkedIn',
-  'contact:youtube': 'YouTube',
-  'contact:tiktok': 'TikTok',
 };
 
 // What the state-level part of an address is called, by country. The tag
@@ -152,7 +148,7 @@ function stateCaption(key: string, country: string | undefined): string | undefi
 // its ISO 3166-1 code, if known.
 export function captionOf(key: string, country?: string): string | undefined {
   if (PLAIN.has(key)) return undefined;
-  return stateCaption(key, country) ?? CAPTIONS[key] ?? partName(key) ?? key;
+  return stateCaption(key, country) ?? CAPTIONS[key] ?? socialNetwork(key)?.name ?? partName(key) ?? key;
 }
 
 // What a value stands for, to show beside it, where people may not know:
