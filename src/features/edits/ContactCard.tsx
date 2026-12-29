@@ -62,6 +62,7 @@ import PaymentGroup from './payments/PaymentGroup.tsx';
 import { countryOf, isFuelStation, isPaymentKey } from './payments/paymentModel.ts';
 import { decide, emptyRow, fieldValue, sourceValue, valueAfter, type Decisions, type LineDecision } from './plan.ts';
 import type { SheetRow } from './sheetRows.ts';
+import type { SocialNetwork } from './socialNetworks.ts';
 import { SourceHeadCell, type Mark, type SourceHead } from './SourceLabel.tsx';
 import { TagValue, type LabelOf } from './TagDiff.tsx';
 import { concerns } from './tagDiff.ts';
@@ -108,7 +109,14 @@ const PATHS: Readonly<Record<Icon, ReactNode>> = {
   ),
 };
 
-function LineIcon({ icon }: { icon: Icon | undefined }) {
+function LineIcon({ icon }: { icon: Icon | SocialNetwork | undefined }) {
+  if (typeof icon === 'object') {
+    return (
+      <svg className="card__icon card__icon--logo" viewBox="0 0 24 24" aria-hidden="true">
+        <path d={icon.path} />
+      </svg>
+    );
+  }
   return (
     <svg className="card__icon" viewBox="0 0 24 24" aria-hidden="true">
       {icon && PATHS[icon]}
@@ -233,7 +241,7 @@ function OpenLine({
 }: {
   row: SheetRow;
   decision: LineDecision | undefined;
-  icon: Icon | undefined;
+  icon: Icon | SocialNetwork | undefined;
   caption: string | undefined;
   sourceName: string | undefined;
   create: boolean;
@@ -355,7 +363,7 @@ interface LineProps {
   row: SheetRow;
   decision: LineDecision | undefined;
   review: Review | undefined;
-  icon: Icon | undefined;
+  icon: Icon | SocialNetwork | undefined;
   caption: string | undefined;
   warned: boolean;
   labelOf: LabelOf;
@@ -501,7 +509,7 @@ export default function ContactCard({
   // With both keys, their lines are told apart by the keys' own names.
   const captionCountry = ['addr:state', 'addr:province'].every((key) => rows.some((r) => r.key === key)) ? undefined : country;
 
-  const line = (row: SheetRow, icon: Icon | undefined, caption: string | undefined) => {
+  const line = (row: SheetRow, icon: Icon | SocialNetwork | undefined, caption: string | undefined) => {
     const decision = decisions[row.key];
     // Also on a line the edit leaves alone: a warning may say why it does.
     const warned = concerns(warnedKeys, row.key);

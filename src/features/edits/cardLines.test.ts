@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from 'vitest';
-import { captionOf, cardGroups, groupOf, meaningOf, pendingReview, reviewOf, shownValue } from './cardLines.ts';
+import { captionOf, cardGroups, groupOf, iconOf, meaningOf, pendingReview, reviewOf, shownValue } from './cardLines.ts';
 import { sheetRows } from './sheetRows.ts';
 import type { TagRow } from './tagDiff.ts';
 
@@ -45,7 +45,27 @@ describe('groupOf', () => {
   });
 });
 
+describe('iconOf', () => {
+  it('gives social networks their logos', () => {
+    expect(iconOf('contact:youtube')).toMatchObject({ name: 'YouTube' });
+    expect(iconOf('contact:ok')).toBe(iconOf('contact:odnoklassniki'));
+    expect(iconOf('contact:linkedin')).toMatchObject({ name: 'LinkedIn' });
+  });
+
+  it('keeps the plain icons for other contacts', () => {
+    expect(iconOf('contact:phone')).toBe('phone');
+    expect(iconOf('contact:website')).toBe('globe');
+    expect(iconOf('contact:webcam')).toBe('link');
+  });
+});
+
 describe('captionOf', () => {
+  it('names social networks', () => {
+    expect(captionOf('contact:pinterest')).toBe('Pinterest');
+    expect(captionOf('contact:twitter')).toBe('X (Twitter)');
+    expect(captionOf('contact:webcam')).toBe('contact:webcam');
+  });
+
   it('leaves out what the icon says, and names the rest', () => {
     expect(captionOf('phone')).toBeUndefined();
     expect(captionOf('brand')).toBe('Brand');

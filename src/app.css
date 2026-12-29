@@ -2261,6 +2261,18 @@ a.tag-url {
   opacity: 1;
 }
 
+/* A social network's logo is a filled shape, in the same quiet colour as the
+   other icons: the brand's own would draw too much attention. */
+.card__icon--logo {
+  fill: var(--ink-faint);
+  stroke: none;
+}
+
+.card__line--review .card__icon--logo {
+  fill: var(--review-ink);
+  stroke: none;
+}
+
 .card__value,
 .card__edit {
   flex: 1;
