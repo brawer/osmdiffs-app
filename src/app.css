@@ -3021,9 +3021,42 @@ a.tag-url {
   }
 }
 
+/* Both grids draw their outline as padding around the cells. The cells in
+   the grid's corners are rounded to its inner radius (--inner), as square
+   ones would cover the outline there. Every row has five cells, or one
+   wide one. */
+.pay-rest__cell,
+.pay-cell {
+  --start-start: 0px;
+  --start-end: 0px;
+  --end-start: 0px;
+  --end-end: 0px;
+  border-start-start-radius: var(--start-start);
+  border-start-end-radius: var(--start-end);
+  border-end-start-radius: var(--end-start);
+  border-end-end-radius: var(--end-end);
+}
+
+:is(.pay-rest, .pay-grid) > :first-child {
+  --start-start: var(--inner);
+}
+
+:is(.pay-rest, .pay-grid) > :is(:nth-child(5), .pay-rest__cell--wide) {
+  --start-end: var(--inner);
+}
+
+:is(.pay-rest, .pay-grid) > :is(:nth-last-child(5), .pay-rest__cell--wide) {
+  --end-start: var(--inner);
+}
+
+:is(.pay-rest, .pay-grid) > :last-child {
+  --end-end: var(--inner);
+}
+
 /* At rest. */
 
 .pay-rest {
+  --inner: 11px;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 1px;
@@ -3116,6 +3149,7 @@ a.tag-url {
 /* A grid that waits for review is yellow as a whole; the editor shows
    which methods differ. */
 .pay-rest--review {
+  --inner: 10px;
   background: var(--review-line);
   padding: 2px;
 }
@@ -3189,6 +3223,7 @@ a.tag-url {
 }
 
 .pay-grid {
+  --inner: 9px;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 1px;
@@ -3291,6 +3326,7 @@ a.tag-url {
   place-items: center;
   width: 20px;
   height: 17px;
+  border-start-end-radius: var(--start-end);
   border-end-start-radius: 7px;
   font-size: 0.625rem;
   font-weight: 800;
@@ -3336,7 +3372,11 @@ a.tag-url {
   width: auto;
   height: auto;
   border: 2px solid var(--review-line);
-  border-radius: 0;
+  /* One pixel larger than the cell, as the grid's outer edge is. */
+  border-start-start-radius: calc(var(--start-start) * 10 / 9);
+  border-start-end-radius: calc(var(--start-end) * 10 / 9);
+  border-end-start-radius: calc(var(--end-start) * 10 / 9);
+  border-end-end-radius: calc(var(--end-end) * 10 / 9);
   background: none;
   pointer-events: none;
 }
