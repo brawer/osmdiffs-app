@@ -231,6 +231,14 @@ export interface AddressClaim {
   boundaries: OsmRef[];
 }
 
+// Why a place led to no edit: a code such as "twin", and for
+// "similar_nearby", the elements that look like the same place, nearest
+// first, with the names of those that have a row nearby in details.zip.
+export interface NoEdit {
+  code: string;
+  similar: (OsmRef & { name?: string })[];
+}
+
 // What the panel shows of a place besides the edit, as of the pipeline's
 // run.
 export interface PlaceDetail {
@@ -250,6 +258,8 @@ export interface PlaceDetail {
   // likely is, for one that OpenStreetMap lacks.
   positionShiftDeg?: number;
   likelyShiftDeg?: number;
+  // Missing in releases from before brawer/osmdiffs#1340.
+  noEdit?: NoEdit;
   // Whether it has been looked up where AllThePlaces put the place, so
   // that a missing `atpPosition` means right here.
   linkKnown: boolean;

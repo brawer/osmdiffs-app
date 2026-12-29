@@ -254,3 +254,27 @@ warning.datum.converted.text:
   message: "The store’s coordinates seem to be in the Chinese system {$system}, which is off by a few hundred meters, so we converted them. Check that the place is where the map shows it."
   note: Shown below warning.datum.converted.lead. {$system} is the name of a coordinate system that Chinese maps use instead of WGS-84, either GCJ-02 or BD-09.
   examples: { system: GCJ-02 }
+
+# Why we suggest no edit for a place (`no_edit` in details.zip), as the
+# one line in the box at the top of its panel. Keep these short.
+noedit.nochange:
+  message: No changes suggested.
+  note: Shown for a place that OpenStreetMap already has, when we suggest no edit.
+noedit.similar:
+  message: May already be on OpenStreetMap.
+  note: Says why we don’t suggest adding a place. Links to the similar places on OpenStreetMap may follow on the next line.
+noedit.similar.unnamed:
+  message: Similar place nearby
+  note: Link to a place on OpenStreetMap whose name we don’t know, below noedit.similar.
+noedit.kind:
+  message: We don’t suggest edits for this kind of place.
+  note: Says why we suggest no edit for a place, such as a post box or a charging station.
+noedit.position:
+  message: The exact location is uncertain.
+  note: Says why we don’t suggest adding a place.
+noedit.source:
+  message: The source data is incomplete or unreliable.
+  note: Says why we suggest no edit for a place. The source data is what a company publishes about its places.
+noedit.unknown:
+  message: Not suggested as a new place.
+  note: Shown for a place that OpenStreetMap seems to lack, when we don’t suggest adding it and don’t know why.

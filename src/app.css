@@ -1546,6 +1546,10 @@ button.legend-card__row:hover {
   border-top: 1px solid var(--border);
 }
 
+.status-box__line--info {
+  --status: var(--ink-soft);
+}
+
 .status-box__line--warning {
   --status: var(--warn);
 }
