@@ -187,6 +187,54 @@ describe('AddressEditor', () => {
     expect(plan).toEqual({});
   });
 
+  describe('in a disputed area', () => {
+    const disputed: Place = {
+      osm: { 'addr:street': 'Rua Principal', 'addr:housenumber': '1' },
+      context: {
+        claims: [
+          { country: 'BR', state: { names: { pt: 'Rio Grande do Sul' } }, boundaries: [{ type: 'relation', id: 1 }] },
+          { country: 'UY', boundaries: [{ type: 'relation', id: 2 }, { type: 'way', id: 3 }] },
+        ],
+      },
+    };
+    const claims = () => host.querySelector<HTMLButtonElement>('.addr__field--claims');
+
+    it('shows what OpenStreetMap records, after a click on the country', () => {
+      show(disputed);
+      expect(host.textContent).not.toMatch(/Brazil|claim/);
+      open();
+      expect(claims()!.textContent).toContain('2 claims in OpenStreetMap');
+      expect(all('.addr__field').map(text)).not.toContain('State');
+      expect(host.querySelector('.addr__claims')).toBeNull();
+      click(claims()!);
+      expect(all('.addr__claims li').map((li) => [li.querySelector('b')!.textContent, li.querySelector('code')!.textContent])).toEqual([
+        ['Brazil', 'claimed_by=BR'],
+        ['Uruguay', 'claimed_by=UY'],
+      ]);
+      expect(all('.addr__claims a').map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+        ['Rio Grande do Sul ↗', 'https://www.openstreetmap.org/relation/1'],
+        ['relation/2 ↗', 'https://www.openstreetmap.org/relation/2'],
+        ['way/3 ↗', 'https://www.openstreetmap.org/way/3'],
+        ['Disputed areas on the OpenStreetMap wiki ↗', 'https://wiki.openstreetmap.org/wiki/Disputed_territories'],
+      ]);
+      click(claims()!);
+      expect(host.querySelector('.addr__claims')).toBeNull();
+      click(button('Done'));
+      expect(plan).toEqual({});
+    });
+
+    it('also shows the place’s own country tag, which stays editable', () => {
+      show({ ...disputed, osm: { ...disputed.osm, 'addr:country': 'BR' } });
+      expect(host.textContent).not.toContain('Brazil');
+      open();
+      expect(claims()).toBeNull();
+      expect(values().Country).toBe('Brazil');
+      act(() => field('Country').focus());
+      expect(host.querySelector('.addr__own-tag code')!.textContent).toBe('addr:country=BR');
+      expect(all('.addr__claims li')).toHaveLength(2);
+    });
+  });
+
   it('gives the readings of Japanese names', () => {
     const japan: Place = {
       osm: { 'addr:city': '袋井市', 'addr:neighbourhood': '上山梨四丁目', 'addr:block_number': '1' },

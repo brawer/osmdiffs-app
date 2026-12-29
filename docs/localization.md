@@ -99,7 +99,8 @@ have that problem anymore. Their screens show the made-up places of
 `scripts/sample-places.mjs` instead, which the script serves to the page in
 place of `edits.pmtiles` and the OpenStreetMap API. The labels in an address
 that depend on the country (`address.*`) have such places too; for those, the
-script first opens the address with a click. When you add a `warning.*` or
+script first opens the address with a click, and for `addresseditor.claims.*`
+also the country, in a disputed area. When you add a `warning.*` or
 `address.*` message to `en.yaml`, add a place that has it; a test fails until
 there is one.
 

@@ -161,6 +161,21 @@ describe('DetailsLookup', () => {
     expect(t.search).not.toHaveBeenCalled();
   });
 
+  it('reads the claims to a disputed area, which has no country', async () => {
+    const claims = [
+      { country: { code: 'BR' }, state: { names: { pt: 'Rio Grande do Sul' }, wikidata_id: 'Q40030' }, boundaries: ['relation/1'] },
+      { country: { code: 'UY' } },
+    ];
+    const { where, fetchFn } = archive([{ ...shop, address: { context: { claims } } }]);
+    const details = new DetailsLookup('details.zip', tiles(), fetchFn);
+    const { detail } = (await details.edit(detailPoint('edits', { ...where[0]!, id: 'aa' }, AT)!))!;
+    expect(detail.country).toBeUndefined();
+    expect(detail.addressContext?.claims).toEqual([
+      { country: 'BR', state: { names: { pt: 'Rio Grande do Sul' }, wikidata: 'Q40030' }, boundaries: [{ type: 'relation', id: 1 }] },
+      { country: 'UY', boundaries: [] },
+    ]);
+  });
+
   it('says how far a position was moved only if the edit has one source that is the place', async () => {
     const twin = { ...shop, fid: 13, edit: undefined } as unknown as DetailRow;
     const shift = async (rows: DetailRow[], sources: number[]) => {

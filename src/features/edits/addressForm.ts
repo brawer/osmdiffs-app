@@ -125,11 +125,16 @@ export interface Located {
   value?: string;
 }
 
+// What to call a unit: by its name in the reader's language, else its own.
+export const unitName = (names: Readonly<Record<string, string>>): string | undefined =>
+  nameIn(names) ?? names.und ?? Object.values(names)[0];
+
 export function locatedPart(key: string, { country, context = {} }: AddressPlace): Located | undefined {
   const { state, city, neighbourhood, postcode } = context;
-  const name = (names: Readonly<Record<string, string>>) => nameIn(names) ?? names.und ?? Object.values(names)[0];
+  const name = unitName;
   const tagged = (value: string | undefined): Located | undefined => (value === undefined ? undefined : { text: value, value });
   const shown = (text: string | undefined): Located | undefined => (text === undefined ? undefined : { text });
+  if (key === 'addr:country' && context.claims?.length) return shown(t('addresseditor.claims.count', { count: context.claims.length }));
   if (key === 'addr:country') return shown(country && countryName(country));
   if (key === 'addr:postcode') return tagged(postcode);
   if (key === 'addr:city') return city && (tagged(city.tag?.value) ?? shown(name(city.names)));

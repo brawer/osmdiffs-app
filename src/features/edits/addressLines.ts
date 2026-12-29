@@ -137,6 +137,20 @@ function japaneseStreet(tags: Tags, local: boolean): string | undefined {
   return [...districts, ...numbers].reduce((a, b) => (/\p{Nd}$/u.test(a) && /^\p{Nd}/u.test(b) ? `${a}-${b}` : a + b));
 }
 
+// The country whose way of writing addresses to follow. In a disputed area,
+// that is no country's, unless all that claim it write them the same way.
+export function layoutCountry({ country, context }: AddressPlace): string | undefined {
+  const claims = context?.claims;
+  if (!claims?.length) return country;
+  const [first, ...others] = claims.map((c) => c.country) as [string, ...string[]];
+  const alike = (code: string) =>
+    FORMATS[code] === FORMATS[first] &&
+    LOCAL_FORMATS[code] === LOCAL_FORMATS[first] &&
+    NUMBER_FIRST.has(code) === NUMBER_FIRST.has(first) &&
+    NUMBER_AFTER_COMMA.has(code) === NUMBER_AFTER_COMMA.has(first);
+  return others.every(alike) ? first : undefined;
+}
+
 const words = (text: string) => ` ${text.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim()} `;
 
 // Whether a street line that is really a longer address, such as
@@ -196,7 +210,8 @@ export interface AddressPlace {
 // An address as lines of text, from addr:* tags and what `place` says of
 // its location. A full street address from the source stands in for street
 // and number only where those are missing. Without any tag, there is no
-// address, even if the location is known.
+// address, even if the location is known. In a disputed area, it has no
+// country and state, not even from the tags; the editor shows the claims.
 export function addressLines(tags: Tags, place: AddressPlace = {}): string[] {
   return formatAddress(tags, place).lines.map((line) => line.map((s) => s.text).join(''));
 }
@@ -206,7 +221,8 @@ export function addressLines(tags: Tags, place: AddressPlace = {}): string[] {
 export function formatAddress(tags: Tags, place: AddressPlace = {}): { lines: Segment[][]; lang?: string } {
   const t = (key: string) => tags[`addr:${key}`] || undefined;
   const { context = {}, known } = place;
-  const country = place.country ?? t('country') ?? '';
+  const disputed = !!context.claims?.length;
+  const country = layoutCountry(place) ?? (disputed ? '' : t('country')) ?? '';
   const lacks = (key: string) => !tags[key] && !known?.has(key);
 
   const given = Object.keys(tags).filter((k) => k.startsWith('addr:') && tags[k]);
@@ -260,8 +276,8 @@ export function formatAddress(tags: Tags, place: AddressPlace = {}): { lines: Se
     postcode,
     city,
     // Berlin, Tokyo or İstanbul are both; once is enough.
-    state: state !== city ? state : undefined,
-    country: t('country') !== undefined ? countryName(t('country')!) : undefined,
+    state: !disputed && state !== city ? state : undefined,
+    country: !disputed && t('country') !== undefined ? countryName(t('country')!) : undefined,
   };
   const format = (local ? LOCAL_FORMATS[country] : FORMATS[country]) ?? DEFAULT_FORMAT;
   const readings = country === 'JP' && local ? { state: readingOf(parts.state, stateUnit), city: readingOf(city, cityUnit) } : {};

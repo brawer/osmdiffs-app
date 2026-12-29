@@ -59,6 +59,18 @@ describe('addressLines', () => {
     expect(lines('US', { street: 'Washington Street' }, { city: unit('city', 'Washington') })).toEqual(['Washington Street', 'Washington']);
   });
 
+  it('names no country or state in a disputed area', () => {
+    const at = (tags: Record<string, string>, ...countries: string[]) =>
+      addressLines(addr(tags), {
+        context: { city: unit('city', 'Севастополь'), claims: countries.map((country) => ({ country, state: unit('state', 'x'), boundaries: [] })) },
+      });
+    const tags = { street: 'проспект Победы', housenumber: '44', country: 'RU', state: 'x' };
+    expect(at(tags, 'RU', 'UA')).toEqual(['проспект Победы, 44', 'Севастополь']);
+    // Written differently by those who claim it, so as in most countries,
+    // whatever the place's own tag says.
+    expect(at({ street: 'Main Street', housenumber: '1', country: 'US' }, 'CH', 'US')).toEqual(['Main Street 1', 'Севастополь']);
+  });
+
   it('writes the address as people in the country do', () => {
     expect(
       lines('US', { housenumber: '7011', street: 'West 159th Street', state: 'IL' }, { city: unit('city', 'Tinley Park'), postcode: '60477' }),

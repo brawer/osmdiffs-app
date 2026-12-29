@@ -215,6 +215,20 @@ export interface AddressContext {
   // Only in countries whose addresses name one.
   neighbourhood?: AddressUnit;
   postcode?: string;
+  // Where OpenStreetMap records claims by several countries, one for each
+  // (osmdiffs-app#189). The place then has no country and state.
+  claims?: AddressClaim[];
+}
+
+// A country's claim to where a place is, from the `claimed_by` tag of
+// boundaries in OpenStreetMap.
+export interface AddressClaim {
+  // ISO 3166-1, such as "UY".
+  country: string;
+  // What the state would be under this claim.
+  state?: AddressUnit;
+  // The boundaries that the country claims.
+  boundaries: OsmRef[];
 }
 
 // What the panel shows of a place besides the edit, as of the pipeline's

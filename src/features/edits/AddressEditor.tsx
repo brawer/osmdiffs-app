@@ -8,7 +8,9 @@
 // understand are yellow, and one after the other asks what it is; and a
 // form with the parts of an address that are usual in the country. A part
 // that only follows from the place's location is grey, and needs no tag
-// unless OpenStreetMap's addresses there usually have it.
+// unless OpenStreetMap's addresses there usually have it. In a disputed
+// area, the country says how many claims OpenStreetMap has, and a click
+// shows them (AddressClaims.tsx).
 //
 // Nothing is decided until Done. That accepts all values that are in the
 // form, also those that only the source has, as they are plain to see. A
@@ -36,7 +38,8 @@ import {
   unclearKey,
   unclearParts,
 } from './addressForm.ts';
-import { formatAddress, type AddressPlace, type Segment } from './addressLines.ts';
+import AddressClaims from './AddressClaims.tsx';
+import { formatAddress, layoutCountry, type AddressPlace, type Segment } from './addressLines.ts';
 import { captionOf, LOCATION_KEYS, type Review } from './cardLines.ts';
 import { decide, emptyRow, fieldValue, sourceValue, valueAfter, type Decisions, type LineDecision } from './plan.ts';
 import type { SheetRow } from './sheetRows.ts';
@@ -199,7 +202,7 @@ export default function AddressEditor({
   // tags as the editor opened and from the fields added since.
   const grid = useMemo(() => {
     const filled = (key: string) => initial(key) !== null || byKey.get(key)?.osm !== undefined;
-    const form = formRows(place.country, place.context, filled, (key) => locatedPart(key, place) !== undefined);
+    const form = formRows(layoutCountry(place), place.context, filled, (key) => locatedPart(key, place) !== undefined);
     const inForm = new Set(form.flatMap((row) => row.map(([key]) => key)));
     const others = [...rows.map((r) => r.key).filter(filled), ...added];
     return [...form, ...[...new Set(others)].filter((key) => !inForm.has(key)).map((key) => [[key, 1]] as const)];
@@ -267,7 +270,10 @@ export default function AddressEditor({
     const value = located(key)?.value;
     return value === undefined ? [] : [{ value, who: t('addresseditor.located.add') }];
   };
+  const claims = place.context?.claims ?? [];
+  const hasClaims = (key: string) => key === 'addr:country' && claims.length > 0;
   const noteOf = (key: string): string => {
+    if (hasClaims(key)) return '';
     const place = located(key);
     if (place) return place.value === undefined ? t('addresseditor.located.known') : '';
     return create ? '' : lineNote(byKey.get(key)?.plan, key, concerns(warnedKeys, key));
@@ -383,6 +389,24 @@ export default function AddressEditor({
                 {row.map(([key]) => {
                   const pending = pendingOf(key);
                   const edited = texts[key] !== undefined && valueOf(key) !== initial(key);
+                  // The claims are no value that one could edit.
+                  if (hasClaims(key) && located(key)) {
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        className="addr__field addr__field--claims"
+                        aria-expanded={open === key}
+                        onClick={() => setActive(open === key ? undefined : key)}
+                      >
+                        <span className="addr__label">{caption(key)}</span>
+                        <span className="addr__claims-count">{shown(key)}</span>
+                        <span className={`card__chevron ${open === key ? 'card__chevron--open' : ''}`} aria-hidden="true">
+                          ›
+                        </span>
+                      </button>
+                    );
+                  }
                   return (
                     <label
                       key={key}
@@ -416,6 +440,7 @@ export default function AddressEditor({
                   );
                 })}
               </div>
+              {open && hasClaims(open) && <AddressClaims claims={claims} ownTag={rowOf(open).osm} />}
               {open && (options.length > 0 || note) && (
                 <div className="addr__options">
                   {options.map((option) => (
