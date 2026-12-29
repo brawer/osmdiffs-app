@@ -3,18 +3,19 @@
 
 // What the status box at the top of a panel says. Red when OpenStreetMap
 // changed after the pipeline ran, so this run's verdict may be stale;
-// yellow for warnings, and for a place that led to no new node; green
-// when nothing is suggested for a matched place.
+// yellow for warnings; grey for why a place led to no edit; green when
+// a matched place needs none.
 
 import { distanceMeters, type ContextRecord, type EditRecord } from '../../lib/data/editsTiles.ts';
 import type { CameraCorrection } from '../conflation/cameraCorrection.ts';
 import type { OsmElementState } from '../conflation/useOsmElement.ts';
+import { t, type MessageId } from '../../lib/messages.ts';
 import { formatMeters } from './format.ts';
 import { osmUrl } from './sourceLinks.ts';
 import { streetLevelPages } from './verify.ts';
 import { warningText } from './words.ts';
 
-export type StatusLevel = 'ok' | 'warning' | 'error';
+export type StatusLevel = 'ok' | 'info' | 'warning' | 'error';
 
 export interface StatusLine {
   level: StatusLevel;
@@ -90,6 +91,29 @@ export function cameraStatus(correction: CameraCorrection | undefined, brand?: s
   };
 }
 
+// Why a place led to no edit, by the codes of DETAILS.md in
+// brawer/osmdiffs. Several share a line, to keep the panel short
+// (osmdiffs-app#171). Places that OpenStreetMap agrees with, and codes we
+// don't know, have none here.
+const NO_EDIT_REASONS: ReadonlyMap<string, MessageId> = new Map<string, MessageId>([
+  ['similar_nearby', 'noedit.similar'],
+  ['matched_site', 'noedit.similar'],
+  ['moved', 'noedit.similar'],
+  ['kind', 'noedit.kind'],
+  ['charging_station', 'noedit.kind'],
+  ['spider_position', 'noedit.position'],
+  ['spider_country_position', 'noedit.position'],
+  ['shared_position', 'noedit.position'],
+  ['coarse_position', 'noedit.position'],
+  ['host_far', 'noedit.position'],
+  ['no_position', 'noedit.position'],
+  ['unhealthy_spider', 'noedit.source'],
+  ['no_kind', 'noedit.source'],
+  ['incomplete', 'noedit.source'],
+  ['unnamed', 'noedit.source'],
+  ['twin', 'noedit.source'],
+]);
+
 export function contextStatus(
   record: ContextRecord,
   osm: OsmElementState,
@@ -104,12 +128,24 @@ export function contextStatus(
   const unchecked = uncheckedStatus(osm);
   if (unchecked) lines.push(unchecked);
   const matched = record.kind === 'matched';
-  // Why there is no edit comes back once details.zip has it
-  // (brawer/osmdiffs#1335). Until then, don't claim that OpenStreetMap
-  // agrees: the spider may have looked broken, for example.
-  if (!matched) lines.push({ level: 'warning', title: 'Not suggested as a new place.' });
-  else if (lines.length === 0) lines.push({ level: 'ok', title: 'No changes suggested.' });
   const camera = cameraStatus(correction, brand);
+  const why = record.detail.noEdit;
+  const reason = why && NO_EDIT_REASONS.get(why.code);
+  if (reason) {
+    // The warning about the position says more than the reason, and
+    // nothing matters for an element that is gone.
+    const said = (reason === 'noedit.position' && camera) || osm.status === 'deleted';
+    if (!said) {
+      const line: StatusLine = { level: 'info', title: t(reason) };
+      if (why.similar.length > 0) {
+        line.links = why.similar.map((e) => ({ href: osmUrl(e), label: e.name ?? t('noedit.similar.unnamed') }));
+      }
+      lines.push(line);
+    }
+  } else if (!matched) lines.push({ level: 'info', title: t('noedit.unknown') });
+  // This doesn't claim that OpenStreetMap agrees: the differences may be
+  // ones we don't suggest edits for, or the release may not say why.
+  else if (lines.length === 0) lines.push({ level: 'ok', title: t('noedit.nochange') });
   if (camera) lines.push(camera);
   return lines;
 }

@@ -12,6 +12,12 @@ const ICONS: Readonly<Record<StatusLevel, ReactNode>> = {
       <path d="m8 12.5 2.7 2.7L16 9.5" />
     </>
   ),
+  info: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11v5.5M12 7.8v.01" />
+    </>
+  ),
   warning: (
     <>
       <path d="M10.3 4.5 2.9 17.3A2 2 0 0 0 4.6 20.3h14.8a2 2 0 0 0 1.7-3L13.7 4.5a2 2 0 0 0-3.4 0z" />
@@ -27,8 +33,8 @@ const ICONS: Readonly<Record<StatusLevel, ReactNode>> = {
 };
 
 // A panel's verdict at a glance, above the contact card and in its style:
-// a box with a line for each thing to know, whose icon is green, amber
-// or red.
+// a box with a line for each thing to know, whose icon is green, grey,
+// amber or red.
 export default function StatusBox({ lines }: { lines: StatusLine[] }) {
   if (lines.length === 0) return null;
   return (
@@ -48,7 +54,7 @@ export default function StatusBox({ lines }: { lines: StatusLine[] }) {
                   <span key={link.href}>
                     {j === 0 ? ' ' : ' · '}
                     <a href={link.href} target="_blank" rel="noreferrer">
-                      {link.label}
+                      <bdi>{link.label}</bdi>
                     </a>
                   </span>
                 ))}
