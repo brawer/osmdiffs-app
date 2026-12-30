@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.25.0](https://github.com/brawer/osmdiffs-app/compare/v1.24.0...v1.25.0) (2026-12-29)
+
+
+### 🆕 Features
+
+* edit an address in one place, as people write it ([#185](https://github.com/brawer/osmdiffs-app/issues/185)) ([0213f81](https://github.com/brawer/osmdiffs-app/commit/0213f811d4266e1955001db437e88e45ca365002))
+* name states and cities in the reader’s language, from Wikidata ([#187](https://github.com/brawer/osmdiffs-app/issues/187)) ([c95ff81](https://github.com/brawer/osmdiffs-app/commit/c95ff81a16e7b8211605da6dcddd12f1aaf3752d))
+* say briefly why a place got no suggestion ([#192](https://github.com/brawer/osmdiffs-app/issues/192)) ([f2d407f](https://github.com/brawer/osmdiffs-app/commit/f2d407fe002b15c99ac0dd3959821a9097108c73))
+* show social networks’ logos on the contact card ([#193](https://github.com/brawer/osmdiffs-app/issues/193)) ([87df559](https://github.com/brawer/osmdiffs-app/commit/87df5593ce9bd398224f59c98af616e5f916e425))
+* show what OpenStreetMap records in disputed areas ([#190](https://github.com/brawer/osmdiffs-app/issues/190)) ([15edfcc](https://github.com/brawer/osmdiffs-app/commit/15edfcc59466740b478ec99645369000d7ea155b))
+
+
+### 🐞 Fixes
+
+* draw the payment grids’ outline evenly around their corners ([#191](https://github.com/brawer/osmdiffs-app/issues/191)) ([1a79c21](https://github.com/brawer/osmdiffs-app/commit/1a79c21de7a4d2177676987a2fc4df84aee828a6))
+
 ## [1.24.0](https://github.com/brawer/osmdiffs-app/compare/v1.23.0...v1.24.0) (2026-12-28)
 
 
