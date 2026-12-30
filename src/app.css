@@ -2103,8 +2103,8 @@ a.tag-url {
 
 /* The contact card (ContactCard.tsx): a place's tags in groups, as in
    an address book. Each group is a rounded box of lines; a line has a
-   dimmed icon, its value in a larger size, and at its end why it waits
-   for review, if it does. */
+   dimmed icon, its value in a larger size, and in front a dot if that
+   isn't what OpenStreetMap has. */
 
 .card__summary {
   display: flex;
@@ -2176,6 +2176,7 @@ a.tag-url {
 }
 
 .card__line {
+  position: relative;
   display: flex;
   align-items: flex-start;
   gap: 12px;
@@ -2183,6 +2184,33 @@ a.tag-url {
   font-size: 1.125rem;
   line-height: 1.35;
   cursor: default;
+}
+
+/* In ink rather than the place's colour, whose filled dot means
+   OpenStreetMap's marker in the card's head. */
+.change-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+/* In the space before the icon, level with its middle. */
+.card__line > .change-dot {
+  position: absolute;
+  inset-inline-start: 4px;
+  top: 20px;
+}
+
+.card__group-title > .change-dot {
+  margin-inline-start: 6px;
+  vertical-align: 1px;
+}
+
+.card__line--review > .change-dot,
+.pay:has(.pay-rest--review) .change-dot {
+  background: var(--review-ink);
 }
 
 .card__line[data-pressable] {
@@ -2197,7 +2225,6 @@ a.tag-url {
 .card__line--review {
   --top: 0px;
   --bottom: 0px;
-  position: relative;
   background: var(--review-bg);
   border-radius: var(--top) var(--top) var(--bottom) var(--bottom);
 }
@@ -2967,17 +2994,6 @@ a.tag-url {
   --pay-accent-soft: color-mix(in srgb, var(--pay-accent) 12%, transparent);
   --pay-line: color-mix(in srgb, var(--ink) 28%, transparent);
   --pay-mark: color-mix(in srgb, var(--ink) 88%, transparent);
-}
-
-.pay__state {
-  margin-inline-start: 8px;
-  letter-spacing: 0;
-  text-transform: none;
-  font-size: 0.8125rem;
-}
-
-.pay__state--review {
-  color: var(--review-ink);
 }
 
 /* Logos. */

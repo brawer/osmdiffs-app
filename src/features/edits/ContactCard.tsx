@@ -8,11 +8,15 @@
 // size. A web address is plain text, so that a click on it opens the
 // line rather than the page. A line where OpenStreetMap and the source
 // disagree, or where only the source has a value, or where the edit
-// would remove a tag, has a yellow outline and says why, until a person
-// settles it. For a new place, every tag is new and waits for review,
-// so that mappers confirm each one rather than accept the edit blindly;
-// a card that can't be edited, such as AllThePlaces' tags of a place
-// without an edit, marks none.
+// would remove a tag, has a yellow outline until a person settles it. A
+// small dot before the icon marks a line whose value isn't what
+// OpenStreetMap has now, whether added, changed or removed, as macOS
+// marks a document with unsaved changes; the reason in words is only in
+// the tooltip and for screen readers. For a new place, every tag is new
+// and waits for review, so that mappers confirm each one rather than
+// accept the edit blindly, and none has a dot, since all would; a card
+// that can't be edited, such as AllThePlaces' tags of a place without an
+// edit, marks none.
 //
 // Clicking a line opens it in place: a field with its value, and under
 // it a menu with OpenStreetMap's value and the source's. Picking one, or
@@ -57,6 +61,7 @@ import {
 import AddressEditor, { AddressText } from './AddressEditor.tsx';
 import { addressRuns, unclearKey, unclearParts } from './addressForm.ts';
 import { formatAddress } from './addressLines.ts';
+import ChangeDot from './ChangeDot.tsx';
 import { classAccent } from './classes.ts';
 import PaymentGroup from './payments/PaymentGroup.tsx';
 import { countryOf, isFuelStation, isPaymentKey } from './payments/paymentModel.ts';
@@ -133,11 +138,12 @@ function lineClick(onOpen: (() => void) | undefined) {
   };
 }
 
-// The line's control at its end: why it waits for review, or else a
-// pencil that shows on hover.
+// The line's control at its end: a pencil that shows on hover. Why the
+// line waits for review, or that it was edited, is in its tooltip.
 function LineButton({
   review,
   label = review ? REVIEW_LABELS[review] : undefined,
+  count,
   warned,
   edited,
   name,
@@ -146,25 +152,15 @@ function LineButton({
   review: Review | undefined;
   // What to say of a line that waits for review.
   label?: string | undefined;
+  // How much of the line waits for review, to show if there is any.
+  count?: string | undefined;
   warned: boolean;
   edited: boolean;
   name: string;
   onOpen: (() => void) | undefined;
 }) {
   const badge = review ? label : edited ? 'Edited' : '';
-  const content = (
-    <>
-      {warned && <span aria-hidden="true">⚠ </span>}
-      {badge}
-      {!review && (
-        <span className="card__pencil" aria-hidden="true">
-          {' '}
-          ✎
-        </span>
-      )}
-    </>
-  );
-  if (!onOpen) return badge ? <span className={`card__badge ${review ? 'card__badge--review' : ''}`}>{badge}</span> : null;
+  if (!onOpen) return badge ? <span className="visually-hidden">{badge}</span> : null;
   return (
     <button
       type="button"
@@ -175,8 +171,17 @@ function LineButton({
         onOpen();
       }}
     >
-      {content}
-      <span className="visually-hidden">Edit {name}</span>
+      {warned && <span aria-hidden="true">⚠ </span>}
+      {count}
+      {!count && (
+        <span className="card__pencil" aria-hidden="true">
+          {' '}
+          ✎
+        </span>
+      )}
+      <span className="visually-hidden">
+        {badge && !count && `${badge}. `}Edit {name}
+      </span>
     </button>
   );
 }
@@ -370,19 +375,22 @@ interface LineProps {
   // Whether the line is a tag of a new place, which is edited only once
   // the mapper changes it.
   create: boolean;
+  // Whether to mark a value that isn't OpenStreetMap's.
+  markChange: boolean;
   onOpen: (() => void) | undefined;
 }
 
-function Line({ row, decision, review, icon, caption, warned, labelOf, create, onOpen }: LineProps) {
+function Line({ row, decision, review, icon, caption, warned, labelOf, create, markChange, onOpen }: LineProps) {
   // A new place's tag shows the source's value, as a new one does.
   const value = shownValue(row, decision, create ? 'new' : review);
   const edited = create ? decision !== undefined : valueAfter(row, decision) !== (row.osm ?? null);
   return (
     <li
-      className={`card__line ${review ? 'card__line--review' : ''} ${edited && !review ? 'card__line--edited' : ''}`}
+      className={`card__line ${review ? 'card__line--review' : ''}`}
       onClick={lineClick(onOpen)}
       data-pressable={onOpen ? '' : undefined}
     >
+      {markChange && value !== (row.osm ?? null) && <ChangeDot />}
       <LineIcon icon={icon} />
       <div className="card__value">
         {caption && <span className="card__caption">{caption}</span>}
@@ -544,6 +552,7 @@ export default function ContactCard({
         warned={warned}
         labelOf={labelOf}
         create={create}
+        markChange={editable && !create}
         onOpen={editable && !focus ? () => onOpen!(row.key) : undefined}
       />
     );
@@ -578,11 +587,13 @@ export default function ContactCard({
     const edited = addressRows.some((r) =>
       create ? decisions[r.key] !== undefined : valueAfter(r, decisions[r.key]) !== (r.osm ?? null),
     );
+    const changed = editable && !create && addressRows.some((r) => (addressTags[r.key] ?? null) !== (r.osm ?? null));
     const expanded = !editable && addressOpen;
     const toggle = editable ? (focus ? undefined : () => onOpen!(ADDRESS_OPEN)) : () => setAddressOpen((o) => !o);
     return (
       <li key="addr" className="card__address">
         <div className={`card__line ${pending ? 'card__line--review' : ''}`} onClick={lineClick(toggle)} data-pressable={toggle ? '' : undefined}>
+          {changed && <ChangeDot />}
           <LineIcon icon="pin" />
           <div className="card__value">
             {formatted.lines.length > 0 ? (
@@ -595,6 +606,7 @@ export default function ContactCard({
             <LineButton
               review={pending ? 'new' : undefined}
               label={pending === 1 ? '1 to review' : `${pending} to review`}
+              count={pending > 1 ? `${pending} to review` : undefined}
               warned={warned}
               edited={edited}
               name="address"
@@ -661,6 +673,7 @@ export default function ContactCard({
               values={values}
               reviews={reviews}
               edited={group.rows.some((r) => decisions[r.key])}
+              changed={!create && group.rows.some((r) => shownValue(r, decisions[r.key], reviews.get(r.key)) !== (r.osm ?? null))}
               country={countryOf(tags) ?? country}
               fuel={isFuelStation(tags)}
               feeRow={feeRow}
@@ -676,7 +689,10 @@ export default function ContactCard({
         let shown = group.rows;
         let hidden = 0;
         if (group.id === 'other' && !moreOpen && !create) {
-          shown = group.rows.filter((r) => reviews.get(r.key) || r.key === open || decisions[r.key]);
+          // A settled change stays in view, with its dot.
+          shown = group.rows.filter(
+            (r) => reviews.get(r.key) || r.key === open || decisions[r.key] || (editable && valueAfter(r, undefined) !== (r.osm ?? null)),
+          );
           hidden = group.rows.length - shown.length;
         }
         const hasAddress = group.id === 'address' && (addressRows.length > 0 || !!addressLine);

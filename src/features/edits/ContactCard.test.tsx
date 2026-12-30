@@ -123,6 +123,22 @@ describe('ContactCard', () => {
     expect(text(times!.querySelector('.card__badge'))).toContain('Differs');
   });
 
+  it('marks what isn’t as on OpenStreetMap with a dot, not in words', () => {
+    const marked = (host: HTMLElement) =>
+      [...host.querySelectorAll('.card__line')].filter((li) => li.querySelector('.change-dot')).map((li) => text(li.querySelector('.card__value')));
+    const host = render({});
+    expect(marked(host)).toEqual(['+41 44 211 06 60', 'Mo-Su 09:00-23:00']);
+    for (const badge of host.querySelectorAll('.card__badge')) {
+      for (const hidden of badge.querySelectorAll('.visually-hidden, .card__pencil')) hidden.remove();
+      expect(text(badge)).toBe('');
+    }
+    // It stays once reviewed, but not if OpenStreetMap's value is kept.
+    expect(marked(render({ phone: { kind: 'drop' } }, new Set(['phone', 'opening_hours'])))).toEqual(['Mo-Su 09:00-23:00']);
+    expect(marked(render({ name: { kind: 'remove' } }))[0]).toBe('Burger King');
+    // On a new place, every line would have one.
+    expect(marked(render({}, undefined, undefined, true))).toEqual([]);
+  });
+
   it('stops asking about reviewed lines', () => {
     const host = render({ phone: { kind: 'drop' } }, new Set(['opening_hours', 'addr:street']));
     expect(text(host.querySelector('.card__count'))).toBe('Nothing to review');
