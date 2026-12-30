@@ -2180,7 +2180,9 @@ a.tag-url {
   display: flex;
   align-items: flex-start;
   gap: 12px;
-  padding: 10px 10px 10px 12px;
+  /* Room at the start for a dot (.change-dot). */
+  padding-block: 10px;
+  padding-inline: 20px 10px;
   font-size: 1.125rem;
   line-height: 1.35;
   cursor: default;
@@ -2199,7 +2201,7 @@ a.tag-url {
 /* In the space before the icon, level with its middle. */
 .card__line > .change-dot {
   position: absolute;
-  inset-inline-start: 4px;
+  inset-inline-start: 8px;
   top: 20px;
 }
 
