@@ -9,7 +9,8 @@
 // each method it accepts, a greyed, struck-through one for each it
 // doesn't, one "···" for all tags that the config doesn't know, and
 // "Nothing else" for payment:others=no. If any of its tags waits for
-// review, the whole grid is yellow; the editor shows which.
+// review, the whole grid is yellow; the editor shows which. A
+// half-dot on its edge says that a value isn't what OpenStreetMap has now.
 //
 // A click opens the editor in place: for each kind of method, a grid of
 // the country's most-used ones and all that the place has a value for.
@@ -37,6 +38,7 @@ import {
 import { useCloseOnBack } from '../../../lib/closeOnBack.ts';
 import { onTapOutside } from '../../../lib/press.ts';
 import { REVIEW_LABELS, type Review } from '../cardLines.ts';
+import ChangeDot from '../ChangeDot.tsx';
 import { decide, emptyRow, sourceValue, type LineDecision } from '../plan.ts';
 import type { SheetRow } from '../sheetRows.ts';
 import {
@@ -79,6 +81,8 @@ export interface PaymentGroupProps {
   reviews: ReadonlyMap<string, Review | undefined>;
   // Whether any of the lines has the mapper's own decision.
   edited: boolean;
+  // Whether any of them has another value than OpenStreetMap.
+  changed: boolean;
   country: string | undefined;
   fuel: boolean;
   // The fee line, for replacing the deprecated payment:none.
@@ -174,7 +178,7 @@ function RestGrid({ values, country }: { values: Values; country: string | undef
 }
 
 export default function PaymentGroup(props: PaymentGroupProps) {
-  const { rows, values, reviews, edited, country, open, onOpen } = props;
+  const { rows, values, reviews, edited, changed, country, open, onOpen } = props;
   const pending = rows.map((r) => reviews.get(r.key)).filter((r): r is Review => r !== undefined);
   const label = pending.length
     ? REVIEW_LABELS[pending.every((r) => r === 'new') ? 'new' : 'differs']
@@ -187,27 +191,30 @@ export default function PaymentGroup(props: PaymentGroupProps) {
     <section className="card__group pay">
       <h3 className="card__group-title">
         Payment
-        {label && <span className={`pay__state ${pending.length ? 'pay__state--review' : ''}`}>{label}</span>}
+        {label && <span className="visually-hidden"> {label}</span>}
       </h3>
-      <div
-        className={`pay-rest ${pending.length ? 'pay-rest--review' : ''}`}
-        role={editable ? 'button' : 'group'}
-        tabIndex={editable ? 0 : undefined}
-        aria-label={editable ? 'Payment methods. Edit' : 'Payment methods'}
-        data-pressable={editable ? '' : undefined}
-        onClick={editable ? () => onOpen(true) : undefined}
-        onKeyDown={
-          editable
-            ? (e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  onOpen(true);
+      <div className="pay-rest__box">
+        <div
+          className={`pay-rest ${pending.length ? 'pay-rest--review' : ''}`}
+          role={editable ? 'button' : 'group'}
+          tabIndex={editable ? 0 : undefined}
+          aria-label={editable ? 'Payment methods. Edit' : 'Payment methods'}
+          data-pressable={editable ? '' : undefined}
+          onClick={editable ? () => onOpen(true) : undefined}
+          onKeyDown={
+            editable
+              ? (e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onOpen(true);
+                  }
                 }
-              }
-            : undefined
-        }
-      >
-        <RestGrid values={values} country={country} />
+              : undefined
+          }
+        >
+          <RestGrid values={values} country={country} />
+        </div>
+        {editable && changed && <ChangeDot />}
       </div>
     </section>
   );
