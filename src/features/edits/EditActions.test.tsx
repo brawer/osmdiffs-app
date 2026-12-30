@@ -25,8 +25,8 @@ const record: EditRecord = {
 };
 
 const plan: PlannedChange[] = [
-  { key: 'opening_hours', from: 'Mo-Sa 09:00-24:00', to: 'Mo-Su 09:00-23:00; PH off', whose: 'mapper' },
-  { key: 'check_date', from: '2023-04-11', to: null, whose: 'mapper' },
+  { key: 'opening_hours', from: 'Mo-Sa 09:00-24:00', to: 'Mo-Su 09:00-23:00; PH off' },
+  { key: 'check_date', from: '2023-04-11', to: null },
 ];
 
 describe('EditActions', () => {
@@ -63,7 +63,20 @@ describe('EditActions', () => {
     expect(copied).toEqual(['opening_hours=Mo-Su 09:00-23:00; PH off\ncheck_date=']);
   });
 
-  it('has nothing to copy when every change is dropped', () => {
+  it('copies only the confirmed tags of a new place', async () => {
+    const create = { ...record, action: 'create' } as EditRecord;
+    delete (create as Partial<EditRecord>).osm;
+    act(() => root.render(<EditActions record={create} osm={{ status: 'idle' }} plan={[]} />));
+    openMenu();
+    expect(menuItem('Copy tags').disabled).toBe(true);
+    expect(menuItem('Copy tags').textContent).toContain('Nothing to copy');
+    act(() => root.render(<EditActions record={create} osm={{ status: 'idle' }} plan={[{ key: 'name', from: null, to: 'Migros' }]} />));
+    expect(menuItem('Copy tags').textContent).toContain('1 tag, as a key=value line');
+    await act(async () => menuItem('Copy tags').click());
+    expect(copied).toEqual(['name=Migros']);
+  });
+
+  it('has nothing to copy when the mapper changed nothing', () => {
     act(() => root.render(<EditActions record={record} osm={{ status: 'idle' }} plan={[]} />));
     openMenu();
     expect(menuItem('Copy changes').disabled).toBe(true);

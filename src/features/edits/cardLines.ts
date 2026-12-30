@@ -179,13 +179,16 @@ export function pendingReview(
   return reviewOf(row);
 }
 
-// The one value a line shows: the value it will have, or, for a new
-// value that waits for review, the source's, so that there is something
-// to look at. Null for no tag.
+// The one value a line shows: the mapper's, if they decided the line;
+// for one that waits for review, the value to look at first, which is
+// the source's for a new value and for a change that the pipeline
+// pre-approves, and else OpenStreetMap's (osmdiffs-app#197); otherwise
+// OpenStreetMap's. Null for no tag.
 export function shownValue(row: SheetRow, decision: LineDecision | undefined, pending: Review | undefined): string | null {
-  const after = valueAfter(row, decision);
-  if (after === null && pending === 'new') return sourceValue(row) ?? null;
-  return after;
+  if (decision || !pending) return valueAfter(row, decision);
+  if (pending === 'new') return sourceValue(row) ?? null;
+  const suggested = suggestion(row);
+  return suggested === undefined ? (row.osm ?? null) : suggested;
 }
 
 // The parts of an address in the order of a form.

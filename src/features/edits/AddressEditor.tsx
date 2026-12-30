@@ -40,8 +40,8 @@ import {
 } from './addressForm.ts';
 import AddressClaims from './AddressClaims.tsx';
 import { formatAddress, layoutCountry, type AddressPlace, type Segment } from './addressLines.ts';
-import { captionOf, LOCATION_KEYS, type Review } from './cardLines.ts';
-import { decide, emptyRow, fieldValue, sourceValue, valueAfter, type Decisions, type LineDecision } from './plan.ts';
+import { captionOf, LOCATION_KEYS, shownValue, type Review } from './cardLines.ts';
+import { decide, emptyRow, fieldValue, isChanged, sourceValue, valueAfter, type Decisions, type LineDecision } from './plan.ts';
 import type { SheetRow } from './sheetRows.ts';
 import { concerns } from './tagDiff.ts';
 import { lineNote } from './words.ts';
@@ -125,11 +125,8 @@ export default function AddressEditor({
 
   const byKey = useMemo(() => new Map(rows.map((r) => [r.key, r])), [rows]);
   const rowOf = (key: string) => byKey.get(key) ?? emptyRow(key);
-  // The tags as the editor opened.
-  const initial = (key: string): string | null => {
-    const row = rowOf(key);
-    return (reviews.get(key) === 'new' ? sourceValue(row) : valueAfter(row, decisions[key])) ?? null;
-  };
+  // The tags as the editor opened, as the card shows them.
+  const initial = (key: string): string | null => shownValue(rowOf(key), decisions[key], reviews.get(key));
   const [parts] = useState(() => unclearParts(addressLine, Object.fromEntries(rows.map((r) => [r.key, initial(r.key)]))));
   // Where each unclear part went: into a field, '' for left out, or
   // undefined as long as nobody has said.
@@ -388,7 +385,10 @@ export default function AddressEditor({
               <div className="addr__row" style={{ gridTemplateColumns: row.map(([, width]) => `minmax(0, ${width}fr)`).join(' ') }}>
                 {row.map(([key]) => {
                   const pending = pendingOf(key);
-                  const edited = texts[key] !== undefined && valueOf(key) !== initial(key);
+                  // Whether the field changes OpenStreetMap's value, once
+                  // the mapper has typed or picked something for it.
+                  const edited =
+                    texts[key] !== undefined ? valueOf(key) !== (rowOf(key).osm ?? null) : isChanged(rowOf(key), decisions[key]);
                   // The claims are no value that one could edit.
                   if (hasClaims(key) && located(key)) {
                     return (

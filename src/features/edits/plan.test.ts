@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 import type { TagChange } from '../../lib/data/editsTiles.ts';
-import { applyPlan, decide, emptyRow, planOf, sourceValue, suggestion, valueAfter, type Decisions } from './plan.ts';
+import { applyPlan, decide, emptyRow, isChanged, planOf, sourceValue, suggestion, valueAfter, type Decisions } from './plan.ts';
 import { sheetRows } from './sheetRows.ts';
 import { tagRows } from './tagDiff.ts';
 
@@ -78,16 +78,17 @@ describe('suggestion', () => {
 });
 
 describe('decide', () => {
-  it('leaves no trace for the default value', () => {
-    expect(decide(row('opening_hours'), 'Mo-Su 09:00-23:00')).toBeUndefined();
+  it('leaves no trace for OpenStreetMap’s value, even where a change is pre-approved', () => {
+    expect(decide(row('opening_hours'), 'Mo-Sa 09:00-24:00')).toBeUndefined();
     expect(decide(row('name'), 'Burger King')).toBeUndefined();
-    expect(decide(row('phone'), '+41 44 211 06 60')).toBeUndefined();
+    expect(decide(row('phone'), null)).toBeUndefined();
+    expect(decide(row('opening_hours:covid19'), 'off')).toBeUndefined();
   });
 
-  it('drops a pre-approved change when OpenStreetMap’s value is picked', () => {
-    expect(decide(row('opening_hours'), 'Mo-Sa 09:00-24:00')).toEqual({ kind: 'drop' });
-    expect(decide(row('phone'), null)).toEqual({ kind: 'drop' });
-    expect(decide(row('opening_hours:covid19'), 'off')).toEqual({ kind: 'drop' });
+  it('makes a picked pre-approved change the mapper’s own', () => {
+    expect(decide(row('opening_hours'), 'Mo-Su 09:00-23:00')).toEqual({ kind: 'set', value: 'Mo-Su 09:00-23:00' });
+    expect(decide(row('phone'), '+41 44 211 06 60')).toEqual({ kind: 'set', value: '+41 44 211 06 60' });
+    expect(decide(row('opening_hours:covid19'), null)).toEqual({ kind: 'remove' });
   });
 
   it('keeps the mapper’s own values and removals', () => {
@@ -106,27 +107,32 @@ describe('decide', () => {
 });
 
 describe('planOf', () => {
-  it('lists the pre-approved changes by default', () => {
-    expect(planOf(rows, {})).toEqual([
-      { key: 'opening_hours', from: 'Mo-Sa 09:00-24:00', to: 'Mo-Su 09:00-23:00', whose: 'pipeline' },
-      { key: 'opening_hours:covid19', from: 'off', to: null, whose: 'pipeline' },
-      { key: 'phone', from: null, to: '+41 44 211 06 60', whose: 'pipeline' },
-    ]);
+  it('has no change that the mapper didn’t make, pre-approved or not', () => {
+    expect(planOf(rows, {})).toEqual([]);
   });
 
-  it('leaves dropped changes out, and lists the mapper’s own', () => {
+  it('lists the mapper’s own changes, in the order of the lines', () => {
     const decisions: Decisions = {
-      'opening_hours:covid19': { kind: 'drop' },
       opening_hours: { kind: 'set', value: 'Mo-Su 09:00-23:00; PH off' },
       'addr:street': { kind: 'set', value: 'Bahnhofplatz' },
       check_date: { kind: 'remove' },
       email: { kind: 'set', value: 'b@a.ch' },
     };
     expect(planOf(rows, decisions)).toEqual([
-      { key: 'check_date', from: '2023-04-11', to: null, whose: 'mapper' },
-      { key: 'email', from: 'a@a.ch', to: 'b@a.ch', whose: 'mapper' },
-      { key: 'opening_hours', from: 'Mo-Sa 09:00-24:00', to: 'Mo-Su 09:00-23:00; PH off', whose: 'mapper' },
-      { key: 'phone', from: null, to: '+41 44 211 06 60', whose: 'pipeline' },
+      { key: 'check_date', from: '2023-04-11', to: null },
+      { key: 'email', from: 'a@a.ch', to: 'b@a.ch' },
+      { key: 'opening_hours', from: 'Mo-Sa 09:00-24:00', to: 'Mo-Su 09:00-23:00; PH off' },
+    ]);
+  });
+
+  it('lists a pre-approved change once the mapper picks it', () => {
+    const decisions: Decisions = {
+      phone: { kind: 'set', value: '+41 44 211 06 60' },
+      'opening_hours:covid19': { kind: 'remove' },
+    };
+    expect(planOf(rows, decisions)).toEqual([
+      { key: 'opening_hours:covid19', from: 'off', to: null },
+      { key: 'phone', from: null, to: '+41 44 211 06 60' },
     ]);
   });
 
@@ -138,16 +144,15 @@ describe('planOf', () => {
       'payment:visa': { kind: 'remove' },
     };
     expect(planOf(rows, decisions).slice(-2)).toEqual([
-      { key: 'payment:cash', from: null, to: 'no', whose: 'mapper' },
-      { key: 'payment:twint', from: null, to: 'yes', whose: 'mapper' },
+      { key: 'payment:cash', from: null, to: 'no' },
+      { key: 'payment:twint', from: null, to: 'yes' },
     ]);
     expect(planOf(rows, decisions)).toHaveLength(planOf(rows, {}).length + 2);
   });
 
-  it('is empty when everything is dropped or set back', () => {
+  it('is empty when everything is set back to OpenStreetMap’s value', () => {
     const decisions: Decisions = {
-      opening_hours: { kind: 'drop' },
-      phone: { kind: 'drop' },
+      opening_hours: { kind: 'set', value: 'Mo-Sa 09:00-24:00' },
       'opening_hours:covid19': { kind: 'set', value: 'off' },
     };
     expect(planOf(rows, decisions)).toEqual([]);
@@ -157,18 +162,37 @@ describe('planOf', () => {
     const plain = sheetRows([], live, atp);
     expect(planOf(plain, {})).toEqual([]);
     expect(planOf(plain, { 'addr:street': { kind: 'set', value: 'Bahnhofpl.' } })).toEqual([
-      { key: 'addr:street', from: 'Bahnhofplatz', to: 'Bahnhofpl.', whose: 'mapper' },
+      { key: 'addr:street', from: 'Bahnhofplatz', to: 'Bahnhofpl.' },
     ]);
   });
 });
 
 describe('applyPlan', () => {
   it('adds, changes and removes tags', () => {
-    const after = applyPlan(live, planOf(rows, {}));
+    const after = applyPlan(
+      live,
+      planOf(rows, {
+        opening_hours: { kind: 'set', value: 'Mo-Su 09:00-23:00' },
+        phone: { kind: 'set', value: '+41 44 211 06 60' },
+        'opening_hours:covid19': { kind: 'remove' },
+      }),
+    );
     expect(after.opening_hours).toBe('Mo-Su 09:00-23:00');
     expect(after.phone).toBe('+41 44 211 06 60');
     expect('opening_hours:covid19' in after).toBe(false);
     expect(after.name).toBe('Burger King');
+  });
+});
+
+describe('isChanged', () => {
+  it('is false for an untouched line, even with a pre-approved change', () => {
+    for (const r of rows) expect(isChanged(r, undefined), r.key).toBe(false);
+  });
+
+  it('is true for a value that isn’t OpenStreetMap’s', () => {
+    expect(isChanged(row('phone'), { kind: 'set', value: '+41 44 211 06 60' })).toBe(true);
+    expect(isChanged(row('check_date'), { kind: 'remove' })).toBe(true);
+    expect(isChanged(row('name'), { kind: 'set', value: 'Burger King' })).toBe(false);
   });
 });
 

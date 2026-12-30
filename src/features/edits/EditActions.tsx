@@ -13,7 +13,8 @@
 // other editor, which opens it and becomes the default, or copies the
 // changes. The changes are the ones the mapper chose on the tag sheet
 // (planOf in plan.ts, osmdiffs-app#110), so that the sheet, JOSM and
-// the clipboard can't disagree. Nothing here edits OpenStreetMap; a
+// the clipboard can't disagree: only the lines with a half-dot, and for
+// a new place, only the tags the mapper confirmed (osmdiffs-app#197). Nothing here edits OpenStreetMap; a
 // mapper does that in the editor.
 //
 // The panel shows the element as the pipeline saw it.
@@ -55,6 +56,10 @@ function changes(n: number): string {
   return n === 1 ? '1 change' : `${n} changes`;
 }
 
+function tags(n: number): string {
+  return n === 1 ? '1 tag' : `${n} tags`;
+}
+
 export default function EditActions({
   record,
   osm,
@@ -64,7 +69,7 @@ export default function EditActions({
 }: {
   record: EditRecord;
   osm: OsmElementState;
-  // The changes chosen on the tag sheet, for a modify.
+  // The changes chosen on the tag sheet; for a new place, its tags.
   plan?: readonly PlannedChange[] | undefined;
   // While a line of the tag sheet is open, the footer waits for Done or
   // Cancel.
@@ -287,7 +292,7 @@ export default function EditActions({
               type="button"
               role="menuitem"
               className="edit-actions__item"
-              disabled={!create && plan.length === 0}
+              disabled={plan.length === 0}
               onClick={() => {
                 setMenu('');
                 copy();
@@ -295,9 +300,11 @@ export default function EditActions({
             >
               <span>
                 {create ? 'Copy tags' : 'Copy changes'}
-                {!create && (
-                  <small className="edit-actions__sub">{plan.length === 0 ? 'Nothing to copy' : plan.length === 1 ? '1 change, as a key=value line' : `${changes(plan.length)}, as key=value lines`}</small>
-                )}
+                <small className="edit-actions__sub">
+                  {plan.length === 0
+                    ? 'Nothing to copy'
+                    : `${create ? tags(plan.length) : changes(plan.length)}, as ${plan.length === 1 ? 'a key=value line' : 'key=value lines'}`}
+                </small>
               </span>
             </button>
           </div>
@@ -305,7 +312,7 @@ export default function EditActions({
       </div>
       {status === 'copied' && (
         <p className="edit-actions__note" role="status">
-          {create ? 'Copied the tags of the new place.' : `Copied ${changes(plan.length)}.`}
+          {create ? `Copied ${tags(plan.length)} of the new place.` : `Copied ${changes(plan.length)}.`}
         </p>
       )}
       {status === 'changed' && (
