@@ -2103,8 +2103,8 @@ a.tag-url {
 
 /* The contact card (ContactCard.tsx): a place's tags in groups, as in
    an address book. Each group is a rounded box of lines; a line has a
-   dimmed icon, its value in a larger size, and in front a dot if that
-   isn't what OpenStreetMap has. */
+   dimmed icon, its value in a larger size, and on its outer edge a
+   half-dot if that isn't what OpenStreetMap has. */
 
 .card__summary {
   display: flex;
@@ -2180,39 +2180,29 @@ a.tag-url {
   display: flex;
   align-items: flex-start;
   gap: 12px;
-  /* Room at the start for a dot (.change-dot). */
-  padding-block: 10px;
-  padding-inline: 20px 10px;
+  padding: 10px 10px 10px 12px;
   font-size: 1.125rem;
   line-height: 1.35;
   cursor: default;
 }
 
-/* In ink rather than the place's colour, whose filled dot means
-   OpenStreetMap's marker in the card's head. */
+/* A half-dot on the outer edge of the box, level with the icon's middle
+   and in the colour of the outline that it sits on. */
 .change-dot {
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--ink);
-}
-
-/* In the space before the icon, level with its middle. */
-.card__line > .change-dot {
   position: absolute;
-  inset-inline-start: 8px;
-  top: 20px;
-}
-
-.card__group-title > .change-dot {
-  margin-inline-start: 6px;
-  vertical-align: 1px;
+  inset-inline-start: -7px;
+  top: 17px;
+  width: 6px;
+  height: 12px;
+  border-start-start-radius: 6px;
+  border-end-start-radius: 6px;
+  background: var(--border);
+  pointer-events: none;
 }
 
 .card__line--review > .change-dot,
-.pay:has(.pay-rest--review) .change-dot {
-  background: var(--review-ink);
+.pay-rest--review + .change-dot {
+  background: var(--review-line);
 }
 
 .card__line[data-pressable] {
@@ -3087,7 +3077,16 @@ a.tag-url {
   --end-end: var(--inner);
 }
 
-/* At rest. */
+/* At rest. The box is for the half-dot, which .pay-rest would clip. */
+
+.pay-rest__box {
+  position: relative;
+}
+
+.pay-rest__box > .change-dot {
+  inset-inline-start: -6px;
+  top: 18px;
+}
 
 .pay-rest {
   --inner: 11px;

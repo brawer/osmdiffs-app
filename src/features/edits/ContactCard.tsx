@@ -9,10 +9,10 @@
 // line rather than the page. A line where OpenStreetMap and the source
 // disagree, or where only the source has a value, or where the edit
 // would remove a tag, has a yellow outline until a person settles it. A
-// small dot before the icon marks a line whose value isn't what
-// OpenStreetMap has now, whether added, changed or removed, as macOS
-// marks a document with unsaved changes; the reason in words is only in
-// the tooltip and for screen readers. For a new place, every tag is new
+// half-dot on its outer edge marks a line whose value isn't what
+// OpenStreetMap has now, whether added, changed or removed, much as
+// macOS marks a document with unsaved changes; the reason in words is
+// only in the tooltip and for screen readers. For a new place, every tag is new
 // and waits for review, so that mappers confirm each one rather than
 // accept the edit blindly, and none has a dot, since all would; a card
 // that can't be edited, such as AllThePlaces' tags of a place without an

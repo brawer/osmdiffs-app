@@ -9,8 +9,8 @@
 // each method it accepts, a greyed, struck-through one for each it
 // doesn't, one "···" for all tags that the config doesn't know, and
 // "Nothing else" for payment:others=no. If any of its tags waits for
-// review, the whole grid is yellow; the editor shows which. A dot after
-// the title says that a value isn't what OpenStreetMap has now.
+// review, the whole grid is yellow; the editor shows which. A
+// half-dot on its edge says that a value isn't what OpenStreetMap has now.
 //
 // A click opens the editor in place: for each kind of method, a grid of
 // the country's most-used ones and all that the place has a value for.
@@ -191,28 +191,30 @@ export default function PaymentGroup(props: PaymentGroupProps) {
     <section className="card__group pay">
       <h3 className="card__group-title">
         Payment
-        {editable && changed && <ChangeDot />}
         {label && <span className="visually-hidden"> {label}</span>}
       </h3>
-      <div
-        className={`pay-rest ${pending.length ? 'pay-rest--review' : ''}`}
-        role={editable ? 'button' : 'group'}
-        tabIndex={editable ? 0 : undefined}
-        aria-label={editable ? 'Payment methods. Edit' : 'Payment methods'}
-        data-pressable={editable ? '' : undefined}
-        onClick={editable ? () => onOpen(true) : undefined}
-        onKeyDown={
-          editable
-            ? (e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  onOpen(true);
+      <div className="pay-rest__box">
+        <div
+          className={`pay-rest ${pending.length ? 'pay-rest--review' : ''}`}
+          role={editable ? 'button' : 'group'}
+          tabIndex={editable ? 0 : undefined}
+          aria-label={editable ? 'Payment methods. Edit' : 'Payment methods'}
+          data-pressable={editable ? '' : undefined}
+          onClick={editable ? () => onOpen(true) : undefined}
+          onKeyDown={
+            editable
+              ? (e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onOpen(true);
+                  }
                 }
-              }
-            : undefined
-        }
-      >
-        <RestGrid values={values} country={country} />
+              : undefined
+          }
+        >
+          <RestGrid values={values} country={country} />
+        </div>
+        {editable && changed && <ChangeDot />}
       </div>
     </section>
   );
