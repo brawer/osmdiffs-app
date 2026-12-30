@@ -37,7 +37,15 @@ function params(url: string): URLSearchParams {
 }
 
 describe('josmAddTags', () => {
-  it('adds, changes and removes open suggestions only', () => {
+  it('passes no suggestion that the mapper didn’t pick', () => {
+    const changes = plan(
+      [change('opening_hours', 'Mo-Fr 08:00-18:00', 'Mo-Sa 08:00-18:00'), change('phone', null, '+41 44 000 00 00')],
+      { opening_hours: 'Mo-Fr 08:00-18:00' },
+    );
+    expect(josmAddTags(changes)).toEqual({ addtags: '', skipped: [] });
+  });
+
+  it('adds, changes and removes the picked suggestions', () => {
     const changes = plan(
       [
         change('opening_hours', 'Mo-Fr 08:00-18:00', 'Mo-Sa 08:00-18:00'),
@@ -48,8 +56,14 @@ describe('josmAddTags', () => {
         change('website', null, 'https://migros.ch'),
       ],
       { opening_hours: 'Mo-Fr 08:00-18:00', fax: '+41 44 000 00 01', name: 'Migros', brand: 'Other', website: 'https://migros.ch' },
+      {
+        opening_hours: { kind: 'set', value: 'Mo-Sa 08:00-18:00' },
+        phone: { kind: 'set', value: '+41 44 000 00 00' },
+        fax: { kind: 'remove' },
+        // Picked, but what OpenStreetMap has.
+        website: { kind: 'set', value: 'https://migros.ch' },
+      },
     );
-    // name: review; brand: changed since the run; website: done.
     expect(josmAddTags(changes)).toEqual({
       addtags: 'fax=|opening_hours=Mo-Sa 08:00-18:00|phone=+41 44 000 00 00',
       skipped: [],
@@ -61,7 +75,6 @@ describe('josmAddTags', () => {
       [change('opening_hours', 'Mo-Fr 08:00-18:00', 'Mo-Sa 08:00-18:00'), change('phone', null, '+41 44 000 00 00')],
       { opening_hours: 'Mo-Fr 08:00-18:00', check_date: '2020-01-01', name: 'Migros' },
       {
-        phone: { kind: 'drop' },
         opening_hours: { kind: 'set', value: 'Mo-Sa 08:00-19:00' },
         check_date: { kind: 'remove' },
         name: { kind: 'set', value: 'Migros Sihlcity' },
@@ -75,10 +88,10 @@ describe('josmAddTags', () => {
 
   it('skips what JOSM would split or trim', () => {
     const changes = [
-      { key: 'destination', from: null, to: 'A|B', whose: 'mapper' },
-      { key: 'note', from: null, to: ' x', whose: 'mapper' },
-      { key: 'a=b', from: null, to: 'c', whose: 'mapper' },
-      { key: 'ref', from: null, to: 'x=1', whose: 'mapper' },
+      { key: 'destination', from: null, to: 'A|B' },
+      { key: 'note', from: null, to: ' x' },
+      { key: 'a=b', from: null, to: 'c' },
+      { key: 'ref', from: null, to: 'x=1' },
     ] as const;
     expect(josmAddTags(changes)).toEqual({ addtags: 'ref=x=1', skipped: ['destination', 'note', 'a=b'] });
   });
@@ -87,7 +100,7 @@ describe('josmAddTags', () => {
 describe('josmRequests', () => {
   it('loads an element with its tags, then sets the changeset', () => {
     const r = record({ osm: { type: 'node', id: 42 }, changes: [change('phone', null, '+41 1 2&3')] });
-    const { urls, skipped } = josmRequests(r, plan(r.changes, {}));
+    const { urls, skipped } = josmRequests(r, plan(r.changes, {}, { phone: { kind: 'set', value: '+41 1 2&3' } }));
     expect(skipped).toEqual([]);
     expect(urls).toHaveLength(2);
     const [loadUrl, zoomUrl] = urls as [string, string];
@@ -132,8 +145,8 @@ describe('changesAsText', () => {
   it('writes a removal as an empty value', () => {
     expect(
       changesAsText([
-        { key: 'phone', from: null, to: '+41 44 000 00 00', whose: 'pipeline' },
-        { key: 'fax', from: '1', to: null, whose: 'mapper' },
+        { key: 'phone', from: null, to: '+41 44 000 00 00' },
+        { key: 'fax', from: '1', to: null },
       ]),
     ).toBe('phone=+41 44 000 00 00\nfax=');
   });
@@ -150,7 +163,7 @@ describe('contextAsEdit', () => {
       detail: { linkKnown: true },
     });
     expect(edit).toMatchObject({ action: 'modify', osm: { type: 'node', id: 42 }, changes: [], sources: [{ spider: 'burger_king' }] });
-    expect(josmRequests(edit!, [{ key: 'name', from: 'A', to: 'B', whose: 'mapper' }]).urls[0]).toContain('addtags=name%3DB');
+    expect(josmRequests(edit!, [{ key: 'name', from: 'A', to: 'B' }]).urls[0]).toContain('addtags=name%3DB');
   });
 
   it('has nothing to open for a place OpenStreetMap lacks', () => {

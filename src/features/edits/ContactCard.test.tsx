@@ -116,31 +116,63 @@ describe('ContactCard', () => {
     expect(marked('no_such_tag')).toEqual([]);
   });
 
-  it('shows one value per line: the one it will have', () => {
+  it('shows one value per line: a pre-approved change first, while it waits for review', () => {
+    const times = (host: HTMLElement) => [...host.querySelectorAll('.card__line')].find((li) => li.textContent?.includes('Mo-'))!;
     const host = render({});
-    const times = [...host.querySelectorAll('.card__line')].find((li) => li.textContent?.includes('Mo-'));
-    expect(text(times!.querySelector('.card__value'))).toBe('Mo-Su 09:00-23:00');
-    expect(text(times!.querySelector('.card__badge'))).toContain('Differs');
+    expect(text(times(host).querySelector('.card__value'))).toBe('Mo-Su 09:00-23:00');
+    expect(text(times(host).querySelector('.card__badge'))).toContain('Differs');
+    // Reviewed and kept, it shows OpenStreetMap's.
+    expect(text(times(render({}, new Set(['opening_hours']))).querySelector('.card__value'))).toBe('Mo-Sa 09:00-24:00');
+  });
+
+  it('shows OpenStreetMap’s value first where the change isn’t pre-approved', () => {
+    const host = document.createElement('div');
+    const held: TagChange[] = [{ ...changes[0]!, approved: false }];
+    host.innerHTML = renderToStaticMarkup(
+      <ContactCard
+        rows={sheetRows(tagRows(held, live), live, atp)}
+        decisions={{}}
+        onOpen={() => {}}
+        onDecide={() => {}}
+        mark={{ class: 'food' }}
+        osmHead={undefined}
+        atpHead={undefined}
+        labelOf={() => undefined}
+        warnedKeys={new Set()}
+      />,
+    );
+    const times = [...host.querySelectorAll('.card__line')].find((li) => li.textContent?.includes('Mo-'))!;
+    expect(text(times.querySelector('.card__value'))).toBe('Mo-Sa 09:00-24:00');
+    expect(times.classList.contains('card__line--review')).toBe(true);
   });
 
   it('marks what isn’t as on OpenStreetMap with a dot, not in words', () => {
     const marked = (host: HTMLElement) =>
       [...host.querySelectorAll('.card__line')].filter((li) => li.querySelector('.change-dot')).map((li) => text(li.querySelector('.card__value')));
-    const host = render({});
-    expect(marked(host)).toEqual(['+41 44 211 06 60', 'Mo-Su 09:00-23:00']);
+    // None on open, whatever the pipeline suggests.
+    expect(marked(render({}))).toEqual([]);
+    const opening = { opening_hours: { kind: 'set', value: 'Mo-Su 09:00-23:00' } } as const;
+    const host = render(opening, new Set(['opening_hours']));
+    expect(marked(host)).toEqual(['Mo-Su 09:00-23:00']);
     for (const badge of host.querySelectorAll('.card__badge')) {
       for (const hidden of badge.querySelectorAll('.visually-hidden, .card__pencil')) hidden.remove();
       expect(text(badge)).toBe('');
     }
-    // It stays once reviewed, but not if OpenStreetMap's value is kept.
-    expect(marked(render({ phone: { kind: 'drop' } }, new Set(['phone', 'opening_hours'])))).toEqual(['Mo-Su 09:00-23:00']);
+    // Not if OpenStreetMap's value is kept.
+    expect(marked(render({}, new Set(['phone', 'opening_hours'])))).toEqual([]);
     expect(marked(render({ name: { kind: 'remove' } }))[0]).toBe('Burger King');
-    // On a new place, every line would have one.
+    // A new place's tag gets one once confirmed, as any other.
     expect(marked(render({}, undefined, undefined, true))).toEqual([]);
+    expect(marked(render({ name: { kind: 'set', value: 'Burger King' } }, new Set(['name']), undefined, true))).toEqual(['Burger King']);
+  });
+
+  it('leaves a new place’s tag out once the mapper leaves it out', () => {
+    const host = render({}, new Set(['amenity']), undefined, true);
+    expect([...host.querySelectorAll('.card__value')].map(text)).toEqual(['Burger King', 'amenityNo value']);
   });
 
   it('stops asking about reviewed lines', () => {
-    const host = render({ phone: { kind: 'drop' } }, new Set(['opening_hours', 'addr:street']));
+    const host = render({}, new Set(['phone', 'opening_hours', 'addr:street']));
     expect(text(host.querySelector('.card__count'))).toBe('Nothing to review');
   });
 

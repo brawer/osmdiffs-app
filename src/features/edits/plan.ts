@@ -6,18 +6,20 @@
 // change while the panel is open: OpenStreetMap's value, the source's
 // value, and whether the pipeline pre-approves writing the source's
 // value. On top of these, the mapper may decide something for a line (a
-// LineDecision), and planOf() turns the lines and decisions into the
-// list of changes that the footer's editor links, Copy and, later, the
-// upload read, so that they can't disagree.
+// LineDecision), and planOf() turns the decisions into the list of
+// changes that the footer's editor links, Copy and, later, the upload
+// read, so that they can't disagree.
+//
+// Only the mapper's own decisions are changes (osmdiffs-app#197): a line
+// that nobody touched keeps OpenStreetMap's value, whatever the pipeline
+// suggests. That a change is pre-approved only picks which value a line
+// that waits for review shows first (suggestion()).
 
 import type { SheetRow } from './sheetRows.ts';
 
-// What the mapper decided for one key; no decision means the default,
-// which is the pipeline's pre-approved change if there is one, and else
-// OpenStreetMap's value.
+// What the mapper decided for one key; no decision keeps OpenStreetMap's
+// value.
 export type LineDecision =
-  // A pre-approved change, dropped.
-  | { kind: 'drop' }
   // The mapper's own value.
   | { kind: 'set'; value: string }
   // The mapper's own removal.
@@ -31,9 +33,6 @@ export interface PlannedChange {
   from: string | null;
   // The new value; null removes the tag.
   to: string | null;
-  // Whether the change is the pipeline's, kept by the mapper, or the
-  // mapper's own.
-  whose: 'pipeline' | 'mapper';
 }
 
 // The states of a change in tagDiff.ts that write a value. A change
@@ -44,18 +43,20 @@ const WRITES = new Set(['add', 'change', 'remove']);
 // The value of a line in the source column, undefined for no tag. For a
 // key the edit touches, it is the value the edit writes, which the
 // pipeline has made ready for OpenStreetMap; for other keys, the
-// source's value as it stands. Undefined for a sheet without a source
-// column.
+// source's value as it stands. A sheet without a source column has only
+// the values the edit writes, so that the mapper can still pick them.
 export function sourceValue(row: SheetRow): string | undefined {
-  if (row.agreement === 'none') return undefined;
   const plan = row.plan;
+  if (row.agreement === 'none') return plan && plan.state !== 'review' ? (plan.proposed ?? undefined) : undefined;
   if (!plan) return row.atp;
   if (plan.state === 'review') return plan.atp ?? row.atp;
   return plan.proposed === undefined ? row.atp : (plan.proposed ?? undefined);
 }
 
 // The value that the pipeline pre-approves for the line: a string, or
-// null to remove the tag; undefined when it pre-approves nothing.
+// null to remove the tag; undefined when it pre-approves nothing. It is
+// no change until the mapper picks it; a line that waits for review
+// shows it first, rather than OpenStreetMap's value.
 export function suggestion(row: SheetRow): string | null | undefined {
   const plan = row.plan;
   if (!plan || !WRITES.has(plan.state) || plan.approved === false) return undefined;
@@ -65,28 +66,27 @@ export function suggestion(row: SheetRow): string | null | undefined {
 // The line's value once the mapper's decision is applied: a string, or
 // null for no tag.
 export function valueAfter(row: SheetRow, decision: LineDecision | undefined): string | null {
-  const osm = row.osm ?? null;
   switch (decision?.kind) {
     case 'set':
       return decision.value;
     case 'remove':
       return null;
-    case 'drop':
-      return osm;
-    case undefined: {
-      const s = suggestion(row);
-      return s === undefined ? osm : s;
-    }
+    case undefined:
+      return row.osm ?? null;
   }
 }
 
 // The decision that gives a line `value` (null for no tag), or undefined
-// when that is what the line has by default, so that a value set back
-// to the default leaves no trace.
+// when that is OpenStreetMap's value, so that a value set back leaves no
+// trace.
 export function decide(row: SheetRow, value: string | null): LineDecision | undefined {
-  if (value === valueAfter(row, undefined)) return undefined;
-  if (value === (row.osm ?? null)) return { kind: 'drop' };
+  if (value === (row.osm ?? null)) return undefined;
   return value === null ? { kind: 'remove' } : { kind: 'set', value };
+}
+
+// Whether the mapper has changed a line: the half-dot on the contact card.
+export function isChanged(row: SheetRow, decision: LineDecision | undefined): boolean {
+  return valueAfter(row, decision) !== (row.osm ?? null);
 }
 
 // A line for a key that neither source has, such as a payment method
@@ -96,22 +96,21 @@ export function emptyRow(key: string): SheetRow {
   return { key, agreement: 'none', inAtp: false };
 }
 
-// Every change the sheet makes, in the order of its lines, and then the
-// tags that the mapper adds under keys the sheet has no line for, by key.
+// Every change the mapper made, in the order of the sheet's lines, and
+// then the tags that the mapper adds under keys the sheet has no line
+// for, by key.
 export function planOf(rows: readonly SheetRow[], decisions: Decisions): PlannedChange[] {
   const changes: PlannedChange[] = [];
   for (const row of rows) {
     const decision = decisions[row.key];
-    const from = row.osm ?? null;
-    const to = valueAfter(row, decision);
-    if (to === from) continue;
-    changes.push({ key: row.key, from, to, whose: decision ? 'mapper' : 'pipeline' });
+    if (!isChanged(row, decision)) continue;
+    changes.push({ key: row.key, from: row.osm ?? null, to: valueAfter(row, decision) });
   }
   const lines = new Set(rows.map((r) => r.key));
   for (const key of Object.keys(decisions).sort()) {
     const decision = decisions[key];
     if (lines.has(key) || decision?.kind !== 'set') continue;
-    changes.push({ key, from: null, to: decision.value, whose: 'mapper' });
+    changes.push({ key, from: null, to: decision.value });
   }
   return changes;
 }

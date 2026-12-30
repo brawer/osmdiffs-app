@@ -9,14 +9,16 @@
 // line rather than the page. A line where OpenStreetMap and the source
 // disagree, or where only the source has a value, or where the edit
 // would remove a tag, has a yellow outline until a person settles it. A
-// half-dot on its outer edge marks a line whose value isn't what
-// OpenStreetMap has now, whether added, changed or removed, much as
-// macOS marks a document with unsaved changes; the reason in words is
-// only in the tooltip and for screen readers. For a new place, every tag is new
-// and waits for review, so that mappers confirm each one rather than
-// accept the edit blindly, and none has a dot, since all would; a card
-// that can't be edited, such as AllThePlaces' tags of a place without an
-// edit, marks none.
+// half-dot on its outer edge marks a line that the mapper has changed,
+// whether added, changed or removed, much as macOS marks a document with
+// unsaved changes (osmdiffs-app#197); the reason in words is only in the
+// tooltip and for screen readers. Only the dotted lines leave the app:
+// a card opens with none, whatever the pipeline suggests, and picking
+// OpenStreetMap's value takes the dot away again. A new place works the
+// same way: every tag is new and waits for review, so that mappers
+// confirm each one rather than accept the edit blindly, and each one
+// confirmed gets a dot. A card that can't be edited, such as
+// AllThePlaces' tags of a place without an edit, marks none.
 //
 // Clicking a line opens it in place: a field with its value, and under
 // it a menu with OpenStreetMap's value and the source's. Picking one, or
@@ -65,7 +67,7 @@ import ChangeDot from './ChangeDot.tsx';
 import { classAccent } from './classes.ts';
 import PaymentGroup from './payments/PaymentGroup.tsx';
 import { countryOf, isFuelStation, isPaymentKey } from './payments/paymentModel.ts';
-import { decide, emptyRow, fieldValue, sourceValue, valueAfter, type Decisions, type LineDecision } from './plan.ts';
+import { decide, emptyRow, fieldValue, isChanged, sourceValue, valueAfter, type Decisions, type LineDecision } from './plan.ts';
 import type { SheetRow } from './sheetRows.ts';
 import type { SocialNetwork } from './socialNetworks.ts';
 import { SourceHeadCell, type Mark, type SourceHead } from './SourceLabel.tsx';
@@ -235,7 +237,7 @@ function optionsOf(row: SheetRow, sourceName: string | undefined, create: boolea
 // An open line: a field, and under it the values to pick from.
 function OpenLine({
   row,
-  decision,
+  initial,
   icon,
   caption,
   sourceName,
@@ -245,7 +247,8 @@ function OpenLine({
   onCancel,
 }: {
   row: SheetRow;
-  decision: LineDecision | undefined;
+  // The value the line showed when it was opened.
+  initial: string | null;
   icon: Icon | SocialNetwork | undefined;
   caption: string | undefined;
   sourceName: string | undefined;
@@ -254,7 +257,7 @@ function OpenLine({
   onPick: (value: string | null) => void;
   onCancel: () => void;
 }) {
-  const [text, setText] = useState(() => valueAfter(row, decision) ?? '');
+  const [text, setText] = useState(() => initial ?? '');
   const [touched, setTouched] = useState(false);
   const lineRef = useRef<HTMLLIElement>(null);
   const fieldRef = useRef<HTMLTextAreaElement>(null);
@@ -368,29 +371,26 @@ interface LineProps {
   row: SheetRow;
   decision: LineDecision | undefined;
   review: Review | undefined;
+  // The value the line shows (shownValue).
+  value: string | null;
   icon: Icon | SocialNetwork | undefined;
   caption: string | undefined;
   warned: boolean;
   labelOf: LabelOf;
-  // Whether the line is a tag of a new place, which is edited only once
-  // the mapper changes it.
-  create: boolean;
-  // Whether to mark a value that isn't OpenStreetMap's.
+  // Whether to mark a line that the mapper has changed.
   markChange: boolean;
   onOpen: (() => void) | undefined;
 }
 
-function Line({ row, decision, review, icon, caption, warned, labelOf, create, markChange, onOpen }: LineProps) {
-  // A new place's tag shows the source's value, as a new one does.
-  const value = shownValue(row, decision, create ? 'new' : review);
-  const edited = create ? decision !== undefined : valueAfter(row, decision) !== (row.osm ?? null);
+function Line({ row, decision, review, value, icon, caption, warned, labelOf, markChange, onOpen }: LineProps) {
+  const edited = isChanged(row, decision);
   return (
     <li
       className={`card__line ${review ? 'card__line--review' : ''}`}
       onClick={lineClick(onOpen)}
       data-pressable={onOpen ? '' : undefined}
     >
-      {markChange && value !== (row.osm ?? null) && <ChangeDot />}
+      {markChange && edited && <ChangeDot />}
       <LineIcon icon={icon} />
       <div className="card__value">
         {caption && <span className="card__caption">{caption}</span>}
@@ -500,6 +500,10 @@ export default function ContactCard({
   const focus = editable && open !== undefined && (open === PAYMENT_OPEN || open === ADDRESS_OPEN || rows.some((r) => r.key === open));
   // Without a way to settle them, lines ask for nothing.
   const reviews = new Map(rows.map((r) => [r.key, editable ? pendingReview(r, decisions, reviewed) : undefined]));
+  // The value a line shows. A new place that can't be edited shows the
+  // tags it would get.
+  const shownOf = (row: SheetRow) =>
+    shownValue(row, decisions[row.key], reviews.get(row.key) ?? (create && !editable ? 'new' : undefined));
   // A tag that the mapper has added to the address has no line of its own.
   const lineKeys = new Set(rows.map((r) => r.key));
   const addressRows = [
@@ -508,7 +512,7 @@ export default function ContactCard({
   ];
   const addressTags: Record<string, string> = {};
   for (const row of addressRows) {
-    const value = shownValue(row, decisions[row.key], create ? 'new' : reviews.get(row.key));
+    const value = shownOf(row);
     if (value !== null) addressTags[row.key] = value;
   }
   const unclear = editable ? unclearParts(addressLine, addressTags).filter((p) => !reviewed.has(unclearKey(p))) : [];
@@ -526,7 +530,7 @@ export default function ContactCard({
         <OpenLine
           key={row.key}
           row={row}
-          decision={decision}
+          initial={shownOf(row)}
           icon={icon}
           caption={caption}
           sourceName={sourceName}
@@ -547,12 +551,12 @@ export default function ContactCard({
         row={row}
         decision={decision}
         review={reviews.get(row.key)}
+        value={shownOf(row)}
         icon={icon}
         caption={caption}
         warned={warned}
         labelOf={labelOf}
-        create={create}
-        markChange={editable && !create}
+        markChange={editable}
         onOpen={editable && !focus ? () => onOpen!(row.key) : undefined}
       />
     );
@@ -584,10 +588,8 @@ export default function ContactCard({
     const formatted = formatAddress(addressTags, { ...place, known: new Set(addressRows.map((r) => r.key)) });
     const pending = addressRows.filter((r) => reviews.get(r.key)).length + unclear.length;
     const warned = addressRows.some((r) => concerns(warnedKeys, r.key));
-    const edited = addressRows.some((r) =>
-      create ? decisions[r.key] !== undefined : valueAfter(r, decisions[r.key]) !== (r.osm ?? null),
-    );
-    const changed = editable && !create && addressRows.some((r) => (addressTags[r.key] ?? null) !== (r.osm ?? null));
+    const edited = addressRows.some((r) => isChanged(r, decisions[r.key]));
+    const changed = editable && edited;
     const expanded = !editable && addressOpen;
     const toggle = editable ? (focus ? undefined : () => onOpen!(ADDRESS_OPEN)) : () => setAddressOpen((o) => !o);
     return (
@@ -659,7 +661,8 @@ export default function ContactCard({
         if (group.id === 'payment') {
           const values: Record<string, string | null> = {};
           for (const row of group.rows) {
-            values[row.key] = create ? shownValue(row, decisions[row.key], 'new') : valueAfter(row, decisions[row.key]);
+            // A yellow cell shows the source's value beside its own.
+            values[row.key] = editable ? valueAfter(row, decisions[row.key]) : shownOf(row);
           }
           const tags = [
             Object.fromEntries(rows.map((r) => [r.key, r.osm])),
@@ -672,8 +675,8 @@ export default function ContactCard({
               rows={group.rows}
               values={values}
               reviews={reviews}
-              edited={group.rows.some((r) => decisions[r.key])}
-              changed={!create && group.rows.some((r) => shownValue(r, decisions[r.key], reviews.get(r.key)) !== (r.osm ?? null))}
+              edited={group.rows.some((r) => isChanged(r, decisions[r.key]))}
+              changed={group.rows.some((r) => isChanged(r, decisions[r.key]))}
               country={countryOf(tags) ?? country}
               fuel={isFuelStation(tags)}
               feeRow={feeRow}
@@ -691,7 +694,7 @@ export default function ContactCard({
         if (group.id === 'other' && !moreOpen && !create) {
           // A settled change stays in view, with its dot.
           shown = group.rows.filter(
-            (r) => reviews.get(r.key) || r.key === open || decisions[r.key] || (editable && valueAfter(r, undefined) !== (r.osm ?? null)),
+            (r) => reviews.get(r.key) || r.key === open || decisions[r.key],
           );
           hidden = group.rows.length - shown.length;
         }
