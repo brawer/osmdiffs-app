@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.26.0](https://github.com/brawer/osmdiffs-app/compare/v1.25.0...v1.26.0) (2026-12-31)
+
+
+### 🆕 Features
+
+* mark changed lines on the contact card with a half-dot ([#195](https://github.com/brawer/osmdiffs-app/issues/195)) ([175069b](https://github.com/brawer/osmdiffs-app/commit/175069bc006796c96d59ada15905a02f30476656))
+* mark only the mapper's own changes, and drop pre-approved edits ([#198](https://github.com/brawer/osmdiffs-app/issues/198)) ([4a27945](https://github.com/brawer/osmdiffs-app/commit/4a27945003a9f55c9e746bc81f0b592075d368ba))
+
+
+### 🌍 Translations
+
+* update translations from Weblate ([#200](https://github.com/brawer/osmdiffs-app/issues/200)) ([1731837](https://github.com/brawer/osmdiffs-app/commit/1731837330d4f90a1f1910589925b87c4d591ed0))
+
 ## [1.25.0](https://github.com/brawer/osmdiffs-app/compare/v1.24.0...v1.25.0) (2026-12-29)
 
 
