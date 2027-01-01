@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.27.0](https://github.com/brawer/osmdiffs-app/compare/v1.26.0...v1.27.0) (2027-01-01)
+
+
+### 🆕 Features
+
+* add a metrics dashboard ([#206](https://github.com/brawer/osmdiffs-app/issues/206)) ([2845c40](https://github.com/brawer/osmdiffs-app/commit/2845c40cadec25dfc924573694e06aa01574eaf2))
+* offer the pipeline’s parsed address in every country ([#203](https://github.com/brawer/osmdiffs-app/issues/203)) ([1e2d6de](https://github.com/brawer/osmdiffs-app/commit/1e2d6de1aa74290b31b95c36eedebbe50e4d48ea))
+
 ## [1.26.0](https://github.com/brawer/osmdiffs-app/compare/v1.25.0...v1.26.0) (2026-12-31)
 
 
