@@ -96,3 +96,76 @@ describe('withLocation', () => {
     expect(states({}, tokyo, {})).toEqual({});
   });
 });
+
+describe('withLocation, with the address the pipeline parsed', () => {
+  const parsedAddress = { 'addr:street': 'Hinterbergstrasse', 'addr:housenumber': '40' };
+  const atp = { shop: 'bakery', 'addr:street_address': 'Hinterbergstr. 40', 'addr:city': 'Zürich', 'addr:postcode': '8044' };
+  const rest = { shop: 'bakery', 'addr:city': 'Zürich', 'addr:postcode': '8044' };
+
+  it('takes its place, and keeps the parts that were not parsed', () => {
+    expect(withLocation(atp, {}, { parsedAddress })).toEqual({ ...rest, ...parsedAddress });
+    const raw = { ...rest, 'addr:street': 'Hinterbergstr.', 'addr:housenumber': '40', 'addr:full': 'Hinterbergstr. 40, Zürich' };
+    expect(withLocation(raw, {}, { parsedAddress })).toEqual({ ...rest, ...parsedAddress });
+  });
+
+  it('offers it as new or different lines that the edit has no part in', () => {
+    const osm = { shop: 'bakery', 'addr:street': 'Hinterberg' };
+    const rows = sheetRows([], osm, withLocation(atp, osm, { parsedAddress }));
+    expect(rows.find((r) => r.key === 'addr:street')).toMatchObject({ agreement: 'differ', atp: 'Hinterbergstrasse' });
+    expect(rows.find((r) => r.key === 'addr:housenumber')).toMatchObject({ agreement: 'atp-only', atp: '40' });
+    expect(rows.some((r) => r.plan)).toBe(false);
+  });
+
+  it('agrees with the changes of an edit', () => {
+    const edit: TagChange[] = [{ key: 'addr:street', old: null, new: 'Hinterbergstrasse', reason: 'missing_in_osm', approved: false }];
+    const row = sheetRows(tagRows(edit, {}), {}, withLocation(atp, {}, { parsedAddress })).find((r) => r.key === 'addr:street');
+    expect(row).toMatchObject({ atp: 'Hinterbergstrasse', inAtp: true, plan: { approved: false } });
+  });
+
+  it('keeps AllThePlaces’ address in releases without a parsed one', () => {
+    expect(withLocation(atp, {}, {})).toEqual(atp);
+  });
+
+  it('keeps AllThePlaces’ street if only other parts were parsed', () => {
+    expect(withLocation({ 'addr:full': 'Shop 4' }, {}, { parsedAddress: { 'addr:unit': '4' } })).toEqual({
+      'addr:full': 'Shop 4',
+      'addr:unit': '4',
+    });
+  });
+
+  it('offers no placeholder for a house number, nor AllThePlaces’ own', () => {
+    for (const number of ['0', '00', '9999', '99999']) {
+      const raw = { 'addr:street': 'Rue du Stade', 'addr:housenumber': number };
+      expect(withLocation(raw, {}, { parsedAddress: raw })).toEqual({ 'addr:street': 'Rue du Stade' });
+    }
+    const real = { 'addr:street': 'Rue du Stade', 'addr:housenumber': '999' };
+    expect(withLocation(real, {}, { parsedAddress: real })).toEqual(real);
+  });
+
+  it('agrees with a house number that OpenStreetMap writes another way', () => {
+    const number = (ours: string, theirs: string) =>
+      withLocation({}, { 'addr:housenumber': ours }, { parsedAddress: { ...parsedAddress, 'addr:housenumber': theirs } })?.['addr:housenumber'];
+    expect(number('27 bis', '27 BIS')).toBe('27 bis');
+    expect(number('28; 40', '40')).toBe('28; 40');
+    expect(number('4', '40')).toBe('40');
+  });
+
+  it('puts the address of street furniture into object:*', () => {
+    const object = { 'object:street': 'Hinterbergstrasse', 'object:housenumber': '40' };
+    const box = { ...atp, amenity: 'post_box' };
+    expect(withLocation(box, {}, { parsedAddress: { ...parsedAddress, 'addr:floor': '0' } })).toEqual({
+      ...rest,
+      amenity: 'post_box',
+      ...object,
+    });
+    // OpenStreetMap's kind counts too.
+    expect(withLocation(atp, { highway: 'bus_stop' }, { parsedAddress })).toEqual({ ...rest, ...object });
+  });
+
+  it('knows Japanese blocks and Austrian doors', () => {
+    const block = { 'addr:neighbourhood': '上山梨四丁目', 'addr:block_number': '1', 'addr:housenumber': '1' };
+    expect(withLocation({ 'addr:full': '上山梨４丁目１番１号' }, {}, { parsedAddress: block })).toEqual(block);
+    const door = { 'addr:street': 'Wiener Straße', 'addr:housenumber': '3', 'addr:door': '16A' };
+    expect(withLocation({ 'addr:full': 'Wiener Straße 3', 'addr:unit': 'Top 16A' }, {}, { parsedAddress: door })).toEqual(door);
+  });
+});

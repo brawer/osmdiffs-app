@@ -251,6 +251,9 @@ export interface PlaceDetail {
   // nodes, and for the few shapes that are too large.
   shape?: OsmShape;
   addressLine?: AddressLine;
+  // AllThePlaces' address as the pipeline understood it, in `addr:*` tags
+  // with the street spelled as in OpenStreetMap. Undefined if it didn't.
+  parsedAddress?: Record<string, string>;
   country?: PlaceCountry;
   stateTag?: StateTag;
   addressContext?: AddressContext;

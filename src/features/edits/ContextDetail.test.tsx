@@ -32,4 +32,36 @@ describe('ContextDetail', () => {
     expect(address(false)).toEqual(['Landstrasse 5']);
     expect(address(true)).toEqual(['Landstrasse 5', 'Liechtenstein']);
   });
+
+  it('offers the parsed address of a matched place without an edit', () => {
+    const record: ContextRecord = {
+      fid: 1,
+      kind: 'matched',
+      class: 'food',
+      position: [2.35, 48.85],
+      spider: 'beck',
+      relation: 'same',
+      osm: { type: 'node', id: 1, version: 1 },
+      detail: {
+        atpTags: { name: 'Beck', 'addr:street_address': 'R. de Lyon 12, Cour B' },
+        osmTags: { name: 'Beck' },
+        addressLine: { text: 'R. de Lyon 12, Cour B', unparsed: [15] },
+        parsedAddress: { 'addr:street': 'Rua de Lyon', 'addr:housenumber': '12' },
+        country: { code: 'PT', nearBorder: false },
+        linkKnown: true,
+      },
+    };
+    const draft = { decisions: {}, reviewed: new Set<string>(), open: undefined, setOpen() {}, decide() {}, review() {}, setRows() {} };
+    const host = document.createElement('div');
+    host.innerHTML = renderToStaticMarkup(
+      <ContextDetail
+        detail={{ status: 'ready', record }}
+        osm={{ status: 'found', version: 1, tags: { name: 'Beck' } } as never}
+        draft={draft as never}
+      />,
+    );
+    expect(host.querySelector('.card__address .card__value')?.textContent).toBe('Rua de Lyon 12');
+    // Street, number, and the part of the line that went into no tag.
+    expect(host.querySelector('.card__count')?.textContent).toBe('3 to review');
+  });
 });
