@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import type * as maplibregl from 'maplibre-gl';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import AppBar from './components/AppBar.tsx';
 import Drawer from './components/Drawer.tsx';
 import SidePanel, { APP_BAR_PX, PEEK_PX } from './components/SidePanel.tsx';
@@ -52,6 +52,33 @@ import { useWideScreen } from './lib/useWideScreen.ts';
 import MapView from './map/MapView.tsx';
 import { setPaddingInPlace, type Padding } from './map/padding.ts';
 import { addArchive } from './map/pmtiles.ts';
+
+// The metrics dashboard loads when it is first opened. Without a
+// connection, or once a new version of the app has replaced its files, the
+// page says so, and the small chart on a spider's page stays away.
+const MetricsPage = lazy(() =>
+  import('./features/metrics/MetricsPage.tsx').catch((err: unknown) => {
+    console.error('Failed to load the dashboard:', err);
+    return { default: PageFailed };
+  }),
+);
+const MetricsTrend = lazy(() =>
+  import('./features/metrics/MetricsTrend.tsx').catch((err: unknown) => {
+    console.error('Failed to load the trend chart:', err);
+    return { default: () => null };
+  }),
+);
+
+function PageFailed() {
+  return (
+    <p className="app__page-failed">
+      Couldn’t load this page.{' '}
+      <button type="button" onClick={() => window.location.reload()}>
+        Reload
+      </button>
+    </p>
+  );
+}
 
 // Opens edits.pmtiles and makes it available to MapLibre as `pmtiles://`.
 function openEditsTiles(url: string): EditsTiles {
@@ -315,6 +342,7 @@ export default function App() {
         : null,
     [editsTiles, detailsUrl, byKeyUrl],
   );
+  const metricsUrl = datapackage ? getResource(datapackage, 'metrics-history')?.url : undefined;
   // The map needs edits.pmtiles, which older releases don't have; until
   // the release is known, it may.
   const editsAvailable = datapackage === null || editsUrl !== undefined;
@@ -423,7 +451,7 @@ export default function App() {
   // For the spider pages, and for the search field, which finds spiders
   // and brands without edits in it (osmdiffs-app#67).
   const wantsStats =
-    (view.kind !== 'map' && view.kind !== 'sources' && view.kind !== 'about') ||
+    (view.kind !== 'map' && view.kind !== 'metrics' && view.kind !== 'sources' && view.kind !== 'about') ||
     (searchUsed && keyIndex.status !== 'idle' && keyIndex.status !== 'loading');
   const stats = useSpiderStats(
     datapackage,
@@ -641,118 +669,139 @@ export default function App() {
       const button = (selector: string) => document.querySelector<HTMLElement>(selector);
       if (drawerOpen) flashThen(button('.drawer__close'), () => setDrawerOpen(false));
       else if (getRoute().selection) flashThen(button('.side-panel__close'), () => select(undefined));
-      else if (getRoute().view.kind !== 'map') flashThen(button('.side-panel__close'), closeView);
+      else if (getRoute().view.kind !== 'map') flashThen(button('.side-panel__close, .metrics__close'), closeView);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [drawerOpen]);
 
+  // The dashboard covers the map, which stays for the way back, but
+  // isn't made for someone who came for the dashboard only.
+  const covered = view.kind === 'metrics';
+  const [mapWanted, setMapWanted] = useState(!covered);
+  if (!covered && !mapWanted) setMapWanted(true);
+
   return (
     <div className={`app ${collapsed ? 'app--panel-collapsed' : ''}`}>
-      <div className="app__map">
-        <MapView
+      <div className="app__map" inert={covered}>
+        {mapWanted && <MapView
           initialCamera={route.camera}
           onCameraChange={onCameraChange}
           overlay={edits}
           onClick={onMapClick}
           onPress={onMapPress}
           onMapReady={setMap}
-        />
+        />}
       </div>
 
-      <SidePanel
-        label={
-          selection?.kind === 'edit'
-            ? 'Edit details'
-            : selection
-              ? 'Place details'
-              : view.kind === 'map'
-                ? 'Legend'
-                : view.kind === 'sources'
-                  ? 'Sources'
-                  : view.kind === 'about'
-                    ? 'About OSMDiffs'
-                    : filter
-                    ? `${filterLabel} on the map`
-                    : 'Spider statistics'
-        }
-        onClose={selection ? () => select(undefined) : view.kind === 'map' ? undefined : closeView}
-        collapsed={collapsed}
-        onToggleCollapsed={() => setCollapsed((c) => !c)}
-        footer={
-          footerRecord ? (
-            <EditActions key={footerRecord.id} record={footerRecord} osm={editOsm} plan={plan} disabled={draft.open !== undefined} onCheck={editOsm.status === 'recorded' && !editOsm.unchecked ? checkOsm : undefined} />
-          ) : undefined
-        }
-        openHeight={!selection && (view.kind === 'about' || view.kind === 'sources') ? 'full' : 'half'}
-      >
-        {selection?.kind === 'edit' ? (
-          <>
-            {filter && <BackToKey label={filterLabel} edits={keyCollection?.features.length ?? filterEntry?.edits} />}
-            <EditDetail
-              key={selection.id}
-              detail={editDetail}
-              osm={editOsm}
+      {view.kind === 'metrics' ? (
+        <div className="app__page">
+          <Suspense fallback={null}>
+            <MetricsPage view={view} url={datapackage ? (metricsUrl ?? null) : undefined} />
+          </Suspense>
+        </div>
+      ) : (
+        <SidePanel
+          label={
+            selection?.kind === 'edit'
+              ? 'Edit details'
+              : selection
+                ? 'Place details'
+                : view.kind === 'map'
+                  ? 'Legend'
+                  : view.kind === 'sources'
+                    ? 'Sources'
+                    : view.kind === 'about'
+                      ? 'About OSMDiffs'
+                      : filter
+                      ? `${filterLabel} on the map`
+                      : 'Spider statistics'
+          }
+          onClose={selection ? () => select(undefined) : view.kind === 'map' ? undefined : closeView}
+          collapsed={collapsed}
+          onToggleCollapsed={() => setCollapsed((c) => !c)}
+          footer={
+            footerRecord ? (
+              <EditActions key={footerRecord.id} record={footerRecord} osm={editOsm} plan={plan} disabled={draft.open !== undefined} onCheck={editOsm.status === 'recorded' && !editOsm.unchecked ? checkOsm : undefined} />
+            ) : undefined
+          }
+          openHeight={!selection && (view.kind === 'about' || view.kind === 'sources') ? 'full' : 'half'}
+        >
+          {selection?.kind === 'edit' ? (
+            <>
+              {filter && <BackToKey label={filterLabel} edits={keyCollection?.features.length ?? filterEntry?.edits} />}
+              <EditDetail
+                key={selection.id}
+                detail={editDetail}
+                osm={editOsm}
+                keyIndex={loadedIndex}
+                draft={draft}
+              />
+            </>
+          ) : selection?.kind === 'osm' ? (
+            <LegacyStatus state={legacy} />
+          ) : selection ? (
+            <>
+              {filter && <BackToKey label={filterLabel} edits={keyCollection?.features.length ?? filterEntry?.edits} />}
+              <ContextDetail
+                detail={contextDetail}
+                osm={editOsm}
+                keyIndex={loadedIndex}
+                correction={correction}
+                draft={draft}
+              />
+            </>
+          ) : view.kind === 'map' ? (
+            <>
+              {editsAvailable ? (
+                <EditsLegend counts={editsTiles ? counts : undefined} hidden={hiddenClasses} onToggle={toggleClass} />
+              ) : (
+                <p className="detail__status">This week’s data has no map of suggested edits.</p>
+              )}
+              <DataAge bom={bom} buildVersion={datapackage?.version} />
+            </>
+          ) : view.kind === 'sources' ? (
+            <SourcesPage state={bom} buildVersion={datapackage?.version} />
+          ) : view.kind === 'about' ? (
+            <AboutPage />
+          ) : (
+            <SpiderViews
+              view={view}
+              state={stats}
+              conflatedUrl={conflatedUrl}
+              onZoomTo={zoomTo}
               keyIndex={loadedIndex}
-              draft={draft}
+              trend={
+                filter && metricsUrl && (
+                  <Suspense fallback={null}>
+                    <MetricsTrend url={metricsUrl} kind={filter.kind} keyId={filter.key} name={filterLabel} />
+                  </Suspense>
+                )
+              }
+              summary={
+                filter && (
+                  <>
+                    <KeySummary kind={filter.kind} keyId={filter.key} index={keyIndex} edits={keyEdits} />
+                    {keyEdits.status !== 'missing' && keyEdits.status !== 'error' && (
+                      <EditsLegend
+                        counts={keyData ? counts : undefined}
+                        hidden={hiddenClasses}
+                        onToggle={toggleClass}
+                        only={keyClasses}
+                      />
+                    )}
+                  </>
+                )
+              }
             />
-          </>
-        ) : selection?.kind === 'osm' ? (
-          <LegacyStatus state={legacy} />
-        ) : selection ? (
-          <>
-            {filter && <BackToKey label={filterLabel} edits={keyCollection?.features.length ?? filterEntry?.edits} />}
-            <ContextDetail
-              detail={contextDetail}
-              osm={editOsm}
-              keyIndex={loadedIndex}
-              correction={correction}
-              draft={draft}
-            />
-          </>
-        ) : view.kind === 'map' ? (
-          <>
-            {editsAvailable ? (
-              <EditsLegend counts={editsTiles ? counts : undefined} hidden={hiddenClasses} onToggle={toggleClass} />
-            ) : (
-              <p className="detail__status">This week’s data has no map of suggested edits.</p>
-            )}
-            <DataAge bom={bom} buildVersion={datapackage?.version} />
-          </>
-        ) : view.kind === 'sources' ? (
-          <SourcesPage state={bom} buildVersion={datapackage?.version} />
-        ) : view.kind === 'about' ? (
-          <AboutPage />
-        ) : (
-          <SpiderViews
-            view={view}
-            state={stats}
-            conflatedUrl={conflatedUrl}
-            onZoomTo={zoomTo}
-            keyIndex={loadedIndex}
-            summary={
-              filter && (
-                <>
-                  <KeySummary kind={filter.kind} keyId={filter.key} index={keyIndex} edits={keyEdits} />
-                  {keyEdits.status !== 'missing' && keyEdits.status !== 'error' && (
-                    <EditsLegend
-                      counts={keyData ? counts : undefined}
-                      hidden={hiddenClasses}
-                      onToggle={toggleClass}
-                      only={keyClasses}
-                    />
-                  )}
-                </>
-              )
-            }
-          />
-        )}
-      </SidePanel>
+          )}
+        </SidePanel>
+      )}
 
       <AppBar
         onMenuClick={() => setDrawerOpen(true)}
         search={
-          byKeyUrl && (
+          byKeyUrl && !covered && (
             <KeySearch
               index={keyIndex}
               onWanted={() => setSearchUsed(true)}
@@ -767,6 +816,7 @@ export default function App() {
         onClose={() => setDrawerOpen(false)}
         buildVersion={datapackage?.version}
         view={view}
+        hasMetrics={metricsUrl !== undefined}
       />
 
       {newVersion && (

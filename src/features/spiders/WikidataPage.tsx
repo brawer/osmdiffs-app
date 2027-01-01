@@ -19,9 +19,11 @@ interface WikidataPageProps {
   qid: string;
   // A link to its suggested edits, if it has any.
   editsLink?: ReactNode;
+  // Its metrics over time, if this release has them.
+  trend?: ReactNode;
 }
 
-export default function WikidataPage({ file, qid, editsLink }: WikidataPageProps) {
+export default function WikidataPage({ file, qid, editsLink, trend }: WikidataPageProps) {
   const rows = coverageOf(file, qid);
   const name = rows.find((r) => r.brand.name)?.brand.name ?? qid;
   const total = (pick: (b: BrandCount) => number | null) => rows.reduce((n, r) => n + (pick(r.brand) ?? 0), 0);
@@ -42,6 +44,7 @@ export default function WikidataPage({ file, qid, editsLink }: WikidataPageProps
           : `${fmt(total((b) => b.atpFeatures))} AllThePlaces features from ${plural(new Set(rows.map((r) => r.spider)).size, 'spider')} in ${plural(new Set(rows.map((r) => r.brand.country)).size, 'country', 'countries')}.`}
       </p>
       {editsLink}
+      {trend}
       {rows.length > 0 && (
         <table className="stats-table">
           <thead>

@@ -13,6 +13,8 @@ interface DrawerProps {
   // The data build's version (its release date), once known.
   buildVersion: string | undefined;
   view: View;
+  // Whether this release has metrics for the dashboard.
+  hasMetrics: boolean;
 }
 
 const NAV: { label: string; view: View; active: (v: View) => boolean }[] = [
@@ -22,11 +24,12 @@ const NAV: { label: string; view: View; active: (v: View) => boolean }[] = [
     view: { kind: 'spiders' },
     active: (v) => v.kind === 'spiders' || v.kind === 'spider' || v.kind === 'wikidata',
   },
+  { label: 'Metrics', view: { kind: 'metrics', by: 'places' }, active: (v) => v.kind === 'metrics' },
   { label: 'Sources', view: { kind: 'sources' }, active: (v) => v.kind === 'sources' },
   { label: 'About OSMDiffs', view: { kind: 'about' }, active: (v) => v.kind === 'about' },
 ];
 
-export default function Drawer({ open, onClose, buildVersion, view }: DrawerProps) {
+export default function Drawer({ open, onClose, buildVersion, view, hasMetrics }: DrawerProps) {
   const build = versionDate(buildVersion ?? '');
   return (
     <>
@@ -41,7 +44,7 @@ export default function Drawer({ open, onClose, buildVersion, view }: DrawerProp
         </button>
 
         <ul className="drawer__nav">
-          {NAV.map((item) => (
+          {NAV.filter((item) => hasMetrics || item.view.kind !== 'metrics').map((item) => (
             <li key={item.label}>
               <Link
                 to={toView(item.view)}
@@ -53,6 +56,9 @@ export default function Drawer({ open, onClose, buildVersion, view }: DrawerProp
                   <small className="drawer__nav-note">
                     {build ? `Data from ${formatShortDate(build)}, licences, credits` : 'Licences and credits'}
                   </small>
+                )}
+                {item.view.kind === 'metrics' && (
+                  <small className="drawer__nav-note">How much is in OpenStreetMap, week by week</small>
                 )}
                 {item.view.kind === 'about' && (
                   <small className="drawer__nav-note">What it is, code, downloads</small>

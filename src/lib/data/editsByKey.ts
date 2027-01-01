@@ -164,7 +164,9 @@ export function parseIndex(json: unknown): KeyIndex {
   return index;
 }
 
-export async function readIndex(url: string, fetchFn: Fetch = fetch): Promise<KeyIndex> {
+// The JSON in the first entry of a ZIP file, which is its index, here as
+// in metrics-history.zip.
+export async function readFirstEntry(url: string, fetchFn: Fetch = fetch): Promise<unknown> {
   const head = await range(url, 0, FIRST_RANGE_BYTES, fetchFn);
   if (head.length < 30 || u32(head, 0) !== 0x04034b50) throw new Error(`${url}: not a ZIP file`);
   const length = u32(head, 18);
@@ -179,7 +181,11 @@ export async function readIndex(url: string, fetchFn: Fetch = fetch): Promise<Ke
     whole.set(rest, data.length);
     data = whole;
   }
-  return parseIndex(JSON.parse(await inflate(data)));
+  return JSON.parse(await inflate(data)) as unknown;
+}
+
+export async function readIndex(url: string, fetchFn: Fetch = fetch): Promise<KeyIndex> {
+  return parseIndex(await readFirstEntry(url, fetchFn));
 }
 
 // Whether a feature of a key's file is a context point: an edit has

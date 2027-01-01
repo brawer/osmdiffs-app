@@ -22,3 +22,4 @@ dist/
 # scripts/build-messages.mjs from src/locales/ on every `npm run dev`,
 # `build`, `typecheck` and `test`.
 /src/locales/messages.gen.json
+/src/locales/metrics/messages.gen.json

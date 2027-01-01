@@ -187,3 +187,24 @@ describe('the interface language', () => {
     expect(withStickyParams(next, { view: { kind: 'map' } })).toBe(next);
   });
 });
+
+describe('the metrics dashboard', () => {
+  it.each([
+    ['/metrics', { by: 'places' }],
+    ['/metrics/places/CH', { by: 'places', key: 'CH' }],
+    ['/metrics/places/419', { by: 'places', key: '419' }],
+    ['/metrics/classes', { by: 'classes' }],
+    ['/metrics/classes/food', { by: 'classes', key: 'food' }],
+    ['/metrics/spiders/denner_ch', { by: 'spiders', key: 'denner_ch' }],
+    ['/metrics/brands/Q379911?place=CH&class=food&with=denner_ch', { by: 'brands', key: 'Q379911', place: 'CH', class: 'food', with: 'denner_ch' }],
+  ])('has the same address and view: %s', (url, view) => {
+    const [path, search = ''] = url.split('?');
+    const route = parseRoute(path!, search && `?${search}`);
+    expect(route.view).toEqual({ kind: 'metrics', ...view });
+    expect(routeToUrl(route)).toBe(url);
+  });
+
+  it('leaves the map’s camera out of the address', () => {
+    expect(routeToUrl({ view: { kind: 'metrics', by: 'places' }, camera: { zoom: 5, lat: 1, lng: 2 } })).toBe('/metrics');
+  });
+});

@@ -129,7 +129,7 @@ SPDX-License-Identifier = "ODbL-1.0"
 # an SPDX header comment. They come from Weblate, whose translators
 # contribute under the project's license.
 [[annotations]]
-path = "src/locales/*.json"
+path = ["src/locales/*.json", "src/locales/metrics/*.json"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 OSMDiffs contributors"
 SPDX-License-Identifier = "MIT"

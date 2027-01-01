@@ -12,6 +12,14 @@
 //   /wikidata/Q379911                   one brand, operator or network
 //   /sources                            where the data comes from
 //   /about                              what OSMDiffs is
+//   /metrics                            the metrics dashboard: the world
+//   /metrics/places/CH                  of a country, or a region such as 419
+//   /metrics/classes                    by class, spider or brand
+//   /metrics/spiders/migros_ch          of one of them
+//   /metrics/brands/Q37158?place=CH&class=food&with=starbucks_eu
+//                                       filtered by the other dimensions;
+//                                       `with` is a brand of a spider, or
+//                                       a spider of a brand
 //   /spiders/denner_ch/14/47.37/8.54    any view, plus a camera
 //   ...?sel=edit/80285b256d962caf/47.3700412/8.5401123
 //                                       any of the above, plus a selection
@@ -45,7 +53,28 @@ export type View =
   | { kind: 'spider'; spider: string }
   | { kind: 'wikidata'; qid: string }
   | { kind: 'sources' }
-  | { kind: 'about' };
+  | { kind: 'about' }
+  | MetricsView;
+
+// What the dashboard breaks the metrics down by; a brand can be an
+// operator or network, too.
+export type MetricsDimension = 'places' | 'classes' | 'spiders' | 'brands';
+const METRICS_DIMENSIONS: readonly string[] = ['places', 'classes', 'spiders', 'brands'];
+
+// The metrics of the world, of everything in a dimension (the same
+// numbers, but another breakdown), or of one place, class, spider or
+// brand. It fills the page, so its URL has no camera or selection.
+export interface MetricsView {
+  kind: 'metrics';
+  by: MetricsDimension;
+  // An ISO 3166-1 country code or UN M49 region code, a class, a spider,
+  // or a Wikidata ID.
+  key?: string;
+  // Within a spider or brand.
+  place?: string;
+  class?: string;
+  with?: string;
+}
 
 export interface Camera {
   zoom: number;
@@ -93,6 +122,35 @@ const VIEW_PATTERNS: [RegExp, (m: RegExpMatchArray) => View][] = [
   [new RegExp(`^/sources${CAMERA}/?$`), () => ({ kind: 'sources' })],
   [new RegExp(`^/about${CAMERA}/?$`), () => ({ kind: 'about' })],
 ];
+
+const PLACE = '[A-Z]{2}|[0-9]{3}';
+const CLASS = '[a-z][a-z_]*';
+const METRICS = /^\/metrics(?:\/([a-z]+)(?:\/([^/]+))?)?\/?$/;
+const METRICS_KEYS: Record<MetricsDimension, RegExp> = {
+  places: new RegExp(`^(?:${PLACE})$`),
+  classes: new RegExp(`^${CLASS}$`),
+  spiders: new RegExp(`^${SPIDER}$`),
+  brands: new RegExp(`^${QID}$`),
+};
+
+// A page of the dashboard; a key that can't be one is dropped.
+function parseMetrics(path: string, params: URLSearchParams): MetricsView | undefined {
+  const m = path.match(METRICS);
+  if (!m) return undefined;
+  const by = (METRICS_DIMENSIONS.includes(m[1] ?? '') ? m[1] : 'places') as MetricsDimension;
+  const view: MetricsView = { kind: 'metrics', by };
+  if (m[2] === undefined || !METRICS_KEYS[by].test(m[2])) return view;
+  view.key = m[2];
+  if (by !== 'spiders' && by !== 'brands') return view;
+  const filter = (name: 'place' | 'class' | 'with', of: MetricsDimension) => {
+    const value = params.get(name);
+    if (value !== null && METRICS_KEYS[of].test(value)) view[name] = value;
+  };
+  filter('place', 'places');
+  filter('class', 'classes');
+  filter('with', by === 'spiders' ? 'brands' : 'spiders');
+  return view;
+}
 
 function parseCamera(zoom?: string, lat?: string, lng?: string): Camera | undefined {
   if (zoom === undefined || lat === undefined || lng === undefined) return undefined;
@@ -162,7 +220,9 @@ export function parseRoute(pathname: string, search = ''): Route {
     break;
   }
   const params = new URLSearchParams(search);
-  const selection = parseSelection(params.get('sel'));
+  const metrics = parseMetrics(path, params);
+  if (metrics) route = { view: metrics };
+  const selection = metrics ? undefined : parseSelection(params.get('sel'));
   if (selection) route.selection = selection;
   const lang = parseLanguage(params.get('lang'));
   if (lang) route.lang = lang;
@@ -183,19 +243,28 @@ function viewToPath(view: View): string {
       return '/sources';
     case 'about':
       return '/about';
+    case 'metrics':
+      if (view.key !== undefined) return `/metrics/${view.by}/${view.key}`;
+      return view.by === 'places' ? '/metrics' : `/metrics/${view.by}`;
   }
 }
 
 export function routeToUrl(route: Route): string {
   let path = viewToPath(route.view);
-  if (route.camera) {
+  const metrics = route.view.kind === 'metrics' ? route.view : undefined;
+  // The dashboard's route may hold the camera to go back to, but doesn't
+  // show it.
+  if (route.camera && !metrics) {
     const { zoom, lat, lng } = route.camera;
     path += `/${round(zoom, 2)}/${round(lat, 5)}/${round(lng, 5)}`;
   }
   if (path === '') path = '/';
   // Not URLSearchParams.toString(), which would escape the slashes.
   const params: string[] = [];
-  if (route.selection) params.push(`sel=${selectionToString(route.selection)}`);
+  for (const name of ['place', 'class', 'with'] as const) {
+    if (metrics?.[name] !== undefined) params.push(`${name}=${metrics[name]}`);
+  }
+  if (route.selection && !metrics) params.push(`sel=${selectionToString(route.selection)}`);
   if (route.lang) params.push(`lang=${encodeURIComponent(route.lang)}`);
   return params.length ? `${path}?${params.join('&')}` : path;
 }
