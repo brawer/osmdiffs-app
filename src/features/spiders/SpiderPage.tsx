@@ -35,6 +35,8 @@ interface SpiderPageProps {
   stats: SpiderStats;
   // A link to its suggested edits, if it has any.
   editsLink?: ReactNode;
+  // Its metrics over time, if this release has them.
+  trend?: ReactNode;
   bins: number[];
   // The file the current one names as its predecessor, if any.
   since: PreviousRef | null;
@@ -335,6 +337,7 @@ export default function SpiderPage({
   conflatedUrl,
   onZoomTo,
   editsLink,
+  trend,
 }: SpiderPageProps) {
   const flags = flagsFor(s, bins, { previous, since: since?.date ?? null, previousHasCreates });
   const shifted = new Set(shiftedBrands(s));
@@ -356,6 +359,7 @@ export default function SpiderPage({
         {fmt(s.missingInOsm)} missing in OpenStreetMap.
       </p>
       {editsLink}
+      {trend}
 
       <Section title="Flags">
         <FlagList flags={flags} />

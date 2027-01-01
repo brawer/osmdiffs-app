@@ -29,6 +29,20 @@ one, it is in English.
 In the code, `t('class.food')` from `src/lib/messages.ts` gives a message in
 the interface language, falling back from `de-CH` to `de` to English.
 
+## The metrics dashboard
+
+The messages of the metrics dashboard (`/metrics`) are in a catalog of their
+own, `src/locales/metrics/en.yaml`, in the same format. It loads with the
+dashboard, not with the rest of the app. In the code, `t()` comes from
+`src/features/metrics/messages.ts`.
+
+This catalog isn't on Weblate yet, so the dashboard is in English only. Its
+numbers and dates do follow the `lang` parameter, like those of an
+untranslated message. Translations would go next to `en.yaml`, such as
+`src/locales/metrics/de.json`, and `npm run messages` would include them. To
+have them made on Weblate, the scripts below need to sync this folder with a
+second component; so far, they only know `src/locales/`.
+
 ## Weblate
 
 Weblate holds the messages as XLIFF 2.0, one file per language, in a

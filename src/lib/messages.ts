@@ -60,12 +60,20 @@ export function formatMessage(
 // Whether messages carry their ids, for screenshots (see tagMessage()).
 const tagging = globalThis.location !== undefined && new URLSearchParams(globalThis.location.search).get('l10n') === 'ids';
 
+// The t() of a catalog. A part of the app with a catalog of its own, such
+// as the metrics dashboard, makes its own; see docs/localization.md.
+export function translator<Id extends string>(
+  catalogs: Catalogs & { en: Record<Id, string> },
+): (id: Id, values?: Record<string, unknown>) => string {
+  return (id, values) => {
+    const text = formatMessage(catalogs, appLanguage(), id, values);
+    return tagging ? tagMessage(id, text) : text;
+  };
+}
+
 // A message in the interface language, with the values for its variables,
 // such as t('edits.count', { count: 3 }).
-export function t(id: MessageId, values?: Record<string, unknown>): string {
-  const text = formatMessage(catalogs, appLanguage(), id, values);
-  return tagging ? tagMessage(id, text) : text;
-}
+export const t = translator<MessageId>(catalogs);
 
 // For the screenshots that translators see on Weblate, the page can be
 // opened with ?l10n=ids, and then every message carries its id in

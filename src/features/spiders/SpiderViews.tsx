@@ -21,7 +21,7 @@ import type { PreviousState, SpiderStatsState } from './useSpiderStats.ts';
 import WikidataPage from './WikidataPage.tsx';
 
 interface SpiderViewsProps {
-  view: Exclude<View, { kind: 'map' } | { kind: 'sources' } | { kind: 'about' }>;
+  view: Exclude<View, { kind: 'map' } | { kind: 'sources' } | { kind: 'about' } | { kind: 'metrics' }>;
   state: SpiderStatsState;
   conflatedUrl: string | undefined;
   onZoomTo: (bbox: Bbox) => void;
@@ -29,6 +29,8 @@ interface SpiderViewsProps {
   keyIndex?: KeyIndex | undefined;
   // On a spider's or a Wikidata ID's page, its edits on the map.
   summary?: ReactNode;
+  // On the same pages, a chart of its metrics over time.
+  trend?: ReactNode;
 }
 
 // One comparison per pair of files, kept while both are.
@@ -42,7 +44,7 @@ function comparisonOf(file: SpiderStatsFile, previous: PreviousState): Compariso
   return byPrevious.get(previous.file) ?? null;
 }
 
-export default function SpiderViews({ view, state, conflatedUrl, onZoomTo, keyIndex, summary }: SpiderViewsProps) {
+export default function SpiderViews({ view, state, conflatedUrl, onZoomTo, keyIndex, summary, trend }: SpiderViewsProps) {
   if (state.status !== 'ready') {
     return (
       <div className="stats">
@@ -79,6 +81,7 @@ export default function SpiderViews({ view, state, conflatedUrl, onZoomTo, keyIn
           previousHasCreates={comparison?.previousHasCreates ?? false}
           conflatedUrl={conflatedUrl}
           onZoomTo={onZoomTo}
+          trend={trend}
           editsLink={summary ?? <KeyEditsLink kind="spider" keyId={stats.spider} index={keyIndex} className="stats__edits" />}
         />
       );
@@ -88,6 +91,7 @@ export default function SpiderViews({ view, state, conflatedUrl, onZoomTo, keyIn
         <WikidataPage
           file={file}
           qid={view.qid}
+          trend={trend}
           editsLink={summary ?? <KeyEditsLink kind="wikidata" keyId={view.qid} index={keyIndex} className="stats__edits" />}
         />
       );

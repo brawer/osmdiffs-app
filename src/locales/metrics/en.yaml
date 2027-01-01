@@ -1,0 +1,283 @@
+# SPDX-FileCopyrightText: 2026 Sascha Brawer <sascha@brawer.ch>
+# SPDX-License-Identifier: MIT
+#
+# The messages of the metrics dashboard (/metrics) in English, apart from
+# the rest of the interface in ../en.yaml, whose header explains the
+# format. They aren't on Weblate yet (osmdiffs-app#201), so nobody has
+# translated them, and ids can still change freely. The names of the
+# classes come from ../en.yaml. See docs/localization.md.
+
+page.title:
+  message: Metrics
+  note: The title of the dashboard.
+page.intro:
+  message: How much of AllThePlaces is in OpenStreetMap, and what became of the rest, week by week.
+  note: Below the title. AllThePlaces is a project that collects the places of shops and other brands from their websites.
+page.close:
+  message: Back to the map
+  note: What the × button does, for screen readers.
+page.loading: Loading…
+page.error:
+  message: Couldn’t load the metrics. Try again later.
+  note: When the download failed.
+page.unavailable:
+  message: This week’s data has no metrics yet.
+page.unknown:
+  message: The metrics don’t have {$name}.
+  note: After a link to a country, spider or brand that isn’t in the data.
+  examples: { name: "migros_ch" }
+
+# What the metrics are broken down by: the tabs of the page, and the
+# choices above its last table.
+by.label:
+  message: Break down by
+  note: Describes the tabs and choices below, for screen readers.
+by.countries: Countries
+by.classes:
+  message: Classes
+  note: Broad kinds of places, such as food or shopping.
+by.spiders:
+  message: Spiders
+  note: The programs that AllThePlaces uses to read websites, one for each brand or website.
+by.brands:
+  message: Brands
+  note: Also operators and networks.
+all.places:
+  message: World
+  note: The metrics of all countries, as a title, and as a choice to not filter by country.
+all.classes:
+  message: All classes
+  note: The metrics of all kinds of places, as a title, and as a choice to not filter by class.
+all.spiders: All spiders
+all.brands: All brands
+none.country:
+  message: No country
+  note: Places outside of any country, such as at sea.
+none.class:
+  message: No class
+  note: Places that aren’t of any of the broad kinds.
+region.africa: Africa
+region.asia: Asia
+region.europe: Europe
+region.latinamerica:
+  message: Latin America
+  note: Includes the Caribbean and Mexico.
+region.northamerica:
+  message: Northern America
+  note: The United States, Canada, Greenland, Bermuda, and Saint Pierre and Miquelon. Mexico is in Latin America.
+region.oceania: Oceania
+
+filter.country:
+  message: Country
+  note: For screen readers, what a menu filters by.
+filter.class: Class
+filter.spider: Spider
+filter.brand: Brand
+
+find.places:
+  message: Find a country or region
+  note: Inside an empty search field.
+find.classes: Find a class
+find.spiders: Find a spider
+find.brands:
+  message: Find a brand or Q-ID
+  note: A Q-ID is what identifies a brand in Wikidata, such as Q37158.
+find.nothing:
+  message: Nothing by that name.
+  note: When a search has no results.
+
+# The latest release, at the top.
+headline.share:
+  message: of the places we checked are in OpenStreetMap
+  note: Follows a large number, such as 51.0%.
+headline.change:
+  message: "{$points} points since {$date}"
+  note: How much the percentage above it has changed, in percentage points.
+  examples: { points: "+6.0", date: "30 Dec 2026" }
+headline.first:
+  message: The first release with metrics
+  note: Instead of the change, while there is nothing to compare with.
+brands.note:
+  message: A place counts once for each of its brand, operator and network IDs in Wikidata, so the brands add up to more than the total.
+funnel.label:
+  message: Latest release
+  note: Describes the bars at the top, for screen readers.
+funnel.dump:
+  message: In the dump
+  note: How many places AllThePlaces has. Its weekly download is called a dump.
+funnel.licence:
+  message: Licence allows OSM
+  note: How many of them have a license under which they may be used in OpenStreetMap. OSM is short for OpenStreetMap.
+funnel.checked:
+  message: Checked against OSM
+  note: How many of them we looked for in OpenStreetMap, whether or not they were found.
+funnel.found:
+  message: Found in OSM
+  note: How many of them are in OpenStreetMap.
+
+range.many:
+  message: "{$from} to {$to}, {$count :number} weekly releases."
+  note: The time that the charts below span.
+  examples: { from: "30 Dec 2026", to: "23 Jun 2027", count: "26" }
+range.one:
+  message: Release of {$date}.
+  note: Instead, while there is only one release.
+  examples: { date: "30 Dec 2026" }
+range.versions:
+  message: "Dashed lines mark a new pipeline version: a jump there comes from our code, not from OpenStreetMap."
+  note: The pipeline is the software that makes this data.
+range.early:
+  message: The history starts here and grows by one column a week.
+  note: While there are only a few releases, each of which is a column in the charts.
+
+# The charts, and the tables beside them, which are also their legends:
+# a click on a row hides it in the chart.
+chart.places:
+  message: Places
+  note: The heading of a column of numbers, and the choice to draw a chart in numbers of places rather than in percent.
+chart.percent:
+  message: "%"
+  note: The heading of a column of percentages, and the choice to draw a chart in percent.
+chart.percent.label:
+  message: Percent
+  note: The same, for screen readers.
+chart.unit:
+  message: Unit
+  note: Describes the choice between places and percent, for screen readers.
+chart.total: Total
+chart.keys:
+  message: "{$chart}, {$name}. Use the arrow keys to go from release to release."
+  note: Describes a chart for screen readers.
+  examples: { chart: "Addresses", name: "Latin America" }
+
+checked.title:
+  message: Checked against OpenStreetMap
+checked.lede:
+  message: What became of each place that our matcher looked for.
+  note: The matcher is the part of our software that looks for the same place in OpenStreetMap.
+checked.same:
+  message: Same place
+  note: It is in OpenStreetMap.
+checked.located:
+  message: Located in another
+  note: It isn’t in OpenStreetMap itself, but lies in a place that is, such as a cash machine in a bank.
+checked.missing: Missing in OSM
+checked.nocandidate:
+  message: No candidate nearby
+  note: Why it is missing. OpenStreetMap has nothing of its kind nearby.
+checked.rejected:
+  message: Candidates rejected
+  note: Why it is missing. OpenStreetMap has something of its kind nearby, but nothing says that it is the same.
+checked.taken:
+  message: Taken by a sibling
+  note: Why it is missing. Another place of the same brand matched what is nearby in OpenStreetMap.
+
+left.title:
+  message: Left out before the check
+left.lede:
+  message: Why features never got that far. Percentages are of the whole dump.
+left.lede.licence:
+  message: Why features never got that far. Those with a licence that rules out OSM are not drawn, as they would flatten the rest; click their row to draw them. Percentages are of the whole dump.
+left.nothing:
+  message: Nothing was left out.
+  note: Instead of a chart of the places that we left out.
+left.nomatcher:
+  message: No matcher for its kind
+  note: Our software can’t compare this kind of place with OpenStreetMap.
+left.nokind:
+  message: No kind
+  note: Nothing in the data says what kind of place it is.
+left.heldback:
+  message: Spider held back
+  note: We leave out everything from this spider, because its data has a problem.
+left.nogeometry:
+  message: No geometry
+  note: The data doesn’t say where it is.
+left.badgeometry: Bad geometry
+left.licence: Licence rules out OSM
+left.total: Left out
+
+address.title: Addresses
+address.lede:
+  message: How precise the addresses of the checked places are. Detailed ones locate the building, and we could turn them into OSM tags. Others give a street or number in AllThePlaces, but we could not split the line, or found no such street nearby.
+address.detailed:
+  message: Detailed
+  note: Addresses that locate the building.
+address.partly:
+  message: of these, partly understood
+  note: Detailed addresses with some part that we couldn’t make sense of.
+address.unparsed: Street or number given, not understood
+address.coarse:
+  message: "Coarse: only a town, postcode or street"
+address.none: No address
+
+mosaic.title:
+  message: Classes at a glance
+mosaic.lede:
+  message: The wider a class, the more places it has. The solid part is in OpenStreetMap, the faint part is missing.
+mosaic.item:
+  message: "{$class}: {$count} places, {$share} in OSM"
+  note: When pointing at a class in the picture, and for screen readers.
+  examples: { class: "Food & drink", count: "620K", share: "68.0%" }
+
+# The last table.
+table.places: By region and country
+table.classes: By class
+table.spiders: By spider
+table.brands: By brand, operator or network
+table.inside:
+  message: Inside {$name}
+  note: The title of a table with what is in a country, spider or brand.
+  examples: { name: "Latin America" }
+table.name: Name
+table.rows: Places
+table.share:
+  message: In OSM
+  note: The heading of a column with the percentage of places that are in OpenStreetMap.
+table.trend: Trend
+table.change:
+  message: Δ%
+  note: The heading of a column with the change of the percentage.
+table.change.label:
+  message: Change in percentage points over the last {$count :number} releases
+  note: Explains the heading.
+  examples: { count: "13" }
+table.open:
+  message: Show the countries of {$name}
+  note: What a button does, for screen readers.
+  examples: { name: "Latin America" }
+table.hide:
+  message: Hide the countries of {$name}
+  examples: { name: "Latin America" }
+table.morecountries:
+  message: |-
+    .input {$count :number}
+    .match $count
+    one {{{$count} more country}}
+    * {{{$count} more countries}}
+  note: A link to all countries of a region, after the largest.
+  examples: { count: "42" }
+table.all:
+  message: Show all {$count :number}
+  note: Below a table that shows only its first rows.
+  examples: { count: "50" }
+table.more:
+  message: Show more
+  note: Below a long table.
+table.empty: Nothing in the latest release.
+footnote:
+  message: “Missing” means that our matcher found no counterpart; some of these places are in OpenStreetMap all the same.
+
+# The small chart on the page of a spider or brand, beside the map.
+trend.title: Over time
+trend.share:
+  message: "{$share} in OpenStreetMap"
+  examples: { share: "76.5%" }
+trend.change:
+  message: "{$share} in OpenStreetMap, {$points} points since {$date}"
+  note: How much the percentage has changed, in percentage points.
+  examples: { share: "76.5%", points: "+1.6", date: "30 Dec 2026" }
+trend.all:
+  message: All metrics of {$name}
+  note: A link to the dashboard.
+  examples: { name: "migros_ch" }

@@ -3,7 +3,7 @@
 
 // Route builders for <Link to={...}>.
 
-import type { Route } from '../lib/route.ts';
+import type { MetricsView, Route } from '../lib/route.ts';
 
 // Route builders for the common destinations. Each keeps the camera and
 // drops the selection, since a new view starts with nothing selected.
@@ -32,3 +32,7 @@ export const toKeyEdits = (kind: 'spider' | 'wikidata', key: string): (() => Rou
 
 // Back from a filtered map to all edits, where the camera is now.
 export const toAllEdits = (current: Route): Route => toView({ kind: 'map' })(current);
+
+// To a page of the metrics dashboard. Keeps the camera, which the page's
+// URL doesn't show, so that the map is where it was on the way back.
+export const toMetrics = (view: Omit<MetricsView, 'kind'>): ((current: Route) => Route) => toView({ kind: 'metrics', ...view });

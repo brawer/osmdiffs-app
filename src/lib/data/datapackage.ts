@@ -24,6 +24,7 @@ export type ResourceName =
   | 'edits-tiles'
   | 'edits-by-key'
   | 'spider-stats'
+  | 'metrics-history'
   | 'bom';
 
 export interface Resource {

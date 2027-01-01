@@ -20,7 +20,15 @@ import { parseMessage, validate, visit } from 'messageformat';
 
 export const DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'locales');
 export const SOURCE_LANGUAGE = 'en';
-export const OUT = join(DIR, 'messages.gen.json');
+
+// The catalogs, by name: the app's own, and the metrics dashboard's, which
+// is apart because it loads with the dashboard only, and isn't on Weblate
+// yet (osmdiffs-app#201). Each folder has an en.yaml, its translations,
+// and the messages.gen.json that build-messages.mjs writes.
+export const CATALOGS = { app: DIR, metrics: join(DIR, 'metrics') };
+
+/** Where the compiled messages of the catalog in `dir` go. */
+export const outFile = (dir) => join(dir, 'messages.gen.json');
 
 // Lowercase words, separated by dots: class.food, edits.count.
 const ID = /^[a-z][a-z0-9_]*(\.[a-z0-9_]+)*$/;
