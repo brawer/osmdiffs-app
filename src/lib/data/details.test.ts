@@ -176,6 +176,19 @@ describe('DetailsLookup', () => {
     ]);
   });
 
+  it('reads the parsed address of an edit and of a place without one', async () => {
+    const address = { tags: { 'addr:street': 'Calle Mayor', nohousenumber: 'yes' } };
+    const parsedAddress = { 'addr:street': 'Calle Mayor' };
+    const bare = { ...same, fid: 22, address: { tags: {} } };
+    const { where, fetchFn } = archive([{ ...shop, address }, { ...same, address }, bare]);
+    const details = new DetailsLookup('details.zip', tiles(), fetchFn);
+    const edit = await details.edit(detailPoint('edits', { ...where[0]!, id: 'aa' }, AT)!);
+    expect(edit!.detail.parsedAddress).toEqual(parsedAddress);
+    const context = (fid: number) => details.context(detailPoint('context', { ...where[0]!, fid, kind: 'matched' }, AT)!);
+    expect((await context(20))!.detail.parsedAddress).toEqual(parsedAddress);
+    expect((await context(22))!.detail).not.toHaveProperty('parsedAddress');
+  });
+
   it('says how far a position was moved only if the edit has one source that is the place', async () => {
     const twin = { ...shop, fid: 13, edit: undefined } as unknown as DetailRow;
     const shift = async (rows: DetailRow[], sources: number[]) => {

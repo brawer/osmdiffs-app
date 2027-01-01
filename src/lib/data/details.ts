@@ -78,6 +78,9 @@ export interface DetailRow {
   // For `located_in`, the place it is inside.
   osm?: { type: OsmType; id: number; version: number; tags: Tags; shape?: Geometry };
   address?: {
+    // The `addr:*` tags that the pipeline split from AllThePlaces' address.
+    // Missing in older releases.
+    tags?: Tags;
     context?: {
       country?: { code: string; near_border: boolean };
       state?: { names?: Record<string, string>; osm_tag?: StateTag; wikidata_id?: string };
@@ -232,6 +235,12 @@ function countryOfRow(row: DetailRow): PlaceCountry | undefined {
   return country && { code: country.code, nearBorder: country.near_border };
 }
 
+// The `addr:*` tags of the parsed address, or undefined without any.
+function parsedAddressOfRow(row: DetailRow): Tags | undefined {
+  const tags = Object.entries(row.address?.tags ?? {}).filter(([key]) => key.startsWith('addr:'));
+  return tags.length > 0 ? Object.fromEntries(tags) : undefined;
+}
+
 // The state's tag, only with the fields the app uses.
 function stateTagOfRow(row: DetailRow): StateTag | undefined {
   const tag = row.address?.context?.state?.osm_tag;
@@ -318,6 +327,8 @@ export function editRecord(point: DetailPoint, rows: readonly DetailRow[]): Edit
   if (place) {
     detail.atpTags = place.tags;
     if (place.address_line) detail.addressLine = place.address_line;
+    const parsed = parsedAddressOfRow(placeRow);
+    if (parsed) detail.parsedAddress = parsed;
   }
   return record;
 }
@@ -370,6 +381,8 @@ export function contextRecord(point: DetailPoint, rows: readonly DetailRow[]): C
   }
   if (osm?.shape) detail.shape = shapeOf(osm.shape);
   if (atp.address_line) detail.addressLine = atp.address_line;
+  const parsed = parsedAddressOfRow(row);
+  if (parsed) detail.parsedAddress = parsed;
   const country = countryOfRow(row);
   if (country) detail.country = country;
   const stateTag = stateTagOfRow(row);
